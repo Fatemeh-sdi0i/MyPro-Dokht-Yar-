@@ -237,6 +237,8 @@ function fakeStorage(failKeyPrefix = null) {
       map.set(k, String(v));
     },
     removeItem: (k) => map.delete(k),
+    get length() { return map.size; },
+    key: (i) => { const keys = [...map.keys()]; return i < keys.length ? keys[i] : null; },
   };
 }
 
@@ -351,4 +353,50 @@ test("اگر نوشتن داده‌ی جدید خطا بدهد، داده‌ی �
   LS.save({ ...seed(), customers: [{ name: "جدید" }] });
   await LS.flush();
   assert.equal(failing.getItem(LS.V3_KEY), before, "متن قبلی دست نخورده است");
+});
+
+// ---------- ذخیره‌ی تأییدشده و فهرست نسخه‌ها ----------
+
+test("saveConfirmed وقتی نوشتن تأیید شود true می‌دهد و داده را می‌نویسد", async () => {
+  LS.testing.reset();
+  const storage = fakeStorage();
+  await LS.init({ storage, target: {}, seed });
+  const ok = await LS.saveConfirmed({ ...seed(), customers: [{ name: "تأیید" }] });
+  assert.equal(ok, true);
+  const plain = await LS.testing.openAny(storage.getItem(LS.V3_KEY));
+  assert.equal(JSON.parse(plain).customers[0].name, "تأیید");
+});
+
+test("saveConfirmed وقتی نوشتن شکست بخورد false می‌دهد و داده‌ی قبلی دست‌نخورده می‌ماند", async () => {
+  LS.testing.reset();
+  const storage = fakeStorage();
+  await LS.init({ storage, target: {}, seed });
+  LS.save({ ...seed(), customers: [{ name: "قبلی" }] });
+  await LS.flush();
+  const before = storage.getItem(LS.V3_KEY);
+  const failing = fakeStorage();
+  failing.map.set(LS.V3_KEY, before);
+  failing.setItem = (k, v) => { if (k === LS.V3_KEY) throw new Error("QuotaExceededError (آزمون)"); failing.map.set(k, String(v)); };
+  await LS.init({ storage: failing, target: {}, seed });
+  const ok = await LS.saveConfirmed({ ...seed(), customers: [{ name: "جدید" }] });
+  assert.equal(ok, false);
+  assert.equal(failing.getItem(LS.V3_KEY), before);
+  assert.match(LS.getWriteStatus().error, /ذخیره نشد/);
+});
+
+test("فهرست نسخه‌ها مرتب و با زمان است و خلاصه‌ی نسخه‌ی خراب خطا می‌دهد", async () => {
+  LS.testing.reset();
+  const storage = fakeStorage();
+  await LS.init({ storage, target: {}, seed });
+  LS.save({ ...seed(), customers: [{ name: "الف" }, { name: "ب" }] });
+  await LS.flush();
+  await LS.snapshotBeforeMigration("2026-11-29T08-00-00-000Z");
+  await LS.snapshotBeforeMigration("2026-11-28T08-00-00-000Z");
+  const list = LS.listSnapshots();
+  assert.deepEqual(list.map((x) => x.when), ["2026-11-28T08:00:00.000Z", "2026-11-29T08:00:00.000Z"]);
+  const summary = await LS.snapshotSummary(list[0].key);
+  assert.equal(summary.customers, 2);
+  storage.setItem(list[1].key, "not-an-envelope");
+  await assert.rejects(LS.snapshotSummary(list[1].key));
+  assert.equal(await LS.snapshotSummary(list[0].key).then((x) => x.orders), 0);
 });

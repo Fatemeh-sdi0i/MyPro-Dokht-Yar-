@@ -1754,6 +1754,7 @@ async function bootLocal() {
   await ensureCustomerIds();
   renderAll();
   renderRecovery();
+  renderSnapshots();
 }
 
 // مهاجرت شناسه‌ی پایدار مشتری (حالت محلی). قبل از هر نوشتن، نسخه‌ی رمزشده‌ی داده‌ی فعلی گرفته و تأیید می‌شود.
@@ -1768,16 +1769,80 @@ async function ensureCustomerIds() {
   } else {
     try {
       await LocalStore.snapshotBeforeMigration(new Date().toISOString().replace(/[:.]/g, "-"));
-      state.customers = p.customers;
-      state.orders = p.orders;
-      persist();
-      localMigration = { status: "ok", reasons: [] };
-      toast("شناسه‌ی پایدار برای مشتری‌ها ساخته شد. نسخه‌ی پیش از مهاجرت نگه داشته شد.");
     } catch (err) {
       localMigration = { status: "blocked", reasons: [err.message || "مهاجرت انجام نشد"] };
+      return renderMigration();
+    }
+    // داده‌ی قبلی تا تأیید نوشتن در حافظه می‌ماند؛ اگر نوشتن تأیید نشود، همان برگردانده می‌شود
+    const previous = { customers: state.customers, orders: state.orders };
+    state.customers = p.customers;
+    state.orders = p.orders;
+    const saved = await LocalStore.saveConfirmed(state);
+    if (saved) {
+      localMigration = { status: "ok", reasons: [] };
+      toast("شناسه‌ی پایدار برای مشتری‌ها ساخته شد. نسخه‌ی پیش از مهاجرت نگه داشته شد.");
+    } else {
+      state.customers = previous.customers;
+      state.orders = previous.orders;
+      const reason = LocalStore.getWriteStatus().error || "ذخیره نشد";
+      localMigration = { status: "blocked", reasons: [`ذخیره‌ی داده‌ی مهاجرت‌یافته تأیید نشد؛ داده‌ی قبلی سر جایش است (${reason})`] };
     }
   }
   renderMigration();
+}
+
+// نسخه‌های پیش از مهاجرت: فهرست، شمارش (فقط خواندن) و بازیابی با دو تأیید صریح
+function renderSnapshots() {
+  const box = $("#snapshotList");
+  if (!box) return;
+  box.innerHTML = "";
+  const list = REMOTE ? [] : LocalStore.listSnapshots();
+  box.hidden = list.length === 0;
+  for (const item of list) {
+    const row = document.createElement("div");
+    row.className = "snapshot-row";
+    const label = document.createElement("span");
+    label.textContent = item.when ? `نسخه‌ی ${new Date(item.when).toLocaleString("fa-IR", { timeZone: "Asia/Tehran" })}` : "نسخه‌ی بدون زمان";
+    const info = document.createElement("span");
+    info.className = "muted";
+    info.textContent = "در حال خواندن…";
+    const btn = document.createElement("button");
+    btn.className = "secondary-btn";
+    btn.type = "button";
+    btn.textContent = "بازیابی از این نسخه…";
+    btn.addEventListener("click", () => restoreSnapshot(item.key));
+    row.append(label, info, btn);
+    box.append(row);
+    LocalStore.snapshotSummary(item.key).then(
+      (c) => { info.textContent = `مشتری ${toFaDigits(c.customers)} · سفارش ${toFaDigits(c.orders)}`; },
+      () => { info.textContent = "این نسخه قابل خواندن نیست"; btn.disabled = true; },
+    );
+  }
+}
+
+// بازیابی از نسخه‌ی پیش از مهاجرت. هیچ‌چیز خودکار نیست: با دو تأیید صریح، و داده‌ی فعلی پیش از آن محافظت می‌شود.
+async function restoreSnapshot(key) {
+  const blocked = LocalStore.restoreBlockedReason();
+  if (blocked) return setBackupMsg(blocked, true);
+  let c;
+  try { c = await LocalStore.snapshotSummary(key); } catch (err) { return setBackupMsg(err.message, true); }
+  if (!confirm(`داده‌ی فعلی با نسخه‌ی پیش از مهاجرت جایگزین می‌شود (مشتری ${c.customers}، سفارش ${c.orders}). تغییرهایی که بعد از مهاجرت ثبت شده‌اند از داده‌ی فعلی برداشته می‌شوند. خود داده‌ی فعلی در پشتیبان محافظت‌شده نگه داشته می‌شود و هیچ‌چیز حذف نمی‌شود. ادامه می‌دهید؟`)) {
+    return setBackupMsg("بازیابی انجام نشد؛ چیزی تغییر نکرد.", true);
+  }
+  if (prompt("برای تأیید، کلمه‌ی «بازیابی» را بنویسید:") !== "بازیابی") {
+    return setBackupMsg("بازیابی انجام نشد؛ چیزی تغییر نکرد.", true);
+  }
+  try {
+    await LocalStore.restoreFromSnapshot(key);
+    await ensureCustomerIds(); // داده‌ی قدیمی دوباره با ساختار جدید مهاجرت می‌شود؛ شناسه‌ها تازه ساخته می‌شوند
+    renderAll();
+    renderRecovery();
+    renderSnapshots();
+    const migrated = localMigration.status === "ok";
+    setBackupMsg(`داده از نسخه‌ی پیش از مهاجرت بازیابی شد${migrated ? " و با ساختار جدید دوباره مهاجرت شد" : ""}. داده‌ی قبلی در پشتیبان محافظت‌شده است.`, false);
+  } catch (err) {
+    setBackupMsg(err.message || "بازیابی انجام نشد؛ چیزی تغییر نکرد.", true);
+  }
 }
 
 function renderMigration() {
