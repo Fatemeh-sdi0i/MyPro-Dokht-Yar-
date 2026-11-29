@@ -290,3 +290,65 @@ test("بدون ذخیره‌ی دائمی نسخه ساخته نمی‌شود", 
   await LS.init({ storage: empty, target: {}, seed });
   await assert.rejects(LS.snapshotBeforeMigration("none"), /داده‌ی رمزشده‌ی فعلی|ذخیره‌ی دائمی/);
 });
+
+// ---------- بازیابی از نسخه‌ی پیش از مهاجرت ----------
+
+test("بازگردانی از نسخه‌ی پیش از مهاجرت، داده‌ی قبل از مهاجرت را برمی‌گرداند و داده‌ی فعلی را محافظت می‌کند", async () => {
+  LS.testing.reset();
+  const storage = fakeStorage();
+  const original = { ...seed(), customers: [{ name: "نمونه‌ی اول" }, { name: "نمونه‌ی دوم" }], orders: [{ id: "۱", customer: "نمونه‌ی اول" }] };
+  await LS.init({ storage, target: {}, seed });
+  LS.save(original);
+  await LS.flush();
+  const { key } = await LS.snapshotBeforeMigration("restore-test");
+
+  // فرض کنید بعد از مهاجرت داده تغییر کرده است
+  const target = {};
+  await LS.init({ storage, target, seed });
+  LS.save({ ...seed(), customers: [{ name: "تغییر یافته", id: "x" }] });
+  await LS.flush();
+
+  await LS.restoreFromSnapshot(key);
+  assert.deepEqual(target.customers.map((c) => c.name), ["نمونه‌ی اول", "نمونه‌ی دوم"]);
+  assert.ok(target.customers.every((c) => c.id === undefined), "همان نسخه‌ی قبل از مهاجرت است");
+  assert.ok(storage.getItem(LS.BACKUP_KEY), "داده‌ی تغییر یافته در پشتیبان محافظت‌شده است");
+  assert.ok(storage.getItem(key), "خود نسخه حذف نشده است");
+});
+
+test("کپی خام نسخه‌ی پیش از مهاجرت به جای داده‌ی فعلی باز نمی‌شود؛ بازگردانی فقط از مسیر امن است", async () => {
+  LS.testing.reset();
+  const storage = fakeStorage();
+  await LS.init({ storage, target: {}, seed });
+  LS.save({ ...seed(), customers: [{ name: "الف" }] });
+  await LS.flush();
+  const { key } = await LS.snapshotBeforeMigration("raw");
+  storage.setItem(LS.V3_KEY, storage.getItem(key));
+  const st = await LS.init({ storage, target: {}, seed });
+  assert.equal(st.locked, true);
+});
+
+test("بازگردانی از کلیدی که نسخه‌ی پیش از مهاجرت نیست، انجام نمی‌شود", async () => {
+  LS.testing.reset();
+  const storage = fakeStorage();
+  await LS.init({ storage, target: {}, seed });
+  LS.save(seed());
+  await LS.flush();
+  await assert.rejects(LS.restoreFromSnapshot(LS.V3_KEY), /نسخه‌ی پیش از مهاجرت نیست/);
+});
+
+test("اگر نوشتن داده‌ی جدید خطا بدهد، داده‌ی قبلی سر جایش می‌ماند", async () => {
+  LS.testing.reset();
+  const storage = fakeStorage();
+  await LS.init({ storage, target: {}, seed });
+  const old = { ...seed(), customers: [{ name: "قبلی" }] };
+  LS.save(old);
+  await LS.flush();
+  const before = storage.getItem(LS.V3_KEY);
+  const failing = fakeStorage();
+  failing.map.set(LS.V3_KEY, before);
+  failing.setItem = (k, v) => { if (k === LS.V3_KEY) throw new Error("QuotaExceededError (آزمون)"); failing.map.set(k, String(v)); };
+  await LS.init({ storage: failing, target: {}, seed });
+  LS.save({ ...seed(), customers: [{ name: "جدید" }] });
+  await LS.flush();
+  assert.equal(failing.getItem(LS.V3_KEY), before, "متن قبلی دست نخورده است");
+});

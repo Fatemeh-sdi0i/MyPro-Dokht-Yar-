@@ -539,6 +539,21 @@
     return { key, chars: text.length };
   }
 
+  /**
+   * بازگردانی از یک نسخه‌ی پیش از مهاجرت. نسخه با برچسب خودش رمزگشایی می‌شود و سپس از همان مسیر امن
+   * بازگردانی فایل عبور می‌کند: داده‌ی فعلی در پشتیبان محافظت‌شده نگه داشته می‌شود و هیچ‌چیز حذف نمی‌شود.
+   */
+  async function restoreFromSnapshot(key) {
+    if (typeof key !== "string" || key.indexOf(SNAP_PREFIX) !== 0) throw new Error("این کلید نسخه‌ی پیش از مهاجرت نیست؛ چیزی تغییر نکرد");
+    const env = storage.getItem(key);
+    if (env === null) throw new Error("این نسخه پیدا نشد؛ چیزی تغییر نکرد");
+    let text;
+    try { text = await open(env, SNAP_AAD); } catch (err) { throw new Error("این نسخه قابل رمزگشایی نیست؛ چیزی تغییر نکرد"); }
+    const parsed = tryParse(text);
+    if (!parsed || typeof parsed !== "object") throw new Error("این نسخه خراب است؛ چیزی تغییر نکرد");
+    return restoreBackup(parsed);
+  }
+
   // جابه‌جایی داده‌ی اصلی و پشتیبان؛ هیچ‌چیز حذف نمی‌شود و تکرار آن برگشت است
   function swapWithBackup() {
     return enqueue(async () => {
@@ -633,7 +648,7 @@
     markBackupDone, backupReminderState, META_KEY,
     requestPersistence, getPersistence,
     recoveryInfo, importLegacy, swapWithBackup, restoreBackup, restoreBlockedReason, subscribe, getWriteStatus: writeStatus,
-    snapshotBeforeMigration, SNAP_PREFIX,
+    snapshotBeforeMigration, restoreFromSnapshot, SNAP_PREFIX,
     V2_KEY, V3_KEY, BACKUP_KEY, SWAP_KEY, UNREADABLE, testing,
   };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -966,12 +966,18 @@ function renderReports() {
     })
     .join("");
 
-  const counts = {};
-  orders.forEach((o) => (counts[o.customer] = (counts[o.customer] || 0) + 1));
-  const top = Object.entries(counts)
-    .sort((a, b) => b[1] - a[1])
+  // گروه‌بندی با شناسه‌ی مشتری (در داده‌ی مهاجرت‌نشده، با نام)؛ نام نمایشی از خود مشتری خوانده می‌شود
+  const counts = new Map();
+  orders.forEach((o) => {
+    const key = o.customerId ?? `name:${o.customer}`;
+    const entry = counts.get(key) || { name: o.customer, n: 0 };
+    entry.n += 1;
+    counts.set(key, entry);
+  });
+  const top = [...counts.values()]
+    .sort((a, b) => b.n - a.n)
     .slice(0, 5)
-    .map(([name, n]) => `<div class="upcoming-row"><span class="mini-avatar">${esc(name[0])}</span><div class="who"><b>${esc(name)}</b></div><span class="date-pill">${toFaDigits(n)} سفارش</span></div>`)
+    .map(({ name, n }) => `<div class="upcoming-row"><span class="mini-avatar">${esc(name[0])}</span><div class="who"><b>${esc(name)}</b></div><span class="date-pill">${toFaDigits(n)} سفارش</span></div>`)
     .join("");
 
   $("#reportsContent").innerHTML = `
