@@ -15,6 +15,7 @@
     "test:roundtrip": "node --test local.backup.roundtrip.browser.test.js",
     "test:reminder": "node --test backup.reminder.browser.test.js",
     "test:persistence": "node --test persistence.browser.test.js",
+    "test:customer-id": "node --test customer.id.migration.browser.test.js",
     "test:unload": "node --test unload.server.test.js",
     "test:backup": "node --test backup.encrypted.test.js",
     "test:restore": "node --test restore.test.js",

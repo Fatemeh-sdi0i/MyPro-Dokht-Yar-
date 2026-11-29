@@ -461,14 +461,17 @@ function liveOrders() { return state.orders.filter((o) => !o.deletedAt); }
 function liveCustomers() { return state.customers.filter((c) => !c.deletedAt); }
 function liveStaff() { return state.staff.filter((s) => !s.deletedAt); }
 
-function localCustomerDeleted(name) {
-  const same = state.customers.filter((c) => c.name === name);
-  return same.length > 0 && same.every((c) => c.deletedAt);
-}
-
 // سفارش قفل است (فقط نمایش و بدون تغییر وضعیت) وقتی مشتری‌اش حذف شده باشد
 function isOrderLocked(o) {
-  return REMOTE ? Boolean(o.customer_deleted) : localCustomerDeleted(o.customer);
+  return REMOTE ? Boolean(o.customer_deleted) : CustomerLink.isOrderLocked(state, o);
+}
+
+// حالت محلی: تا مهاجرت شناسه‌ی مشتری انجام و تأیید نشده یا اگر داده مبهم باشد، تغییر مشتری و سفارش ثبت نمی‌شود
+let localMigration = { status: "ok", reasons: [] };
+function migrationBlocked() { return !REMOTE && localMigration.status === "blocked"; }
+function refuseMigration() {
+  toast("داده‌ی مشتری‌ها برای تغییر آماده نیست؛ جزئیات در تنظیمات › داده‌ها است. هیچ تغییری ثبت نشد.");
+  return false;
 }
 
 /* ---------- داشبورد ---------- */
@@ -596,6 +599,7 @@ function renderOrders() {
 async function changeOrderStatus(idx) {
   const o = state.orders[idx];
   if (!o || o.deletedAt) return;
+  if (!REMOTE && migrationBlocked()) return refuseMigration();
   if (isOrderLocked(o)) {
     toast("مشتری این سفارش حذف شده است؛ ابتدا مشتری را بازگردانید.");
     return;
@@ -632,7 +636,7 @@ function renderCustomers() {
           <td>${toFaDigits(c.count)}</td>
           <td>${esc(c.last)}</td>
           <td><span class="status ${stateClass}">${esc(c.state)}</span></td>
-          <td><button class="dots" data-detail="${idx}">•••</button> <button class="chip" data-delete-customer="${esc(REMOTE ? c.uuid : idx)}">حذف</button></td>
+          <td><button class="dots" data-detail="${idx}">•••</button> <button class="chip" data-delete-customer="${esc(REMOTE ? c.uuid : (c.id ?? ""))}">حذف</button></td>
         </tr>`;
       })
       .join("") || '<tr><td colspan="7">مشتری پیدا نشد.</td></tr>';
@@ -759,8 +763,8 @@ function localDeletedRecords() {
   const day = (iso) => faDate(String(iso).slice(0, 10));
   const newestFirst = (arr) => arr.slice().reverse();
   return {
-    customers: newestFirst(state.customers.map((c, i) => ({ c, i })).filter((x) => x.c.deletedAt)).map(({ c, i }) => ({
-      uuid: String(i), name: c.name, phone: c.phone, deletedAt: day(c.deletedAt),
+    customers: newestFirst(state.customers.filter((c) => c.deletedAt)).map((c) => ({
+      uuid: c.id ?? "", name: c.name, phone: c.phone, deletedAt: day(c.deletedAt),
     })),
     orders: newestFirst(state.orders.filter((o) => o.deletedAt)).map((o) => ({
       uuid: o.id, id: o.id, customer: o.customer, type: o.type, deletedAt: day(o.deletedAt),
@@ -831,12 +835,9 @@ function setLocalDeleted(record, deleted) {
 
 async function deleteCustomerRecord(id) {
   if (!REMOTE) {
-    const c = state.customers[Number(id)];
+    if (migrationBlocked()) return refuseMigration();
+    const c = state.customers.find((x) => x.id === id);
     if (!c || c.deletedAt) return;
-    // اگر مشتری فعال دیگری با همین نام باشد، سفارش‌ها به کدام یک تعلق دارند معلوم نیست؛ حذف انجام نمی‌شود
-    if (state.customers.some((x) => x !== c && x.name === c.name && !x.deletedAt)) {
-      return toast("چند مشتری فعال با این نام وجود دارد؛ حذف انجام نشد تا سفارش‌ها به اشتباه قفل نشوند.");
-    }
     if (!confirm(`مشتری «${c.name}» حذف شود؟ سفارش‌هایش حذف نمی‌شوند و از بخش «حذف‌شده‌ها» بازگردانی می‌شود.`)) return;
     setLocalDeleted(c, true);
     toast("مشتری حذف شد. از بخش «حذف‌شده‌ها» می‌توانید بازگردانید.");
@@ -850,6 +851,7 @@ async function deleteCustomerRecord(id) {
 
 async function deleteOrderRecord(id) {
   if (!REMOTE) {
+    if (migrationBlocked()) return refuseMigration();
     const o = state.orders.find((x) => x.id === id);
     if (!o || o.deletedAt) return;
     if (isOrderLocked(o)) return toast("مشتری این سفارش حذف شده است؛ ابتدا مشتری را بازگردانید.");
@@ -881,8 +883,9 @@ async function deleteStaffRecord(id) {
 
 async function restoreRecord(kind, id) {
   if (!REMOTE) {
+    if ((kind === "customer" || kind === "order") && migrationBlocked()) return refuseMigration();
     // بازگردانی مشتری، سفارش‌هایش را خودکار برنمی‌گرداند؛ سفارش‌ها جدا بازگردانده می‌شوند (مانند سرور)
-    const target = kind === "customer" ? state.customers[Number(id)]
+    const target = kind === "customer" ? state.customers.find((x) => x.id === id)
       : kind === "order" ? state.orders.find((x) => x.id === id)
       : state.staff.find((x) => String(x.id) === String(id));
     if (!target || !target.deletedAt) return;
@@ -1180,9 +1183,12 @@ async function restoreVerifiedBackup() {
   if (!confirm(`داده‌ی فعلی با این فایل جایگزین می‌شود (مشتری ${c.customers}، سفارش ${c.orders}). داده‌ی فعلی در پشتیبان محافظت‌شده نگه داشته می‌شود و هیچ‌چیز حذف نمی‌شود. ادامه می‌دهید؟`)) return;
   if (prompt("برای تأیید، کلمه‌ی «بازگردانی» را بنویسید:") !== "بازگردانی") return setBackupMsg("بازگردانی انجام نشد؛ چیزی تغییر نکرد.", true);
   try {
-    await LocalStore.restoreBackup(verifiedBackup.data);
+    const prep = CustomerLink.prepareRestore(verifiedBackup.data, () => Sync.uuid());
+    if (!prep.ok) return setBackupMsg("این فایل با مدل مشتری‌ها سازگار نیست و بازگردانی انجام نشد؛ چیزی تغییر نکرد: " + prep.reasons.join("؛"), true);
+    await LocalStore.restoreBackup(prep.data);
     verifiedBackup = null;
     renderRestoreControls();
+    await ensureCustomerIds();
     renderAll();
     renderRecovery();
     setBackupMsg("داده از فایل بازگردانی شد. داده‌ی قبلی در پشتیبان محافظت‌شده است.", false);
@@ -1291,11 +1297,7 @@ async function submitOrder(e) {
   if (!customerName) { toast("نام مشتری را وارد کنید."); return; }
   const price = parseWholeAmount(d.get("price"));
   if (price === null) { toast("قیمت باید عدد صحیح و بدون اعشار باشد."); return; }
-  // حالت محلی: سفارش جدید برای مشتری حذف‌شده ثبت نمی‌شود تا قفل‌شده و بی‌صاحب نماند
-  if (!REMOTE && localCustomerDeleted(customerName)) {
-    toast("این مشتری حذف شده است؛ ابتدا او را از بخش «حذف‌شده‌ها» بازگردانید.");
-    return;
-  }
+  if (!REMOTE && migrationBlocked()) return refuseMigration();
 
   if (REMOTE) {
     const dueIso = formDateToIso(d.get("due"));
@@ -1326,9 +1328,13 @@ async function submitOrder(e) {
     dueText = toFaDigits(Jalali.isoToJalaliString(dueIso));
   }
 
+  // نام فقط برای یافتن مشتری در لحظه‌ی ثبت است؛ سفارش به شناسه‌ی او وصل می‌شود
+  const link = CustomerLink.resolveCustomerForOrder(state, customerName, () => Sync.uuid());
+  if (link.error) { toast(link.error); return; }
   state.orders.unshift({
     id: nextOrderId(),
-    customer: customerName,
+    customerId: link.customer.id,
+    customer: link.customer.name,
     type,
     desc: description,
     created: TODAY_JALALI,
@@ -1357,7 +1363,8 @@ async function submitCustomer(e) {
     return;
   }
 
-  // حالت محلی: نام، شناسه‌ی مشتری است. نام تکراری (حتی حذف‌شده) ثبت نمی‌شود تا سفارش‌های
+  if (migrationBlocked()) return refuseMigration();
+  // حالت محلی: نام تکراری (حتی حذف‌شده) ثبت نمی‌شود تا سفارش‌های
   // مشتری حذف‌شده به مشتری فعال تازه وصل نشوند.
   const same = state.customers.find((c) => c.name === name);
   if (same) {
@@ -1366,7 +1373,7 @@ async function submitCustomer(e) {
       : "مشتری دیگری با همین نام ثبت شده است.");
     return;
   }
-  state.customers.unshift({ name, phone: toFaDigits(phone), count: 0, last: "—", state: "فعال", note });
+  state.customers.unshift({ id: Sync.uuid(), name, phone: toFaDigits(phone), count: 0, last: "—", state: "فعال", note });
   persist();
   closeModal();
   go("customers");
@@ -1738,8 +1745,43 @@ async function bootLocal() {
   if (st.migrationPending) toast("انتقال به حالت رمزشده کامل نشد؛ نسخه‌ی ساده‌ی قبلی دست‌نخورده مانده است.");
   if (st.staleLegacy) toast("یک نسخه‌ی ساده‌ی قدیمی از داده روی این دستگاه مانده و دست‌نخورده است. از بخش «بازیابی» در تنظیمات می‌توانید آن را بررسی کنید.");
   if (st.legacyKept && st.sessionOnly) toast("نسخه‌ی ساده‌ی قدیمی روی این دستگاه دست‌نخورده مانده و در این مرورگر منتقل نشده است.");
+  await ensureCustomerIds();
   renderAll();
   renderRecovery();
+}
+
+// مهاجرت شناسه‌ی پایدار مشتری (حالت محلی). قبل از هر نوشتن، نسخه‌ی رمزشده‌ی داده‌ی فعلی گرفته و تأیید می‌شود.
+// اگر داده مبهم باشد یا پشتیبان تأیید نشود، هیچ تغییری انجام نمی‌شود و تغییر مشتری و سفارش متوقف می‌ماند.
+async function ensureCustomerIds() {
+  if (REMOTE) return;
+  const p = CustomerLink.plan(state, () => Sync.uuid());
+  if (p.status === "migrated") {
+    localMigration = { status: "ok", reasons: [] };
+  } else if (p.status === "blocked") {
+    localMigration = { status: "blocked", reasons: p.reasons };
+  } else {
+    try {
+      await LocalStore.snapshotBeforeMigration(new Date().toISOString().replace(/[:.]/g, "-"));
+      state.customers = p.customers;
+      state.orders = p.orders;
+      persist();
+      localMigration = { status: "ok", reasons: [] };
+      toast("شناسه‌ی پایدار برای مشتری‌ها ساخته شد. نسخه‌ی پیش از مهاجرت نگه داشته شد.");
+    } catch (err) {
+      localMigration = { status: "blocked", reasons: [err.message || "مهاجرت انجام نشد"] };
+    }
+  }
+  renderMigration();
+}
+
+function renderMigration() {
+  const el = $("#migrationText");
+  if (!el) return;
+  const blocked = localMigration.status === "blocked";
+  el.hidden = !blocked;
+  el.textContent = blocked
+    ? "تغییر مشتری و سفارش متوقف است: " + localMigration.reasons.join("؛ ") + ". داده‌ها دست‌نخورده‌اند. پشتیبان JSON بگیرید و موضوع را بررسی کنید."
+    : "";
 }
 
 const SAVE_TEXT = {
@@ -1806,6 +1848,7 @@ async function importLegacyData() {
   }
   try {
     const counts = await LocalStore.importLegacy();
+    await ensureCustomerIds();
     renderAll();
     toast(`داده‌ی قدیمی بازیابی شد (مشتری ${counts.customers}). داده‌ی قبلی در پشتیبان است.`);
   } catch (err) {
@@ -1818,6 +1861,7 @@ async function undoRecovery() {
   if (!confirm("داده‌ی فعلی و پشتیبان جابه‌جا می‌شوند. هیچ‌چیز حذف نمی‌شود. ادامه می‌دهید؟")) return;
   try {
     await LocalStore.swapWithBackup();
+    await ensureCustomerIds();
     renderAll();
     toast("جابه‌جایی انجام شد.");
   } catch (err) {

@@ -35,12 +35,17 @@
 | `dokhtyar.backup.v3` | localStorage | نسخه‌ی رمزشده‌ی داده‌ی جایگزین‌شده در بازیابی (هرگز خودکار حذف نمی‌شود) |
 | `dokhtyar.swap.v3` | localStorage | نسخه‌ی موقت برای جابه‌جایی؛ فقط برای برگشت |
 | `dokhtyar.meta.v1` | localStorage | فقط زمان آخرین پشتیبان (`{"lastBackupAt": ms}`)؛ هیچ محتوای داده در آن نیست |
+| `dokhtyar.premigration.v1.<زمان>` | localStorage | نسخه‌ی رمزشده‌ی داده پیش از مهاجرت شناسه‌ی مشتری؛ هر مهاجرت کلید خودش را دارد و هرگز حذف یا بازنویسی نمی‌شود |
 
 قواعد مهم:
 
 - نوشتن کل داده در یک فراخوانی انجام می‌شود و بعد از آن بازخوانی و تأیید می‌شود. «ذخیره شد» فقط بعد از بازخوانی موفق نشان داده می‌شود.
 - اگر مرورگر کلید را نگه ندارد، برنامه به حالت «فقط‌نشست» می‌رود. در این حالت هیچ متن ساده‌ای ذخیره نمی‌شود و هشدار نشان داده می‌شود.
 - داده‌ی قدیمی `dokhtyar.v2` (ساده) فقط بعد از تأیید بازخوانی به نسخه‌ی رمزشده منتقل می‌شود.
+
+## شناسه‌ی پایدار مشتری
+
+مشتری شناسه‌ی ثابت (`id`) دارد و سفارش‌ها با `customerId` به او وصل‌اند؛ نام فقط برای نمایش می‌ماند. طراحی، قواعد، مهاجرت و خطرات در `docs/local-customer-id.md` است. داده‌ی ابهام‌دار مهاجرت نمی‌شود و تغییر مشتری و سفارش تا رفع ابهام متوقف می‌ماند.
 
 ## ماندگاری داده (F2)
 
@@ -79,7 +84,7 @@
 از ریشه‌ی repo:
 
 ```bash
-node --test --test-concurrency=1 tests/sync.test.js tests/jalali.test.js tests/local-store.test.js tests/backup-crypto.test.js tests/backup-validate.test.js tests/persistence.test.js tests/backup-reminder.test.js
+node --test --test-concurrency=1 tests/sync.test.js tests/jalali.test.js tests/local-store.test.js tests/backup-crypto.test.js tests/backup-validate.test.js tests/persistence.test.js tests/backup-reminder.test.js tests/customer-link.test.js
 ```
 
 از پوشه‌ی `tests/e2e` (به Playwright و Chromium نیاز دارد):
@@ -89,6 +94,7 @@ npm run test:local-undo        # F4: حذف و بازگردانی محلی
 npm run test:roundtrip         # F4: پشتیبان و بازگردانی با رکوردهای حذف‌شده
 npm run test:persistence       # F2: ماندگاری داده
 npm run test:reminder          # F3: یادآور پشتیبان
+npm run test:customer-id       # شناسه‌ی پایدار مشتری: مهاجرت و توقف
 npm run test:local-encryption  # رمزنگاری حالت محلی
 npm run test:backup            # پشتیبان رمزشده
 npm run test:restore           # بازیابی محلی
@@ -108,5 +114,7 @@ npm run test:restore           # بازیابی محلی
 
 - تست دستی F1 روی Android، Windows و iPhone (در پایان مسیر).
 - تصمیم و پیاده‌سازی Safari (F5).
+- بازبینی و merge PR شناسه‌ی پایدار مشتری (با تأیید مالک).
+- رابط تغییر نام مشتری (تابع و آزمون‌ها آماده‌اند؛ رابط با مالک).
 - بازبینی نهایی و انتشار (F6b).
 - حذف شاخه‌های قدیمی GitHub توسط مالک repo؛ این کار از خود برنامه انجام نمی‌شود.

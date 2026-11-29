@@ -21,6 +21,8 @@
   const BACKUP_AAD = "dokhtyar.local.backup";
   const SWAP_KEY = "dokhtyar.swap.v3"; // نسخه‌ی موقت داده‌ی فعلی در جابه‌جایی (فقط برای برگشت)
   const SWAP_AAD = "dokhtyar.local.swap";
+  const SNAP_PREFIX = "dokhtyar.premigration.v1."; // نسخه‌ی پیش از مهاجرت هر بار کلید تازه دارد و هرگز حذف یا بازنویسی نمی‌شود
+  const SNAP_AAD = "dokhtyar.local.premigration";
   const VAULT_CODES = ["vault_unavailable", "no_vault"];
   const UNREADABLE = ["key_missing", "decrypt_failed", "corrupt"];
 
@@ -515,6 +517,28 @@
     });
   }
 
+  /**
+   * نسخه‌ی رمزشده‌ی داده‌ی فعلی، پیش از هر مهاجرت، در کلیدی جدا.
+   * پس از نوشتن، بازخوانی و رمزگشایی و مقایسه با متن فعلی انجام می‌شود. اگر تأیید نشود، همین کلید تازه برداشته می‌شود
+   * (این کپی تازه است و داده‌ی کاربر نیست). کلیدهای قبلی هرگز لمس نمی‌شوند.
+   */
+  async function snapshotBeforeMigration(tag) {
+    if (!isReady() || !status.persistent) throw new Error("ذخیره‌ی دائمی فعال نیست؛ مهاجرت انجام نشد");
+    const v3 = storage.getItem(V3_KEY);
+    if (v3 === null) throw new Error("داده‌ی رمزشده‌ی فعلی وجود ندارد؛ مهاجرت انجام نشد");
+    const text = await open(v3);
+    const key = SNAP_PREFIX + tag;
+    if (storage.getItem(key) !== null) throw new Error("پشتیبان همین مهاجرت از قبل وجود دارد؛ مهاجرت انجام نشد");
+    storage.setItem(key, await seal(text, SNAP_AAD, false)); // اگر فضا نباشد همین‌جا خطا می‌دهد و چیزی نوشته نمی‌شود
+    let back = null;
+    try { back = await open(storage.getItem(key), SNAP_AAD); } catch (err) { back = null; }
+    if (back !== text) {
+      storage.removeItem(key);
+      throw new Error("بازخوانی پشتیبان مهاجرت تأیید نشد؛ مهاجرت انجام نشد و داده تغییر نکرد");
+    }
+    return { key, chars: text.length };
+  }
+
   // جابه‌جایی داده‌ی اصلی و پشتیبان؛ هیچ‌چیز حذف نمی‌شود و تکرار آن برگشت است
   function swapWithBackup() {
     return enqueue(async () => {
@@ -609,6 +633,7 @@
     markBackupDone, backupReminderState, META_KEY,
     requestPersistence, getPersistence,
     recoveryInfo, importLegacy, swapWithBackup, restoreBackup, restoreBlockedReason, subscribe, getWriteStatus: writeStatus,
+    snapshotBeforeMigration, SNAP_PREFIX,
     V2_KEY, V3_KEY, BACKUP_KEY, SWAP_KEY, UNREADABLE, testing,
   };
 })(typeof window !== "undefined" ? window : globalThis);
