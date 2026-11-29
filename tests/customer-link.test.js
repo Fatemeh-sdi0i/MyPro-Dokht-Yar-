@@ -400,3 +400,13 @@ test("فهرست نسخه‌ها مرتب و با زمان است و خلاصه�
   await assert.rejects(LS.snapshotSummary(list[1].key));
   assert.equal(await LS.snapshotSummary(list[0].key).then((x) => x.orders), 0);
 });
+
+// ---------- محافظ نسخه: نوشتن تب قدیمی بعد از مهاجرت ----------
+
+test("staleWriteBlocked: داده‌ی قبلاً مهاجرت‌شده با ساختار قدیمی، بدون بازیابی صریح، مهاجرت نمی‌شود", () => {
+  assert.equal(CL.staleWriteBlocked("legacy", true, false), true);
+  assert.equal(CL.staleWriteBlocked("legacy", true, true), false, "بازیابی صریح مجاز است");
+  assert.equal(CL.staleWriteBlocked("legacy", false, false), false, "دستگاه تازه یا بدون نشانه مهاجرت می‌شود");
+  assert.equal(CL.staleWriteBlocked("migrated", true, false), false);
+  assert.equal(CL.staleWriteBlocked("blocked", true, false), false);
+});

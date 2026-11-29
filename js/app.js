@@ -1194,7 +1194,7 @@ async function restoreVerifiedBackup() {
     await LocalStore.restoreBackup(prep.data);
     verifiedBackup = null;
     renderRestoreControls();
-    await ensureCustomerIds();
+    await ensureCustomerIds({ explicit: true });
     renderAll();
     renderRecovery();
     setBackupMsg("داده از فایل بازگردانی شد. داده‌ی قبلی در پشتیبان محافظت‌شده است.", false);
@@ -1759,14 +1759,33 @@ async function bootLocal() {
 
 // مهاجرت شناسه‌ی پایدار مشتری (حالت محلی). قبل از هر نوشتن، نسخه‌ی رمزشده‌ی داده‌ی فعلی گرفته و تأیید می‌شود.
 // اگر داده مبهم باشد یا پشتیبان تأیید نشود، هیچ تغییری انجام نمی‌شود و تغییر مشتری و سفارش متوقف می‌ماند.
-async function ensureCustomerIds() {
+// نشانه‌ی ساده‌ی این‌که این دستگاه قبلاً مهاجرت شده است. فقط یک زمان است، بدون محتوای داده.
+const MIGRATED_MARK_KEY = "dokhtyar.customerIds.v1";
+function readMigratedMark() {
+  try { return localStorage.getItem(MIGRATED_MARK_KEY) !== null; } catch (err) { return false; }
+}
+function writeMigratedMark() {
+  try { localStorage.setItem(MIGRATED_MARK_KEY, JSON.stringify({ at: Date.now() })); } catch (err) { /* بدون آن فقط محافظ کم‌پوشش‌تر است */ }
+}
+
+// explicit: فقط برای بازیابی‌هایی که کاربر صریحاً انجام داده (فایل، نسخه‌ی پیش از مهاجرت، ورود داده‌ی قدیمی، جابه‌جایی)
+async function ensureCustomerIds(opts = {}) {
   if (REMOTE) return;
   const p = CustomerLink.plan(state, () => Sync.uuid());
   if (p.status === "migrated") {
+    writeMigratedMark();
     localMigration = { status: "ok", reasons: [] };
   } else if (p.status === "blocked") {
     localMigration = { status: "blocked", reasons: p.reasons };
   } else {
+    if (CustomerLink.staleWriteBlocked(p.status, readMigratedMark(), Boolean(opts.explicit))) {
+      // داده‌ی قبلاً مهاجرت‌شده حالا قدیمی است: احتمالاً یک تب قدیمی روی آن نوشته. چیزی تغییر نمی‌کند.
+      localMigration = {
+        status: "blocked",
+        reasons: ["این داده قبلاً به ساختار جدید رفته بود، اما الان ساختار قدیمی دارد. احتمالاً یک تب قدیمی برنامه روی آن نوشته است. هیچ تغییری انجام نشد. برای ادامه، از «تنظیمات › نسخه‌های پیش از مهاجرت» یک نسخه را بازیابی کنید"],
+      };
+      return renderMigration();
+    }
     try {
       await LocalStore.snapshotBeforeMigration(new Date().toISOString().replace(/[:.]/g, "-"));
     } catch (err) {
@@ -1779,6 +1798,7 @@ async function ensureCustomerIds() {
     state.orders = p.orders;
     const saved = await LocalStore.saveConfirmed(state);
     if (saved) {
+      writeMigratedMark();
       localMigration = { status: "ok", reasons: [] };
       toast("شناسه‌ی پایدار برای مشتری‌ها ساخته شد. نسخه‌ی پیش از مهاجرت نگه داشته شد.");
     } else {
@@ -1834,7 +1854,7 @@ async function restoreSnapshot(key) {
   }
   try {
     await LocalStore.restoreFromSnapshot(key);
-    await ensureCustomerIds(); // داده‌ی قدیمی دوباره با ساختار جدید مهاجرت می‌شود؛ شناسه‌ها تازه ساخته می‌شوند
+    await ensureCustomerIds({ explicit: true }); // داده‌ی قدیمی دوباره با ساختار جدید مهاجرت می‌شود؛ شناسه‌ها تازه ساخته می‌شوند
     renderAll();
     renderRecovery();
     renderSnapshots();
@@ -1919,7 +1939,7 @@ async function importLegacyData() {
   }
   try {
     const counts = await LocalStore.importLegacy();
-    await ensureCustomerIds();
+    await ensureCustomerIds({ explicit: true });
     renderAll();
     toast(`داده‌ی قدیمی بازیابی شد (مشتری ${counts.customers}). داده‌ی قبلی در پشتیبان است.`);
   } catch (err) {
@@ -1932,7 +1952,7 @@ async function undoRecovery() {
   if (!confirm("داده‌ی فعلی و پشتیبان جابه‌جا می‌شوند. هیچ‌چیز حذف نمی‌شود. ادامه می‌دهید؟")) return;
   try {
     await LocalStore.swapWithBackup();
-    await ensureCustomerIds();
+    await ensureCustomerIds({ explicit: true });
     renderAll();
     toast("جابه‌جایی انجام شد.");
   } catch (err) {
@@ -2082,3 +2102,16 @@ registerServiceWorker();
 bindConnectionStatus();
 bindSyncPanel();
 boot();
+
+// بعد از به‌روزرسانی، سرویس‌ورکر تب‌های باز را با ?nv=<نسخه> دوباره بارگذاری می‌کند. این‌جا پیام می‌دهیم و نشانی را تمیز می‌کنیم.
+function announceUpdate() {
+  let url;
+  try { url = new URL(location.href); } catch (err) { return; }
+  const version = url.searchParams.get("nv");
+  if (!version) return;
+  url.searchParams.delete("nv");
+  try { history.replaceState(null, "", url.pathname + url.search + url.hash); } catch (err) { /* نشانی همان می‌ماند */ }
+  setTimeout(() => toast(`نسخه‌ی جدید (${version}) بارگذاری شد. نسخه‌ی قدیمی برنامه که در تب دیگری باز بود، بسته شد.`), 400);
+}
+announceUpdate();
+
