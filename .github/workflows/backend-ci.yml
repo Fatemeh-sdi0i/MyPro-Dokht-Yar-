@@ -192,6 +192,13 @@ jobs:
         working-directory: tests/e2e
         run: npm run test:restore
 
+      - name: Run local soft delete and restore browser test (customers, orders, staff; no server)
+        working-directory: tests/e2e
+        run: npm run test:local-undo
+
+      - name: Run local backup round trip browser test (deleted records survive backup and restore)
+        working-directory: tests/e2e
+        run: npm run test:roundtrip
       - name: Run local backup reminder browser test (last backup date, 7-day warning, no data in reminder key)
         working-directory: tests/e2e
         run: npm run test:reminder
