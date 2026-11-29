@@ -182,6 +182,7 @@
           <h2 class="panel-title">داده‌ها</h2>
           <p class="muted">داده‌ها فقط در همین مرورگر ذخیره می‌شوند. برای پشتیبان‌گیری فایل JSON دانلود کنید.</p>
           <p class="muted" id="backupReminder" aria-live="polite" hidden></p>
+<p class="muted" id="migrationText" role="alert" hidden></p>
           <p class="muted" id="persistText" aria-live="polite" hidden></p>
           <div class="recovery-panel" id="recoveryPanel" hidden>
             <h3>بازیابی داده</h3>
@@ -227,6 +228,9 @@
               <button class="secondary-btn danger" id="backupRestoreBtn" type="button" hidden>بازگردانی از این فایل…</button>
             </div>
             <p class="muted" id="backupRestoreNote" hidden></p>
+            <h3>نسخه‌های پیش از مهاجرت</h3>
+            <p class="muted">پیش از هر تغییر ساختار مشتری‌ها، یک نسخه‌ی رمزشده از داده‌ی قبلی ساخته می‌شود. این نسخه‌ها پاک نمی‌شوند و فقط با تأیید شما بازیابی می‌شوند.</p>
+            <div id="snapshotList" class="snapshot-list" hidden></div>
             <div class="settings-actions">
               <button class="secondary-btn" id="downloadSnapshotBtn" type="button" hidden>دانلود نسخه‌ی پیش از آخرین بازگردانی</button>
             </div>
@@ -282,6 +286,7 @@
 <script src="js/api.js"></script>
 <script src="js/sync.js"></script>
 <script src="js/local-store.js"></script>
+<script src="js/customer-link.js"></script>
 <script src="js/backup-crypto.js"></script>
 <script src="js/data.js"></script>
 <script src="js/app.js"></script>

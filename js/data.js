@@ -31,18 +31,18 @@ const FA_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
 
 const SEED = {
   orders: [
-    { id: "۱۴۰۵-۰۲۱", customer: "مریم احمدی", type: "sewing", desc: "دوخت لباس مجلسی", created: "۱۴۰۵/۰۸/۱۰", due: "۱۴۰۵/۰۸/۱۴", status: "progress", price: 8500000 },
-    { id: "۱۴۰۵-۰۲۰", customer: "نگار رضایی", type: "repair", desc: "تعمیر و اصلاح مانتو", created: "۱۴۰۵/۰۸/۰۹", due: "۱۴۰۵/۰۸/۱۲", status: "ready", price: 450000 },
-    { id: "۱۴۰۵-۰۱۹", customer: "سارا موسوی", type: "sewing", desc: "دوخت مانتو", created: "۱۴۰۵/۰۸/۰۷", due: "۱۴۰۵/۰۸/۱۵", status: "delivered", price: 6200000 },
-    { id: "۱۴۰۵-۰۱۸", customer: "الهام کریمی", type: "repair", desc: "کوتاهی و اصلاح لباس", created: "۱۴۰۵/۰۸/۰۶", due: "۱۴۰۵/۰۸/۱۳", status: "waiting", price: 380000 },
-    { id: "۱۴۰۵-۰۱۷", customer: "پریا کاوه", type: "sewing", desc: "دوخت کت و دامن", created: "۱۴۰۵/۰۸/۰۵", due: "۱۴۰۵/۰۸/۱۶", status: "progress", price: 7400000 },
+    { id: "۱۴۰۵-۰۲۱", customer: "مریم احمدی", customerId: "cust-01", type: "sewing", desc: "دوخت لباس مجلسی", created: "۱۴۰۵/۰۸/۱۰", due: "۱۴۰۵/۰۸/۱۴", status: "progress", price: 8500000 },
+    { id: "۱۴۰۵-۰۲۰", customer: "نگار رضایی", customerId: "cust-02", type: "repair", desc: "تعمیر و اصلاح مانتو", created: "۱۴۰۵/۰۸/۰۹", due: "۱۴۰۵/۰۸/۱۲", status: "ready", price: 450000 },
+    { id: "۱۴۰۵-۰۱۹", customer: "سارا موسوی", customerId: "cust-03", type: "sewing", desc: "دوخت مانتو", created: "۱۴۰۵/۰۸/۰۷", due: "۱۴۰۵/۰۸/۱۵", status: "delivered", price: 6200000 },
+    { id: "۱۴۰۵-۰۱۸", customer: "الهام کریمی", customerId: "cust-04", type: "repair", desc: "کوتاهی و اصلاح لباس", created: "۱۴۰۵/۰۸/۰۶", due: "۱۴۰۵/۰۸/۱۳", status: "waiting", price: 380000 },
+    { id: "۱۴۰۵-۰۱۷", customer: "پریا کاوه", customerId: "cust-05", type: "sewing", desc: "دوخت کت و دامن", created: "۱۴۰۵/۰۸/۰۵", due: "۱۴۰۵/۰۸/۱۶", status: "progress", price: 7400000 },
   ],
   customers: [
-    { name: "مریم احمدی", phone: "۰۹۱۲۳۴۵۶۷۸۹", count: 5, last: "۱۴۰۵/۰۸/۱۴", state: "فعال", note: "مشتری دائمی و بسیار خوش‌سلیقه است." },
-    { name: "نگار رضایی", phone: "۰۹۳۵۸۷۶۵۴۳۲", count: 7, last: "۱۴۰۵/۰۸/۱۰", state: "VIP", note: "ترجیح می‌دهد قبل از شروع کار، مدل نهایی تأیید شود." },
-    { name: "سارا موسوی", phone: "۰۹۱۱۷۶۵۴۳۲۱", count: 2, last: "۱۴۰۵/۰۸/۰۹", state: "معمولی", note: "" },
-    { name: "الهام کریمی", phone: "۰۹۸۷۶۵۴۳۲۱", count: 3, last: "۱۴۰۵/۰۸/۰۵", state: "فعال", note: "" },
-    { name: "پریا کاوه", phone: "۰۹۳۷۸۹۱۲۳۴۵", count: 4, last: "۱۴۰۵/۰۸/۰۱", state: "معمولی", note: "" },
+    { id: "cust-01", name: "مریم احمدی", phone: "۰۹۱۲۳۴۵۶۷۸۹", count: 5, last: "۱۴۰۵/۰۸/۱۴", state: "فعال", note: "مشتری دائمی و بسیار خوش‌سلیقه است." },
+    { id: "cust-02", name: "نگار رضایی", phone: "۰۹۳۵۸۷۶۵۴۳۲", count: 7, last: "۱۴۰۵/۰۸/۱۰", state: "VIP", note: "ترجیح می‌دهد قبل از شروع کار، مدل نهایی تأیید شود." },
+    { id: "cust-03", name: "سارا موسوی", phone: "۰۹۱۱۷۶۵۴۳۲۱", count: 2, last: "۱۴۰۵/۰۸/۰۹", state: "معمولی", note: "" },
+    { id: "cust-04", name: "الهام کریمی", phone: "۰۹۸۷۶۵۴۳۲۱", count: 3, last: "۱۴۰۵/۰۸/۰۵", state: "فعال", note: "" },
+    { id: "cust-05", name: "پریا کاوه", phone: "۰۹۳۷۸۹۱۲۳۴۵", count: 4, last: "۱۴۰۵/۰۸/۰۱", state: "معمولی", note: "" },
   ],
   staff: [
     { id: 1, name: "فاطمه سعیدی", role: "مدیر مزون", phone: "۰۹۱۰۱۱۱۲۲۳۳", active: true },

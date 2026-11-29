@@ -68,3 +68,8 @@
 .backup-crypto .backup-warning { color: var(--danger, #b42318); }
 #backupMsg { min-height: 1.4em; }
 #backupMsg[data-state="error"] { color: var(--danger, #b42318); }
+
+/* نسخه‌های پیش از مهاجرت (بازیابی تنظیمات) */
+.snapshot-list { display: grid; gap: 8px; margin-block: 8px; }
+.snapshot-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border: 1px solid var(--line, #d9d4c8); border-radius: 10px; }
+.snapshot-row > span:first-child { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
