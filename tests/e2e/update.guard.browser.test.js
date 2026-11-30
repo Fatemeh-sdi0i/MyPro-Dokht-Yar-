@@ -106,7 +106,8 @@ test("نسخه‌ی جدید سرویس‌ورکر، تب باز نسخه‌ی �
   assert.equal(await page.evaluate(() => window.__oldTab), undefined, "تب دوباره بارگذاری شده است");
   assert.equal(page.url().includes("nv="), false, "نشانی تمیز شده است");
   const keys = await page.evaluate(() => caches.keys());
-  assert.ok(keys.includes("dokhtyar-v3.2.19"), "کش نسخه‌ی جدید فعال است");
+  const currentVersion = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8").match(/const VERSION = "([^"]+)"/)[1];
+  assert.ok(keys.includes(`dokhtyar-${currentVersion}`), "کش نسخه‌ی جدید فعال است");
   assert.ok(!keys.includes("dokhtyar-v3.2.18-old"), "کش نسخه‌ی قبلی پاک شده است");
   await page.waitForFunction(() => document.querySelector("#toast")?.textContent.includes("نسخه‌ی جدید"), null, { timeout: 10000 });
   assert.deepEqual(pageErrors, []);
