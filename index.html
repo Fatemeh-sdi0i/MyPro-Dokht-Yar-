@@ -27,6 +27,7 @@
       <button class="nav-item" data-page="finance"><span>▣</span>امور مالی</button>
       <button class="nav-item" data-page="reports"><span>▥</span>گزارش‌ها</button>
       <button class="nav-item" data-page="settings"><span>⚙</span>تنظیمات</button>
+      <button class="nav-more" id="navMore" type="button" aria-haspopup="dialog" aria-expanded="false"><span>⋯</span>بیشتر</button>
     </nav>
     <div class="sidebar-bottom"><div class="thread-art">✦<br>دوخت‌یار</div><small>همراه مطمئن خیاطان حرفه‌ای</small></div>
   </aside>
@@ -279,6 +280,16 @@
     <div class="form-grid"><label>نوع<select name="kind"><option value="expense">هزینه</option><option value="income">درآمد</option></select></label><label>دسته<select name="category"><option>پارچه</option><option>اجاره</option><option>حقوق</option><option>ابزار</option><option>حمل‌ونقل</option><option>سایر</option></select></label><label>مبلغ (تومان)<input name="amount" type="number" min="1" required placeholder="۰"></label><label>تاریخ<input name="date" placeholder="۱۴۰۵/۰۸/۱۶"></label><label class="span-2">شرح<input name="note" placeholder="توضیح کوتاه"></label></div>
     <button class="primary-btn full" type="submit">ثبت تراکنش</button>
   </form>
+</div>
+<div class="more-sheet" id="moreSheet" hidden>
+  <div class="more-backdrop" data-close-more></div>
+  <div class="more-panel" role="dialog" aria-modal="true" aria-labelledby="moreTitle">
+    <h2 id="moreTitle">بخش‌های بیشتر</h2>
+    <button class="more-item" type="button" data-page="coworkers"><span>♧</span>همکاران</button>
+    <button class="more-item" type="button" data-page="finance"><span>▣</span>امور مالی</button>
+    <button class="more-item" type="button" data-page="reports"><span>▥</span>گزارش‌ها</button>
+    <button class="more-item" type="button" data-page="settings"><span>⚙</span>تنظیمات</button>
+  </div>
 </div>
 <div class="toast" id="toast"></div>
 <script src="js/config.js"></script>
