@@ -203,6 +203,10 @@ jobs:
       - name: Run local customer ID migration browser test (snapshot before migration, rename keeps orders, duplicate names stop)
         working-directory: tests/e2e
         run: npm run test:customer-id
+
+      - name: Run update guard browser test (old tab reloads after service worker update; legacy write after migration is refused)
+        working-directory: tests/e2e
+        run: npm run test:update-guard
       - name: Run local backup reminder browser test (last backup date, 7-day warning, no data in reminder key)
         working-directory: tests/e2e
         run: npm run test:reminder

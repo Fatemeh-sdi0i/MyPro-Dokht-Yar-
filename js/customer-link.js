@@ -145,5 +145,13 @@
     return { ok: true, oldName };
   }
 
-  root.CustomerLink = { plan, prepareRestore, isOrderLocked, customerOf, resolveCustomerForOrder, renameCustomer };
+  /**
+   * محافظ نسخه: اگر این دستگاه قبلاً مهاجرت شده و داده حالا ساختار قدیمی دارد، احتمالاً یک تب قدیمی روی آن نوشته است.
+   * در این حالت مهاجرت خودکار انجام نمی‌شود. فقط بازیابی صریح کاربر (explicit) آن را مجاز می‌کند.
+   */
+  function staleWriteBlocked(status, migratedBefore, explicit) {
+    return status === "legacy" && Boolean(migratedBefore) && !explicit;
+  }
+
+  root.CustomerLink = { plan, prepareRestore, isOrderLocked, customerOf, resolveCustomerForOrder, renameCustomer, staleWriteBlocked };
 })(typeof window !== "undefined" ? window : globalThis);
