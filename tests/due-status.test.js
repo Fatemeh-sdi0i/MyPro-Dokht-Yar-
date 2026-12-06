@@ -64,3 +64,24 @@ test('نزدیک شدن تحویل با تغییر روز محلی همیشه ب
   const next = D.todayIso(new Date(2026, 2, 21, 0, 1));
   assert.equal(D.dueStatus('۱۴۰۵/۰۱/۰۱', 'progress', next).kind, 'today');
 });
+
+test('attentionItems: فقط دیرکرد، امروز و نزدیک؛ با ترتیب اولویت', () => {
+  const orders = [
+    { id: 'near3', due: '۱۴۰۵/۰۱/۰۳', status: 'progress' },
+    { id: 'late2', due: '۱۴۰۴/۱۲/۲۸', status: 'progress' },
+    { id: 'today', due: '۱۴۰۴/۱۲/۲۹', status: 'ready' },
+    { id: 'ok4', due: '۱۴۰۵/۰۱/۰۴', status: 'progress' },
+    { id: 'done', due: '۱۴۰۴/۱۲/۱۰', status: 'delivered' },
+    { id: 'bad', due: '۱۴۰۵/۱۳/۰۱', status: 'progress' },
+    { id: 'empty', due: '', status: 'progress' },
+    { id: 'deleted', due: '۱۴۰۴/۱۲/۲۹', status: 'progress', deletedAt: '2026-03-01T00:00:00Z' },
+    { id: 'late5', due: '۱۴۰۴/۱۲/۲۵', status: 'waiting' },
+  ];
+  const ids = D.attentionItems(orders, T).map((x) => x.order.id);
+  assert.deepEqual(ids, ['late5', 'late2', 'today', 'near3']);
+});
+
+test('attentionItems با ورودی خالی یا نامعتبر خطا نمی‌دهد', () => {
+  assert.deepEqual(D.attentionItems(undefined, T), []);
+  assert.deepEqual(D.attentionItems([null, {}], T), []);
+});

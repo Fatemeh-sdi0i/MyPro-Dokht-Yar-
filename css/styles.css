@@ -73,3 +73,23 @@
 .snapshot-list { display: grid; gap: 8px; margin-block: 8px; }
 .snapshot-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border: 1px solid var(--line, #d9d4c8); border-radius: 10px; }
 .snapshot-row > span:first-child { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+
+/* ---------- نیاز به توجه و برچسب تحویل ---------- */
+.attention{display:grid;gap:10px;margin-bottom:16px}
+.attention[hidden]{display:none}
+.attention h2{font-size:15px;margin:0}
+.attention-items{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}
+.attention-item{flex:0 0 auto;min-width:200px;display:grid;gap:2px;text-align:right;padding:10px 14px;border-radius:14px;border:1px solid #dfcec4;background:#fff;cursor:pointer;font:inherit;color:inherit}
+.attention-item b{font-size:14px}
+.attention-item span{font-size:12px;color:#7b7784}
+.attention-item em{font-style:normal;font-size:12px;font-weight:700}
+.attention-item.late{border-color:#e7c6bc;background:#f7e6e0}
+.attention-item.late em{color:#9a3f2a}
+.attention-item.today{border-color:#d9c4a6;background:#f6eee4}
+.attention-item.near{border-color:#d9c4a6}
+.attention-item.near em,.attention-item.today em{color:#7d5620}
+.urg{display:inline-block;margin-inline-start:6px;font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;white-space:nowrap}
+.urg-late{color:#9a3f2a;background:#f7e6e0}
+.urg-today,.urg-near{color:#7d5620;background:#f6eee4}
+tr.urg-late td:first-child{box-shadow:inset 3px 0 0 #9a3f2a}
+tr.urg-today td:first-child,tr.urg-near td:first-child{box-shadow:inset 3px 0 0 #b89a6e}

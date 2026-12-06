@@ -215,6 +215,10 @@ jobs:
         working-directory: tests/e2e
         run: npm run test:dashboard
 
+      - name: Run due attention strip and row badges browser test (3-day threshold, delivered and invalid dates excluded)
+        working-directory: tests/e2e
+        run: npm run test:due-attention
+
       - name: Run offline sync test against real server and PostgreSQL
         working-directory: tests/e2e
         run: npm run test:offline-server
