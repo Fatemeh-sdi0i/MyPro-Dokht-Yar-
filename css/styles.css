@@ -75,6 +75,8 @@
 .snapshot-row > span:first-child { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
 
 /* ---------- نیاز به توجه و برچسب تحویل ---------- */
+tr.row-focus td{background:#fbf3e6;transition:background .3s}
+
 .attention{display:grid;gap:10px;margin-bottom:16px}
 .attention[hidden]{display:none}
 .attention h2{font-size:15px;margin:0}

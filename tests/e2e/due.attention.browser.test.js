@@ -46,7 +46,11 @@ function dueOffset(days) {
 
 function seed() {
   return {
-    customers: [{ name: "مریم نمونه", phone: "", count: 0, last: "—", state: "فعال", note: "" }, { name: "نگار نمونه", phone: "", count: 0, last: "—", state: "فعال", note: "" }],
+    customers: [
+      { name: "مریم نمونه", phone: "", count: 0, last: "—", state: "فعال", note: "" },
+      { name: "نگار نمونه", phone: "", count: 0, last: "—", state: "فعال", note: "" },
+      { name: "حذف‌شده", phone: "", count: 0, last: "—", state: "فعال", note: "", deletedAt: "2026-12-01T10:00:00.000Z" },
+    ],
     orders: [
       { id: "۱۴۰۵-۰۰۱", customer: "مریم نمونه", type: "sewing", desc: "دیرکرد", created: "۱۴۰۵/۰۱/۰۱", due: dueOffset(-2), status: "progress", price: 0 },
       { id: "۱۴۰۵-۰۰۲", customer: "نگار نمونه", type: "repair", desc: "امروز", created: "۱۴۰۵/۰۱/۰۱", due: dueOffset(0), status: "ready", price: 0 },
@@ -55,6 +59,7 @@ function seed() {
       { id: "۱۴۰۵-۰۰۵", customer: "مریم نمونه", type: "sewing", desc: "تحویل‌شده گذشته", created: "۱۴۰۵/۰۱/۰۱", due: dueOffset(-9), status: "delivered", price: 0 },
       { id: "۱۴۰۵-۰۰۶", customer: "نگار نمونه", type: "repair", desc: "تاریخ نامعتبر", created: "۱۴۰۵/۰۱/۰۱", due: "۱۴۰۵/۱۳/۰۱", status: "progress", price: 0 },
       { id: "۱۴۰۵-۰۰۷", customer: "نگار نمونه", type: "repair", desc: "بدون تاریخ", created: "۱۴۰۵/۰۱/۰۱", due: "", status: "progress", price: 0 },
+      { id: "۱۴۰۵-۰۰۸", customer: "حذف‌شده", type: "sewing", desc: "قفل‌شده", created: "۱۴۰۵/۰۱/۰۱", due: dueOffset(-5), status: "progress", price: 0 },
     ],
     staff: [],
     transactions: [],
@@ -96,7 +101,8 @@ test("برچسب و برجسته‌سازی ردیف‌ها در جدول سفا
   const page = await openApp();
   await page.evaluate(() => document.querySelector('.nav-item[data-page="orders"]').click());
   await page.waitForTimeout(200);
-  assert.equal(await page.locator("#ordersBody tr.urg-late").count(), 1);
+  // دو دیرکرد: سفارش مریم و سفارش مشتری حذف‌شده (قفل فقط نوار را تغییر می‌دهد، جدول را نه)
+  assert.equal(await page.locator("#ordersBody tr.urg-late").count(), 2);
   assert.equal(await page.locator("#ordersBody tr.urg-today").count(), 1);
   assert.equal(await page.locator("#ordersBody tr.urg-near").count(), 1);
   // ردیف‌ها با شناسه‌ی سفارش شناسایی می‌شوند (جدول توضیح سفارش را نشان نمی‌دهد)
@@ -115,4 +121,42 @@ test("کلیک روی یک مورد نوار، صفحه‌ی سفارش‌ها �
   await page.locator(".attention-item").first().click();
   await page.waitForTimeout(200);
   assert.equal(await page.evaluate(() => document.querySelector(".page.active").id), "orders");
+});
+
+test("کلیک روی نوار: فیلتر تحویل‌شده و جستجوی قبلی پاک می‌شوند، ردیف مشخص و سپس آزاد می‌شود", async () => {
+  const page = await openApp();
+  // فیلتر و جستجوی قبلی: فقط تحویل‌شده و یک جستجوی بی‌نتیجه
+  await page.evaluate(() => document.querySelector('.nav-item[data-page="orders"]').click());
+  await page.evaluate(() => document.querySelector('.chip[data-filter="delivered"]').click());
+  await page.fill("#orderSearch", "zzz-بدون-نتیجه");
+  await page.waitForTimeout(150);
+  assert.equal(await page.locator("#ordersBody tr[data-order-key]").count(), 0, "پیش از کلیک، فیلتر سفارش مریم را پنهان کرده است");
+
+  // بازگشت به داشبورد و کلیک روی مورد دیرکرد مریم
+  await page.evaluate(() => document.querySelector('.nav-item[data-page="dashboard"]').click());
+  await page.locator('.attention-item', { hasText: "مریم نمونه" }).first().click();
+  await page.waitForTimeout(200);
+
+  assert.equal(await page.evaluate(() => document.querySelector(".page.active").id), "orders");
+  assert.equal(await page.evaluate(() => document.querySelector('input[name="status"]:checked').value), "all");
+  assert.equal(await page.evaluate(() => [...document.querySelectorAll('input[name="kind"]')].every((x) => x.checked)), true);
+  assert.equal(await page.evaluate(() => document.querySelector(".chip[data-filter].selected").dataset.filter), "all");
+  assert.equal(await page.inputValue("#orderSearch"), "");
+  const row = page.locator('#ordersBody tr[data-order-key="۱۴۰۵-۰۰۱"]');
+  assert.equal(await row.count(), 1, "سفارش انتخاب‌شده در جدول است");
+  assert.equal(await row.evaluate((r) => r.classList.contains("row-focus")), true, "ردیف مشخص شده است");
+
+  // پس از مدت کوتاه، مشخص‌کردن ردیف برداشته می‌شود
+  await page.waitForFunction(() => !document.querySelector("tr.row-focus"), null, { timeout: 6000 });
+  assert.deepEqual(pageErrors, []);
+});
+
+test("مشتری حذف‌شده و سفارش قفل‌شده‌اش در نوار نیستند، ولی در جدول می‌مانند", async () => {
+  const page = await openApp();
+  const items = await page.$$eval(".attention-item", (els) => els.map((e) => e.textContent));
+  assert.equal(items.some((t) => t.includes("قفل‌شده")), false);
+  await page.evaluate(() => document.querySelector('.nav-item[data-page="orders"]').click());
+  await page.waitForTimeout(150);
+  assert.equal(await page.locator('#ordersBody tr[data-order-key="۱۴۰۵-۰۰۸"]').count(), 1, "سفارش قفل‌شده در جدول می‌ماند");
+  assert.deepEqual(pageErrors, []);
 });
