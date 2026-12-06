@@ -21,6 +21,7 @@
     "test:backup": "node --test backup.encrypted.test.js",
     "test:restore": "node --test restore.test.js",
     "test:dashboard": "node --test dashboard.dates.test.js",
+    "test:today-jalali": "node --test today.jalali.browser.test.js",
     "test:export-server": "node --test server.export.test.js server.export.real.test.js",
     "test:compat": "node --test browser.compat.test.js",
     "test:restore-server": "node --test server.restore.test.js server.restore.real.test.js",
