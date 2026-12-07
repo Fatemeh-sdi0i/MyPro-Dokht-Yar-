@@ -47,7 +47,25 @@
     return { kind, days, iso };
   }
 
-  const api = { NEAR_DAYS, todayIso, dayDiff, dueStatus };
+  const RANK = { late: 0, today: 1, near: 2 };
+
+  /**
+   * سفارش‌های نیازمند توجه (دیرکرد، امروز، نزدیک) به ترتیب اولویت: اول دیرکرد با بیشترین روز، بعد امروز، بعد نزدیک‌ترها.
+   * سفارش‌های حذف‌شده (deletedAt) و تحویل‌شده و بدون تاریخ معتبر کنار گذاشته می‌شوند.
+   */
+  function attentionItems(orders, todayIsoStr) {
+    const items = [];
+    for (const order of Array.isArray(orders) ? orders : []) {
+      if (!order || order.deletedAt) continue;
+      const status = dueStatus(order.due, order.status, todayIsoStr);
+      if (RANK[status.kind] === undefined) continue;
+      items.push({ order, status });
+    }
+    items.sort((a, b) => RANK[a.status.kind] - RANK[b.status.kind] || a.status.days - b.status.days);
+    return items;
+  }
+
+  const api = { NEAR_DAYS, todayIso, dayDiff, dueStatus, attentionItems };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.DueStatus = api;
 })(typeof window !== "undefined" ? window : globalThis);

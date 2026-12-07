@@ -8,7 +8,7 @@
  * هنگام انتشار نسخه‌ی جدید، مقدار VERSION را افزایش دهید تا کش قدیمی حذف شود.
  * مسیرها نسبی هستند تا روی GitHub Pages زیرمسیر (/repo/) هم کار کنند.
  */
-const VERSION = "v3.2.19";
+const VERSION = "v3.2.20";
 const CACHE = `dokhtyar-${VERSION}`;
 
 const APP_SHELL = [
@@ -21,6 +21,7 @@ const APP_SHELL = [
   "./js/sync.js",
   "./js/local-store.js",
   "./js/customer-link.js",
+  "./js/due-status.js",
   "./js/backup-crypto.js",
   "./js/data.js",
   "./js/app.js",
