@@ -65,3 +65,26 @@ test('اعتبارسنجی تقویمی: روزهای ناموجود ماه شم
   assert.equal(J.jalaliStringToISO('۱۴۰۵/۰۰/۰۱'), null);
   assert.equal(J.jalaliStringToISO('۱۴۰۵/۰۸/۰۰'), null);
 });
+
+// امروز شمسی از ساعت دستگاه (تاریخ محلی): ساعت ثابت، عبور از روز، ماه و سال
+test('todayJalali: تاریخ امروز از ساعت دستگاه و با تغییر روز، ماه و سال درست عوض می‌شود', () => {
+  const at = (y, mo, d, h = 12, mi = 0) => new Date(y, mo - 1, d, h, mi);
+  assert.equal(J.todayJalali(at(2026, 11, 17)), '1405/08/26', 'روز عادی');
+  assert.equal(J.todayJalali(at(2026, 11, 17, 0, 1)), '1405/08/26', 'نیمه‌شب اول روز');
+  assert.equal(J.todayJalali(at(2026, 11, 17, 23, 59)), '1405/08/26', 'آخر روز');
+  assert.equal(J.todayJalali(at(2026, 11, 16, 23, 59)), '1405/08/25', 'روز قبل، لحظه‌ی آخر');
+  assert.equal(J.todayJalali(at(2026, 11, 18, 0, 0)), '1405/08/27', 'عبور از نیمه‌شب');
+  assert.equal(J.todayJalali(at(2026, 4, 20)), '1405/01/31', 'آخرین روز فروردین');
+  assert.equal(J.todayJalali(at(2026, 4, 21)), '1405/02/01', 'تغییر ماه به اردیبهشت');
+  assert.equal(J.todayJalali(at(2026, 3, 20, 23, 59)), '1404/12/29', 'آخرین لحظه‌ی سال ۱۴۰۴');
+  assert.equal(J.todayJalali(at(2026, 3, 21, 0, 1)), '1405/01/01', 'نوروز ۱۴۰۵ و تغییر سال');
+  assert.equal(J.todayJalali(at(2026, 12, 6)), '1405/09/15', 'امروز پروژه (۶ آذر ۱۴۰۵)');
+});
+
+test('todayJalali با isoToJalaliString همخوان است و ورودی بدون now تاریخ امروز دستگاه را می‌دهد', () => {
+  const iso = '2026-11-17';
+  assert.equal(J.todayJalali(new Date(2026, 10, 17, 9)), J.isoToJalaliString(iso));
+  const now = new Date();
+  const expected = J.isoToJalaliString(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`);
+  assert.equal(J.todayJalali(), expected);
+});

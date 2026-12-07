@@ -21,6 +21,7 @@ const APP_SHELL = [
   "./js/sync.js",
   "./js/local-store.js",
   "./js/customer-link.js",
+  "./js/due-status.js",
   "./js/backup-crypto.js",
   "./js/data.js",
   "./js/app.js",
