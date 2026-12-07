@@ -28,9 +28,20 @@ function persist() {
 
 const STORE_ERROR_MSG = "ذخیره‌سازی رمزشده ناموفق بود؛ تغییرات فقط تا بستن صفحه می‌مانند.";
 
+const MORE_PAGES = ["coworkers", "finance", "reports", "settings"];
+
+function setMoreOpen(open) {
+  const sheet = $("#moreSheet");
+  sheet.hidden = !open;
+  $("#navMore").setAttribute("aria-expanded", String(open));
+}
+
 function go(page) {
+  setMoreOpen(false);
   $$(".page").forEach((p) => p.classList.toggle("active", p.id === page));
   $$(".nav-item").forEach((n) => n.classList.toggle("active", n.dataset.page === page));
+  $$(".more-item").forEach((n) => n.classList.toggle("active", n.dataset.page === page));
+  $("#navMore").classList.toggle("active", MORE_PAGES.includes(page));
   window.scrollTo({ top: 0, behavior: "smooth" });
   renderPage(page);
 }
@@ -1647,6 +1658,10 @@ function bindEvents() {
 
   $$(".nav-item").forEach((b) => b.addEventListener("click", () => go(b.dataset.page)));
   $$("[data-goto]").forEach((b) => b.addEventListener("click", () => go(b.dataset.goto)));
+  $("#navMore").addEventListener("click", () => setMoreOpen($("#moreSheet").hidden));
+  $$(".more-item").forEach((b) => b.addEventListener("click", () => go(b.dataset.page)));
+  $$("[data-close-more]").forEach((b) => b.addEventListener("click", () => setMoreOpen(false)));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#moreSheet").hidden) setMoreOpen(false); });
 
   // کلیک روی مورد نوار: فیلترها و جستجو ریست می‌شوند، صفحه‌ی سفارش‌ها باز می‌شود و ردیف مشخص می‌شود
   $("#attentionStrip").addEventListener("click", (e) => {
