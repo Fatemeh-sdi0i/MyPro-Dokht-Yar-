@@ -526,7 +526,31 @@ function renderMonthlyChart() {
     : "سفارش‌های تحویل‌شده‌ای که تاریخ تحویل ندارند یا در سال جاری نیستند، در نمودار نمی‌آیند؛ در مجموع درآمد هستند.";
 }
 
+// برچسب کوتاه وضعیت تحویل برای جدول و نوار «نیاز به توجه»
+function urgencyLabel(status) {
+  if (status.kind === "late") return `دیرکرد ${toFaDigits(Math.abs(status.days))} روز`;
+  if (status.kind === "today") return "امروز";
+  if (status.kind === "near") return `${toFaDigits(status.days)} روز مانده`;
+  return "";
+}
+
+function renderAttention() {
+  const box = $("#attentionStrip");
+  // سفارش‌های مشتری حذف‌شده (قفل) فقط از نوار کنار می‌روند؛ در جدول و گزارش‌ها می‌مانند
+  const items = DueStatus.attentionItems(liveOrders().filter((o) => !isOrderLocked(o)), DueStatus.todayIso()).slice(0, 4);
+  if (!items.length) {
+    box.hidden = true;
+    box.innerHTML = "";
+    return;
+  }
+  box.hidden = false;
+  box.innerHTML = `<h2>نیاز به توجه</h2><div class="attention-items">${items
+    .map(({ order, status }) => `<button class="attention-item ${status.kind}" type="button" data-order-key="${esc(REMOTE ? order.uuid : order.id)}"><b>${esc(order.customer)}</b><span>${esc(order.desc)}</span><em>${urgencyLabel(status)}</em></button>`)
+    .join("")}</div>`;
+}
+
 function renderDashboard() {
+  renderAttention();
   renderMonthlyChart();
   $("#statDelivered").textContent = toFaDigits(countByStatus("delivered"));
   $("#statReady").textContent = toFaDigits(countByStatus("ready"));
@@ -564,7 +588,26 @@ function matchesOrderFilter(order) {
   return order.status === activeOrderFilter;
 }
 
+// فیلترهای سفارش‌ها را به «همه» برمی‌گرداند؛ جستجو فقط با clearSearch پاک می‌شود (رفتار قبلی دکمه‌ی پاک‌کردن حفظ شد)
+function resetOrderFilters({ clearSearch = false } = {}) {
+  $('input[name="status"][value="all"]').checked = true;
+  $$('input[name="kind"]').forEach((x) => (x.checked = true));
+  activeOrderFilter = "all";
+  $$(".chip[data-filter]").forEach((x) => x.classList.toggle("selected", x.dataset.filter === "all"));
+  if (clearSearch) $("#orderSearch").value = "";
+}
+
+// ردیف سفارش را برای چند ثانیه مشخص می‌کند تا کاربر پیدایش کند
+function focusOrderRow(key) {
+  const row = Array.from($("#ordersBody").querySelectorAll("tr[data-order-key]")).find((r) => r.dataset.orderKey === key);
+  if (!row) return;
+  row.classList.add("row-focus");
+  row.scrollIntoView({ block: "center", behavior: "smooth" });
+  setTimeout(() => row.classList.remove("row-focus"), 2500);
+}
+
 function renderOrders() {
+  const todayIsoStr = DueStatus.todayIso();
   const q = ($("#orderSearch")?.value || "").trim().toLowerCase();
   const status = $('input[name="status"]:checked')?.value || "all";
   const kinds = $$('input[name="kind"]:checked').map((x) => x.value);
@@ -581,13 +624,16 @@ function renderOrders() {
     filtered
       .map((o) => {
         const idx = state.orders.indexOf(o);
-        return `<tr>
+        const urg = DueStatus.dueStatus(o.due, o.status, todayIsoStr);
+        const urgClass = ["late", "today", "near"].includes(urg.kind) ? ` class="urg-${urg.kind}"` : "";
+        const urgBadge = urgClass ? ` <span class="urg urg-${urg.kind}">${urgencyLabel(urg)}</span>` : "";
+        return `<tr${urgClass} data-order-key="${esc(REMOTE ? o.uuid : o.id)}">
           <td><span class="order-thumb">${o.type === "repair" ? "✂" : "♟"}</span></td>
           <td>${esc(o.id)}</td>
           <td>${ORDER_TYPE[o.type] ?? ""}</td>
           <td>${esc(o.customer)}</td>
           <td>${esc(o.created)}</td>
-          <td>${esc(o.due)}</td>
+          <td>${esc(o.due)}${urgBadge}</td>
           <td><span class="status ${o.status}">${ORDER_STATUS[o.status]}</span></td>
           <td>${isOrderLocked(o)
             ? '<span class="muted" title="تا بازگردانی مشتری قابل ویرایش نیست">مشتری حذف شده</span>'
@@ -1602,6 +1648,15 @@ function bindEvents() {
   $$(".nav-item").forEach((b) => b.addEventListener("click", () => go(b.dataset.page)));
   $$("[data-goto]").forEach((b) => b.addEventListener("click", () => go(b.dataset.goto)));
 
+  // کلیک روی مورد نوار: فیلترها و جستجو ریست می‌شوند، صفحه‌ی سفارش‌ها باز می‌شود و ردیف مشخص می‌شود
+  $("#attentionStrip").addEventListener("click", (e) => {
+    const item = e.target.closest(".attention-item");
+    if (!item) return;
+    resetOrderFilters({ clearSearch: true });
+    go("orders");
+    focusOrderRow(item.dataset.orderKey);
+  });
+
   $("#ordersBody").addEventListener("click", (e) => {
     const del = e.target.closest("[data-delete-order]");
     if (del) return deleteOrderRecord(del.dataset.deleteOrder);
@@ -1665,10 +1720,7 @@ function bindEvents() {
   $$('input[name="status"], input[name="kind"]').forEach((x) => x.addEventListener("change", renderOrders));
 
   $("#resetFilters").addEventListener("click", () => {
-    $('input[name="status"][value="all"]').checked = true;
-    $$('input[name="kind"]').forEach((x) => (x.checked = true));
-    activeOrderFilter = "all";
-    $$(".chip[data-filter]").forEach((x) => x.classList.toggle("selected", x.dataset.filter === "all"));
+    resetOrderFilters();
     renderOrders();
   });
 
