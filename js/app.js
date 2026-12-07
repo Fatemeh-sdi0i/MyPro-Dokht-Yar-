@@ -498,8 +498,9 @@ function monthlyRevenue(year) {
 }
 
 function renderMonthlyChart() {
-  const year = parseInt(toEnDigits(TODAY_JALALI).split("/")[0], 10);
-  const currentMonth = parseInt(toEnDigits(TODAY_JALALI).split("/")[1], 10);
+  const today = toEnDigits(todayJalaliText());
+  const year = parseInt(today.split("/")[0], 10);
+  const currentMonth = parseInt(today.split("/")[1], 10);
   const all = monthlyRevenue(year);
   const range = $("#monthlyRange").value === "half" ? Array.from({ length: 6 }, (_, i) => currentMonth - 5 + i).filter((m) => m >= 1) : Array.from({ length: 12 }, (_, i) => i + 1);
   const values = range.map((m) => all[m]);
@@ -1389,7 +1390,7 @@ async function submitOrder(e) {
     customer: link.customer.name,
     type,
     desc: description,
-    created: TODAY_JALALI,
+    created: todayJalaliText(),
     due: dueText,
     status,
     price,
@@ -1481,7 +1482,7 @@ async function submitTransaction(e) {
 
   // تاریخ محلی تراکنش باید معتبر باشد؛ خالی یعنی امروز
   const dateRaw = String(d.get("date") || "").trim();
-  let dateText = TODAY_JALALI;
+  let dateText = todayJalaliText();
   if (dateRaw) {
     const dayIso = Jalali.jalaliStringToISO(dateRaw);
     if (!dayIso) { toast("تاریخ باید معتبر و به شکل ۱۴۰۵/۰۸/۱۶ باشد."); return; }

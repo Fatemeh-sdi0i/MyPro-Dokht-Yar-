@@ -215,6 +215,10 @@ jobs:
         working-directory: tests/e2e
         run: npm run test:dashboard
 
+      - name: Run today date from device clock browser test (new order and transaction dates, monthly chart month and year)
+        working-directory: tests/e2e
+        run: npm run test:today-jalali
+
       - name: Run due attention strip and row badges browser test (3-day threshold, delivered and invalid dates excluded)
         working-directory: tests/e2e
         run: npm run test:due-attention

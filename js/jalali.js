@@ -96,14 +96,23 @@
     return { jy, jm, jd };
   }
 
-  // میلادی ISO (YYYY-MM-DD) → شمسی به شکل ۱۴۰۵/۰۸/۲۶ (ارقام انگلیسی)
-  function isoToJalaliString(iso) {
-    const [y, m, d] = String(iso).split('-').map(Number);
-    const j = gregorianToJalali(y, m, d);
+  function formatJalali(j) {
     return `${j.jy}/${String(j.jm).padStart(2, '0')}/${String(j.jd).padStart(2, '0')}`;
   }
 
-  const api = { jalaliToGregorian, jalaliStringToISO, gregorianToJalali, isoToJalaliString, g2d, d2g };
+  // میلادی ISO (YYYY-MM-DD) → شمسی به شکل ۱۴۰۵/۰۸/۲۶ (ارقام انگلیسی)
+  function isoToJalaliString(iso) {
+    const [y, m, d] = String(iso).split('-').map(Number);
+    return formatJalali(gregorianToJalali(y, m, d));
+  }
+
+  // امروز شمسی بر اساس تاریخ محلی دستگاه (همان منبع todayIso در js/due-status.js)؛ خروجی ۱۴۰۵/۰۸/۲۶ با ارقام انگلیسی
+  // now اختیاری است تا در تست‌ها بتوان ساعت ثابت داد
+  function todayJalali(now = new Date()) {
+    return formatJalali(gregorianToJalali(now.getFullYear(), now.getMonth() + 1, now.getDate()));
+  }
+
+  const api = { jalaliToGregorian, jalaliStringToISO, gregorianToJalali, isoToJalaliString, todayJalali, g2d, d2g };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Jalali = api;
 })(typeof window !== 'undefined' ? window : globalThis);

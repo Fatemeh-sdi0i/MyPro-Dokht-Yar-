@@ -4,7 +4,13 @@
  * در فاز بعدی (بک‌اند) این بخش با API جایگزین می‌شود.
  */
 
-const TODAY_JALALI = "۱۴۰۵/۰۸/۲۶"; // امروز ۱۴۰۵/۰۸/۲۶ = ۲۰۲۶-۱۱-۱۷ (کنترل‌شده با js/jalali.js)
+// فقط برای داده‌ی نمونه و فیکسچر تست. برنامه تاریخ امروز را از todayJalaliText می‌گیرد (ساعت دستگاه).
+const TODAY_JALALI = "۱۴۰۵/۰۸/۲۶"; // ۱۴۰۵/۰۸/۲۶ = ۲۰۲۶-۱۱-۱۷
+
+// امروز شمسی با ارقام فارسی بر اساس ساعت دستگاه
+function todayJalaliText(now = new Date()) {
+  return toFaDigits(Jalali.todayJalali(now));
+}
 
 const ORDER_STATUS = {
   waiting: "در انتظار شروع",
