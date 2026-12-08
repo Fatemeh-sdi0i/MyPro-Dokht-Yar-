@@ -227,6 +227,10 @@ jobs:
         working-directory: tests/e2e
         run: npm run test:mobile-nav
 
+      - name: Run dashboard block scope browser test (dashboard blocks only on dashboard, all seven pages)
+        working-directory: tests/e2e
+        run: npm run test:dashboard-scope
+
       - name: Run offline sync test against real server and PostgreSQL
         working-directory: tests/e2e
         run: npm run test:offline-server
