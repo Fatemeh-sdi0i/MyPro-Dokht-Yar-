@@ -1,3 +1,4 @@
+const { openSettingsDetails } = require("./settings-helpers");
 // تست مرورگری بازگردانی روی سرور و حذف نرم تراکنش در حالت سرور؛ API ساختگی با همان شکل پاسخ مسیرهای واقعی.
 // آزمون واقعی روی PostgreSQL در server.restore.real.test.js (جاب e2e در CI).
 const { test, before, after } = require("node:test");
@@ -199,8 +200,10 @@ test("سرور: بازگردانی از فایل خودِ مزون؛ نسخه‌
   assert.ok(names().includes("مشتری-ب"));
 
   await page.setInputFiles("#backupCheckFile", file);
+  await openSettingsDetails(page);
   await page.click("#backupCheckBtn");
   await waitFor(() => page.evaluate(() => !document.querySelector("#backupRestoreBtn").hidden), "دکمه‌ی بازگردانی");
+  await openSettingsDetails(page);
   await page.click("#backupRestoreBtn");
   await waitFor(async () => /بازگردانی شد/.test((await msg(page)).text), "پیام موفقیت");
   assert.deepEqual(names(), ["مشتری-الف"], "داده به حالت فایل برگشت");
@@ -208,6 +211,7 @@ test("سرور: بازگردانی از فایل خودِ مزون؛ نسخه‌
   assert.ok(db.snapshots[0].payload.customers.some((c) => c.name === "مشتری-ب"), "نسخه داده‌ی پیش از بازگردانی را دارد");
 
   // دانلود نسخه‌ی پیش از بازگردانی
+  await openSettingsDetails(page);
   const snapFile = await download(page, "#downloadSnapshotBtn");
   const snap = JSON.parse(fs.readFileSync(snapFile, "utf8"));
   assert.ok(snap.customers.some((c) => c.name === "مشتری-ب"));
@@ -231,8 +235,10 @@ test("سرور: فایل که سرور رد می‌کند، هیچ تغییری 
   }));
   await page.click('.nav-item[data-page="settings"]');
   await page.setInputFiles("#backupCheckFile", bad);
+  await openSettingsDetails(page);
   await page.click("#backupCheckBtn");
   await waitFor(() => page.evaluate(() => !document.querySelector("#backupRestoreBtn").hidden), "دکمه‌ی بازگردانی");
+  await openSettingsDetails(page);
   await page.click("#backupRestoreBtn");
   await waitFor(async () => (await msg(page)).state === "error", "پیام خطای سرور");
   assert.match((await msg(page)).text, /تکراری/);
@@ -247,6 +253,7 @@ test("سرور: فایل حالت محلی در حالت سرور بازگردا
   fs.writeFileSync(local, JSON.stringify({ settings: {}, customers: [], orders: [], staff: [], transactions: [] }));
   await page.click('.nav-item[data-page="settings"]');
   await page.setInputFiles("#backupCheckFile", local);
+  await openSettingsDetails(page);
   await page.click("#backupCheckBtn");
   await waitFor(async () => /حالت محلی/.test((await msg(page)).text), "پیام حالت محلی");
   assert.equal(await page.evaluate(() => document.querySelector("#backupRestoreBtn").hidden), true);

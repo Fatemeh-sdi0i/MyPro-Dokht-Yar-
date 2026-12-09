@@ -1,3 +1,4 @@
+const { openSettingsDetails } = require("./settings-helpers");
 // تست مرورگری پشتیبان در حالت سرور: GET /export برای مدیر، رمزنگاری و رد شدن برای غیرمدیر.
 // API ساختگی با همان شکل پاسخ مسیر واقعی /export (backend/src/routes/business.js)؛
 // نسخه‌ی واقعی روی PostgreSQL در جاب e2e CI با E2E_BASE اجرا می‌شود (server.export.real.test.js).
@@ -150,6 +151,7 @@ test("مدیر: پشتیبان ساده‌ی حالت سرور همان داده
 
   // بررسی همین فایل: معتبر و بدون تغییر داده؛ بازگردانی سرور فقط مدیر می‌بیند
   await page.setInputFiles("#backupCheckFile", path.join(tmp, dl.name));
+  await openSettingsDetails(page);
   await page.click("#backupCheckBtn");
   await waitFor(async () => /پشتیبان همین سرور/.test(await page.textContent("#backupMsg")), "پیام پشتیبان همین سرور");
   assert.equal(await page.evaluate(() => document.querySelector("#backupRestoreBtn").hidden), false, "بازگردانی روی سرور برای مدیر نشان داده می‌شود");
