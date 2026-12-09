@@ -165,6 +165,27 @@ test("متن بخش داده‌ها در حالت سرور: ذخیره روی س
   assert.doesNotMatch(text, /فقط در همین مرورگر/);
 });
 
+test("متن صفحه بدون اصطلاح فنی است و هشدار گذرواژه دیده می‌شود", async () => {
+  const page = await openSettings({ width: 1280, height: 900 }, false);
+  const text = await page.innerText("#settings");
+  assert.doesNotMatch(text, /AES|PBKDF2|GCM|SHA-?256/i, "اصطلاح فنی در رابط نباشد");
+  assert.equal(await shownCount(page, "#settings .backup-warning"), 1);
+  assert.match(await page.textContent("#settings .set-security"), /بدون آن قابل بازیابی نیست/);
+});
+
+test("گروه‌های اصلی به ترتیب و با عنوان قابل فهم نمایش داده می‌شوند", async () => {
+  const page = await openSettings({ width: 1280, height: 900 }, false);
+  const titles = await page.$$eval("#settings .set-card:not([hidden]) .set-card-title", (els) => els.map((e) => e.textContent.trim()));
+  assert.deepEqual(titles, ["اطلاعات مزون", "پشتیبان‌گیری و بازیابی", "امنیت و حفاظت اطلاعات", "درباره‌ی دوخت‌یار"]);
+});
+
+test("دکمه‌ی داده‌ی نمونه توضیح روشن دارد و اطلاعات فعلی حذف نمی‌شوند", async () => {
+  const page = await openSettings({ width: 1280, height: 900 }, false);
+  assert.equal(await page.textContent("#resetBtn"), "بازگردانی داده‌ی نمونه");
+  const note = await page.textContent("#settings .set-data .set-subsection:last-of-type");
+  assert.match(note, /حذف نمی‌شوند/);
+});
+
 test("بدون خطای صفحه (pageerror) در طول تست‌ها", () => {
   assert.deepEqual(pageErrors, []);
 });

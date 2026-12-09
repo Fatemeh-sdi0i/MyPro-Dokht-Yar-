@@ -149,3 +149,22 @@ tr.urg-today td:first-child,tr.urg-near td:first-child{box-shadow:inset 3px 0 0 
   #settings .set-form-grid{grid-template-columns:minmax(0,1fr)}
   #settings .set-actions .secondary-btn,#settings .set-actions .primary-btn{width:100%}
 }
+
+/* ---------- صفحه‌ی تنظیمات: مرحله‌ی بعد (گروه‌بندی و متن ساده؛ فقط #settings) ---------- */
+#settings .set-lead{margin:0 0 12px;font-size:13px;line-height:1.9;color:#4f464b}
+#settings .set-hint{margin:12px 0 0;font-size:12px;line-height:1.8;color:var(--muted,#8e8790)}
+#settings .backup-warning{display:block;font-size:13px;font-weight:500;border:1px solid #e7b9b9;border-radius:14px}
+#settings .backup-warning strong{color:#8f2f2f;font-weight:800}
+#settings details.set-disclose{margin-top:14px;border-top:1px dashed #e0cbb9;padding-top:12px}
+#settings details.set-disclose summary{cursor:pointer;list-style:none;font-size:14px;font-weight:700;color:var(--navy,#101b38);display:flex;justify-content:space-between;align-items:center;min-height:32px}
+#settings details.set-disclose summary::-webkit-details-marker{display:none}
+#settings details.set-disclose summary::after{content:"▾";font-size:13px;color:var(--gold,#c7a47d);transition:transform .2s}
+#settings details.set-disclose:not([open]) summary::after{transform:rotate(-90deg)}
+#settings details.set-disclose > p{margin:8px 0 0}
+#settings details.set-disclose .snapshot-list{margin-top:8px}
+@media (max-width:760px){
+  #settings .set-card{padding:16px}
+  #settings .set-lead{font-size:12.5px;margin-bottom:10px}
+  #settings .set-subtitle{margin-top:14px;padding-top:12px}
+  #settings .set-actions{margin-top:10px;gap:8px}
+}
