@@ -50,9 +50,12 @@ after(async () => {
   server?.close();
 });
 
-async function openSettings(viewport, mobile) {
+async function openSettings(viewport, mobile, { remote = false } = {}) {
   const ctx = await browser.newContext({ viewport, isMobile: mobile, hasTouch: mobile, serviceWorkers: "allow" });
   contexts.push(ctx);
+  if (remote) {
+    await ctx.route("**/js/config.js", (r) => r.fulfill({ contentType: "application/javascript", body: 'window.DOKHTYAR_CONFIG = { remote: true, apiBase: "" };' }));
+  }
   const page = await ctx.newPage();
   page.on("pageerror", (e) => pageErrors.push(String(e)));
   await page.goto(base + "/index.html");
@@ -143,6 +146,23 @@ test("موبایل ۳۹۰: یک ستون، بدون سرریز افقی، نوا
   assert.equal(await overflowPx(page), 0);
   assert.equal(await page.$$eval(".nav-item", (els) => els.filter((e) => getComputedStyle(e).display !== "none").length), 3, "سه آیتم اصلی در نوار");
   assert.equal(await shownCount(page, "#navMore"), 1, "دکمه‌ی بیشتر دیده می‌شود");
+});
+
+test("متن بخش داده‌ها در حالت محلی: ذخیره در مرورگر فعلی", async () => {
+  const page = await openSettings({ width: 1280, height: 900 }, false);
+  assert.equal(await shownCount(page, "#dataCopyLocal"), 1);
+  assert.equal(await shownCount(page, "#dataCopyServer"), 0);
+  assert.match(await page.textContent("#dataCopyLocal"), /در مرورگر فعلی ذخیره می‌شوند/);
+});
+
+test("متن بخش داده‌ها در حالت سرور: ذخیره روی سرور و همگام‌سازی با حساب", async () => {
+  const page = await openSettings({ width: 1280, height: 900 }, false, { remote: true });
+  assert.equal(await shownCount(page, "#dataCopyServer"), 1);
+  assert.equal(await shownCount(page, "#dataCopyLocal"), 0);
+  const text = await page.textContent("#dataCopyServer");
+  assert.match(text, /روی سرور ذخیره می‌شوند/);
+  assert.match(text, /همگام‌سازی می‌شوند/);
+  assert.doesNotMatch(text, /فقط در همین مرورگر/);
 });
 
 test("بدون خطای صفحه (pageerror) در طول تست‌ها", () => {

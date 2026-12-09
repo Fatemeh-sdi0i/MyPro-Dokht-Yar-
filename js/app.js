@@ -71,6 +71,8 @@ function renderAll() {
   applyOwnerBinding();
   $("#logoutBtn").hidden = !REMOTE;
   $("#resetBtn").hidden = REMOTE;
+  $("#dataCopyLocal").hidden = REMOTE;
+  $("#dataCopyServer").hidden = !REMOTE;
   renderImport();
 }
 
