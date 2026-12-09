@@ -153,14 +153,37 @@
 
     <section class="page" id="settings">
       <div class="page-heading"><div><p class="eyebrow">شخصی‌سازی</p><h1>تنظیمات</h1></div></div>
-      <div class="dashboard-grid">
-        <section class="panel" id="syncPanel" hidden>
-          <h2 class="panel-title">همگام‌سازی</h2>
+      <div class="set-grid">
+
+        <section class="set-card set-profile" aria-labelledby="setProfileTitle">
+          <header class="set-card-head">
+            <span class="set-card-icon" aria-hidden="true">✧</span>
+            <div><h2 class="set-card-title" id="setProfileTitle">اطلاعات مزون</h2>
+            <p class="set-card-sub">اطلاعات پایه‌ی مزون برای نمایش در برنامه.</p></div>
+          </header>
+          <form id="settingsForm" class="settings-form set-form">
+            <div class="set-form-grid">
+              <label>نام مزون<input name="shopName" placeholder="مزون دوخت‌یار"></label>
+              <label>نام مدیر<input name="ownerName" placeholder="نام مدیر"></label>
+              <label>شماره تماس<input name="phone" inputmode="tel" placeholder="09xxxxxxxxx"></label>
+              <label>آدرس<input name="address" placeholder="آدرس مزون"></label>
+              <label>واحد پول<input name="currency" placeholder="تومان"></label>
+            </div>
+            <div class="set-actions"><button class="primary-btn" type="submit">ذخیره تنظیمات</button></div>
+          </form>
+        </section>
+
+        <section class="set-card set-sync" id="syncPanel" hidden aria-labelledby="setSyncTitle">
+          <header class="set-card-head">
+            <span class="set-card-icon" aria-hidden="true">↻</span>
+            <div><h2 class="set-card-title" id="setSyncTitle">همگام‌سازی</h2>
+            <p class="set-card-sub">وضعیت ارسال تغییرها به سرور.</p></div>
+          </header>
           <p id="syncLocked" class="rejected-dep" hidden></p>
           <button id="syncDeleteUnreadable" class="secondary-btn danger" type="button" hidden>حذف موارد ناخوانای این حساب…</button>
           <p id="syncEncryption" class="muted"></p>
           <p class="muted" id="syncPending"></p>
-          <button class="secondary-btn" id="syncNowBtn" type="button">همگام‌سازی الان</button>
+          <div class="set-actions"><button class="secondary-btn" id="syncNowBtn" type="button">همگام‌سازی الان</button></div>
           <div id="rejectedBox" hidden>
             <h3 class="panel-subtitle">تغییرات پذیرفته‌نشده</h3>
             <p class="muted">سرور این تغییرات را نپذیرفته است. می‌توانید دوباره تلاش کنید یا حذف کنید.</p>
@@ -168,75 +191,99 @@
             <ul id="rejectedList" class="rejected-list"></ul>
           </div>
         </section>
-        <section class="panel">
-          <h2 class="panel-title">اطلاعات مزون</h2>
-          <form id="settingsForm" class="settings-form">
-            <label>نام مزون<input name="shopName" placeholder="مزون دوخت‌یار"></label>
-            <label>نام مدیر<input name="ownerName" placeholder="نام مدیر"></label>
-            <label>شماره تماس<input name="phone" inputmode="tel" placeholder="09xxxxxxxxx"></label>
-            <label>آدرس<input name="address" placeholder="آدرس مزون"></label>
-            <label>واحد پول<input name="currency" placeholder="تومان"></label>
-            <button class="primary-btn" type="submit">ذخیره تنظیمات</button>
-          </form>
-        </section>
-        <section class="panel">
-          <h2 class="panel-title">داده‌ها</h2>
-          <p class="muted">داده‌ها فقط در همین مرورگر ذخیره می‌شوند. برای پشتیبان‌گیری فایل JSON دانلود کنید.</p>
+
+        <section class="set-card set-data" aria-labelledby="setDataTitle">
+          <header class="set-card-head">
+            <span class="set-card-icon" aria-hidden="true">▣</span>
+            <div><h2 class="set-card-title" id="setDataTitle">مدیریت داده‌ها</h2>
+            <p class="set-card-sub">پشتیبان‌گیری، بررسی و بازیابی اطلاعات.</p></div>
+          </header>
+          <p class="muted" id="dataCopyLocal">اطلاعات در مرورگر فعلی ذخیره می‌شوند. برای پشتیبان‌گیری فایل JSON دانلود کنید.</p>
+          <p class="muted" id="dataCopyServer" hidden>اطلاعات روی سرور ذخیره می‌شوند و با حساب کاربری شما همگام‌سازی می‌شوند. برای پشتیبان‌گیری فایل JSON دانلود کنید.</p>
           <p class="muted" id="backupReminder" aria-live="polite" hidden></p>
-<p class="muted" id="migrationText" role="alert" hidden></p>
+          <p class="muted" id="migrationText" role="alert" hidden></p>
           <p class="muted" id="persistText" aria-live="polite" hidden></p>
           <div class="recovery-panel" id="recoveryPanel" hidden>
             <h3>بازیابی داده</h3>
             <p id="recoveryText"></p>
             <p class="muted" id="recoveryCounts" style="white-space:pre-line"></p>
-            <div class="settings-actions">
+            <div class="set-actions">
               <button class="secondary-btn" id="recoveryImport" type="button" hidden>بررسی و جایگزینی با نسخه‌ی قدیمی…</button>
               <button class="secondary-btn" id="recoveryUndo" type="button" hidden>جابه‌جایی با پشتیبان…</button>
             </div>
           </div>
-          <div class="settings-actions">
-            <button class="secondary-btn" id="exportBtn" type="button">دانلود پشتیبان (JSON)</button>
-            <button class="secondary-btn" id="logoutBtn" type="button" hidden>خروج از حساب</button>
-            <button class="secondary-btn" id="importBtn" type="button" hidden>وارد کردن داده‌های این مرورگر</button>
-            <button class="secondary-btn danger" id="resetBtn" type="button">بازگردانی داده‌های نمونه</button>
+
+          <div class="set-subsection">
+            <h3 class="set-subtitle">دانلود و خروج</h3>
+            <div class="set-actions">
+              <button class="secondary-btn" id="exportBtn" type="button">دانلود پشتیبان (JSON)</button>
+              <button class="secondary-btn" id="logoutBtn" type="button" hidden>خروج از حساب</button>
+              <button class="secondary-btn" id="importBtn" type="button" hidden>وارد کردن داده‌های این مرورگر</button>
+              <button class="secondary-btn danger" id="resetBtn" type="button">بازگردانی داده‌های نمونه</button>
+            </div>
           </div>
-          <div class="backup-crypto">
-            <h3>پشتیبان رمزشده (اختیاری)</h3>
-            <p class="muted">فایل با گذرواژه‌ی شما و الگوریتم AES-GCM رمز می‌شود؛ کلید با PBKDF2-SHA256 ساخته می‌شود. فایل ساده‌ی بالا همچنان در دسترس است.</p>
-            <p class="backup-warning"><strong>هشدار:</strong> اگر گذرواژه را فراموش کنید، این پشتیبان دیگر قابل بازیابی نیست. گذرواژه را جایی امن یادداشت کنید. حداقل ۸ نویسه.</p>
+
+          <div class="set-subsection set-check">
+            <h3 class="set-subtitle">بررسی و بازیابی فایل پشتیبان</h3>
+            <p class="muted">فایل ساده یا رمزشده را بررسی می‌کند. بررسی هیچ داده‌ای را تغییر نمی‌دهد. بازگردانی فقط پس از بررسی موفق و با تأیید دوباره انجام می‌شود.</p>
+            <label class="set-file-pick">
+              <input type="file" id="backupCheckFile" accept=".json,application/json">
+              <span class="set-file-btn">انتخاب فایل…</span>
+              <span class="set-file-name" id="backupFileName">هنوز فایلی انتخاب نشده است</span>
+            </label>
+            <label class="backup-field">گذرواژه (فقط برای فایل رمزشده)
+              <input type="password" id="backupCheckPassword" autocomplete="off">
+            </label>
+            <div class="set-actions"><button class="secondary-btn" id="backupCheckBtn" type="button">بررسی فایل</button></div>
+            <p id="backupMsg" aria-live="polite"></p>
+            <div class="set-actions"><button class="secondary-btn danger" id="backupRestoreBtn" type="button" hidden>بازگردانی از این فایل…</button></div>
+            <p class="muted" id="backupRestoreNote" hidden></p>
+          </div>
+
+          <div class="set-subsection">
+            <h3 class="set-subtitle">نسخه‌های پیش از مهاجرت</h3>
+            <p class="muted">پیش از هر تغییر ساختار مشتری‌ها، یک نسخه‌ی رمزشده از داده‌ی قبلی ساخته می‌شود. این نسخه‌ها پاک نمی‌شوند و فقط با تأیید شما بازیابی می‌شوند.</p>
+            <div id="snapshotList" class="snapshot-list" hidden></div>
+            <div class="set-actions">
+              <button class="secondary-btn" id="downloadSnapshotBtn" type="button" hidden>دانلود نسخه‌ی پیش از آخرین بازگردانی</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="set-card set-security backup-crypto" aria-labelledby="setSecTitle">
+          <header class="set-card-head">
+            <span class="set-card-icon" aria-hidden="true">✦</span>
+            <div><h2 class="set-card-title" id="setSecTitle">امنیت و پشتیبان رمزشده</h2>
+            <p class="set-card-sub">پشتیبان رمزشده فقط با گذرواژه‌ی شما باز می‌شود.</p></div>
+          </header>
+          <p class="muted">فایل پشتیبان با گذرواژه‌ی شما رمز می‌شود و بدون آن قابل خواندن نیست. فایل ساده‌ی بالا همچنان در دسترس است.</p>
+          <p class="backup-warning"><strong>هشدار:</strong> اگر گذرواژه را فراموش کنید، این پشتیبان دیگر قابل بازیابی نیست. گذرواژه را جایی امن یادداشت کنید. حداقل ۸ نویسه.</p>
+          <div class="set-form-grid">
             <label class="backup-field">گذرواژه
               <input type="password" id="backupPassword" autocomplete="new-password" minlength="8">
             </label>
             <label class="backup-field">تکرار گذرواژه
               <input type="password" id="backupPassword2" autocomplete="new-password">
             </label>
-            <div class="settings-actions">
-              <button class="secondary-btn" id="exportEncryptedBtn" type="button">دانلود پشتیبان رمزشده</button>
-            </div>
-            <h3>بررسی و بازگردانی فایل پشتیبان</h3>
-            <p class="muted">فایل ساده یا رمزشده را بررسی می‌کند. بررسی هیچ داده‌ای را تغییر نمی‌دهد. بازگردانی فقط پس از بررسی موفق و با تأیید دوباره انجام می‌شود.</p>
-            <label class="backup-field">فایل پشتیبان
-              <input type="file" id="backupCheckFile" accept=".json,application/json">
-            </label>
-            <label class="backup-field">گذرواژه (فقط برای فایل رمزشده)
-              <input type="password" id="backupCheckPassword" autocomplete="off">
-            </label>
-            <div class="settings-actions">
-              <button class="secondary-btn" id="backupCheckBtn" type="button">بررسی فایل</button>
-            </div>
-            <p id="backupMsg" aria-live="polite"></p>
-            <div class="settings-actions">
-              <button class="secondary-btn danger" id="backupRestoreBtn" type="button" hidden>بازگردانی از این فایل…</button>
-            </div>
-            <p class="muted" id="backupRestoreNote" hidden></p>
-            <h3>نسخه‌های پیش از مهاجرت</h3>
-            <p class="muted">پیش از هر تغییر ساختار مشتری‌ها، یک نسخه‌ی رمزشده از داده‌ی قبلی ساخته می‌شود. این نسخه‌ها پاک نمی‌شوند و فقط با تأیید شما بازیابی می‌شوند.</p>
-            <div id="snapshotList" class="snapshot-list" hidden></div>
-            <div class="settings-actions">
-              <button class="secondary-btn" id="downloadSnapshotBtn" type="button" hidden>دانلود نسخه‌ی پیش از آخرین بازگردانی</button>
-            </div>
           </div>
+          <div class="set-actions">
+            <button class="secondary-btn" id="exportEncryptedBtn" type="button">دانلود پشتیبان رمزشده</button>
+          </div>
+          <p class="muted set-note">گذرواژه روی این دستگاه ذخیره نمی‌شود. برای بازیابی فایل رمزشده، از بخش «بررسی و بازیابی فایل پشتیبان» در مدیریت داده‌ها استفاده کنید.</p>
         </section>
+
+        <section class="set-card set-about" aria-labelledby="setAboutTitle">
+          <header class="set-card-head">
+            <span class="set-card-icon" aria-hidden="true">♧</span>
+            <div><h2 class="set-card-title" id="setAboutTitle">درباره‌ی دوخت‌یار</h2>
+            <p class="set-card-sub">همراه مدیریت مزون: سفارش، مشتری، همکاران، مالی و گزارش.</p></div>
+          </header>
+          <dl class="set-about-list">
+            <div><dt>نام برنامه</dt><dd>دوخت‌یار</dd></div>
+            <div><dt>نسخه‌ی برنامه</dt><dd id="appVersion">—</dd></div>
+          </dl>
+        </section>
+
       </div>
     </section>
   </main>
@@ -293,6 +340,7 @@
 </div>
 <div class="toast" id="toast"></div>
 <script src="js/config.js"></script>
+<script src="js/version.js"></script>
 <script src="js/jalali.js"></script>
 <script src="js/api.js"></script>
 <script src="js/sync.js"></script>

@@ -114,3 +114,38 @@ tr.row-focus td{background:#fbf3e6;transition:background .3s}
 .urg-today,.urg-near{color:#7d5620;background:#f6eee4}
 tr.urg-late td:first-child{box-shadow:inset 3px 0 0 #9a3f2a}
 tr.urg-today td:first-child,tr.urg-near td:first-child{box-shadow:inset 3px 0 0 #b89a6e}
+
+/* ---------- صفحه‌ی تنظیمات (بازطراحی؛ فقط برای #settings) ---------- */
+#settings [hidden]{display:none!important}
+#settings .set-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+#settings .set-card{background:linear-gradient(160deg,#fffaf5,#f4e6da);border:1px solid #fff;border-radius:24px;box-shadow:var(--shadow,0 10px 26px #7a5c4a1f);padding:22px;min-width:0;color:var(--ink,#202238)}
+#settings .set-about{grid-column:1/-1}
+@media (min-width:761px){#settings .set-data{grid-row:span 2}}
+#settings .set-card-head{display:flex;gap:12px;align-items:flex-start;margin:0 0 16px}
+#settings .set-card-icon{flex:0 0 auto;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--navy,#101b38);color:#e5c5a7;font-size:15px}
+#settings .set-card-title{margin:0;font-size:17px;color:var(--navy,#101b38)}
+#settings .set-card-sub{margin:3px 0 0;font-size:12px;color:var(--muted,#8e8790);line-height:1.7}
+#settings .set-subsection{margin-top:6px}
+#settings .set-subtitle{margin:18px 0 8px;font-size:14px;color:var(--navy,#101b38);padding-top:14px;border-top:1px dashed #e0cbb9}
+#settings .set-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#settings .set-form-grid label,#settings .backup-field{display:grid;gap:6px;font-size:12px;color:#61565a;min-width:0}
+#settings .set-form-grid input,#settings .backup-field input{width:100%;max-width:none;box-sizing:border-box;border:1px solid var(--line,#eadbd2);background:#fff;border-radius:12px;padding:10px 12px;font:13px Vazirmatn,Tahoma,sans-serif;color:var(--ink,#202238);outline-color:var(--gold,#c7a47d);margin:0}
+#settings .set-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+#settings .set-actions .secondary-btn,#settings .set-actions .primary-btn{width:auto;margin-top:0}
+#settings .set-file-pick{position:relative;display:flex;align-items:center;gap:12px;flex-wrap:wrap;cursor:pointer;margin:8px 0 12px;padding:12px;border:1px dashed var(--gold,#c7a47d);border-radius:16px;background:#fff;min-width:0}
+#settings .set-file-pick:focus-within{outline:2px solid var(--gold,#c7a47d);outline-offset:2px}
+#settings .set-file-pick input[type=file]{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;margin:0;pointer-events:none}
+#settings .set-file-btn{background:var(--navy,#101b38);color:#fff;border-radius:30px;padding:9px 16px;font:600 12px Vazirmatn,Tahoma,sans-serif;white-space:nowrap}
+#settings .set-file-name{flex:1 1 160px;min-width:0;font-size:12px;color:var(--muted,#8e8790);overflow-wrap:anywhere}
+#settings .backup-warning{color:#9a3b3b;background:#fbeeee;border-radius:12px;padding:10px 12px;font-size:12px;line-height:1.8;margin:12px 0}
+#settings .set-note{margin-top:12px}
+#settings .set-about-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:0}
+#settings .set-about-list div{background:#fff;border:1px solid var(--line,#eadbd2);border-radius:14px;padding:12px}
+#settings .set-about-list dt{font-size:11px;color:var(--muted,#8e8790)}
+#settings .set-about-list dd{margin:4px 0 0;font-size:14px;font-weight:600;color:var(--navy,#101b38)}
+@media (max-width:760px){
+  #settings .set-grid{grid-template-columns:minmax(0,1fr);gap:14px}
+  #settings .set-card{padding:18px;border-radius:22px}
+  #settings .set-form-grid{grid-template-columns:minmax(0,1fr)}
+  #settings .set-actions .secondary-btn,#settings .set-actions .primary-btn{width:100%}
+}

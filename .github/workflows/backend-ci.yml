@@ -231,6 +231,10 @@ jobs:
         working-directory: tests/e2e
         run: npm run test:dashboard-scope
 
+      - name: Run settings redesign browser test (IDs, version, file picker, responsive, behaviour)
+        working-directory: tests/e2e
+        run: npm run test:settings-redesign
+
       - name: Run offline sync test against real server and PostgreSQL
         working-directory: tests/e2e
         run: npm run test:offline-server

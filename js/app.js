@@ -71,6 +71,8 @@ function renderAll() {
   applyOwnerBinding();
   $("#logoutBtn").hidden = !REMOTE;
   $("#resetBtn").hidden = REMOTE;
+  $("#dataCopyLocal").hidden = REMOTE;
+  $("#dataCopyServer").hidden = !REMOTE;
   renderImport();
 }
 
@@ -1055,6 +1057,8 @@ function renderReports() {
 /* ---------- تنظیمات ---------- */
 
 function renderSettings() {
+  const ver = $("#appVersion");
+  if (ver) ver.textContent = toFaDigits(String(window.APP_VERSION || ""));
   const form = $("#settingsForm");
   if (!form || document.activeElement?.closest("#settingsForm")) return;
   for (const [k, v] of Object.entries(state.settings)) {
@@ -1771,6 +1775,10 @@ function bindEvents() {
   $("#backupRestoreBtn").addEventListener("click", restoreVerifiedBackup);
   $("#monthlyRange").addEventListener("change", renderMonthlyChart);
   $("#backupCheckFile").addEventListener("change", () => { verifiedBackup = null; renderRestoreControls(); });
+  $("#backupCheckFile").addEventListener("change", () => {
+    const f = $("#backupCheckFile").files[0];
+    $("#backupFileName").textContent = f ? f.name : "هنوز فایلی انتخاب نشده است";
+  });
   $("#resetBtn").addEventListener("click", resetData);
   $("#downloadSnapshotBtn").hidden = !REMOTE;
   $("#downloadSnapshotBtn").addEventListener("click", downloadLatestSnapshot);
