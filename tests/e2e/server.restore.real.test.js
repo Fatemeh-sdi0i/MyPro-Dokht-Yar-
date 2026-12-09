@@ -1,3 +1,4 @@
+const { openSettingsDetails } = require("./settings-helpers");
 // آزمون بازگردانی از فایل روی سرور واقعی و PostgreSQL (جاب e2e در CI). نیازمند:
 //   E2E_BASE, E2E_EMAIL, E2E_PASSWORD (مدیر). بدون آن‌ها آزمون‌ها رد (skip) می‌شوند.
 const { test, before, after } = require("node:test");
@@ -61,8 +62,10 @@ async function restoreFromText(page, text, name) {
   fs.writeFileSync(file, text, "utf8");
   await page.click('.nav-item[data-page="settings"]');
   await page.setInputFiles("#backupCheckFile", file);
+  await openSettingsDetails(page);
   await page.click("#backupCheckBtn");
   await page.waitForFunction(() => !document.querySelector("#backupRestoreBtn").hidden, null, { timeout: 8000 });
+  await openSettingsDetails(page);
   await page.click("#backupRestoreBtn");
   await sleep(1200);
 }
@@ -107,7 +110,9 @@ test("سرور واقعی: فایل دست‌کاری‌شده رد می‌شو�
 test("سرور واقعی: نسخه‌ی پیش از بازگردانی دانلود می‌شود", { skip: SKIP }, async () => {
   const { page, errors } = await session();
   await page.click('.nav-item[data-page="settings"]');
+  await openSettingsDetails(page);
   await page.waitForSelector("#downloadSnapshotBtn:not([hidden])", { timeout: 8000 });
+  await openSettingsDetails(page);
   const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 10000 }), page.click("#downloadSnapshotBtn")]);
   const file = path.join(tmp, "snapshot.json");
   await dl.saveAs(file);

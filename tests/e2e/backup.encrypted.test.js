@@ -1,3 +1,4 @@
+const { openSettingsDetails } = require("./settings-helpers");
 // تست مرورگری پشتیبان: دانلود رمزشده، ساده‌ی قدیمی بدون تغییر، و بررسی فایل که هیچ داده‌ای را تغییر نمی‌دهد.
 const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
@@ -115,7 +116,9 @@ test("دانلود رمزشده: فایل بدون متن ساده است و ب�
 
   const snap = await raw(page);
   await page.setInputFiles("#backupCheckFile", dl.file);
+  await openSettingsDetails(page);
   await page.fill("#backupCheckPassword", PASS);
+  await openSettingsDetails(page);
   await page.click("#backupCheckBtn");
   await waitFor(async () => /فایل رمزشده معتبر است/.test((await msg(page)).text), "پیام معتبر بودن");
   const result = await msg(page);
@@ -133,7 +136,9 @@ test("گذرواژه‌ی نادرست و فایل خراب: خطای روشن،
   const snap = await raw(page);
 
   await page.setInputFiles("#backupCheckFile", dl.file);
+  await openSettingsDetails(page);
   await page.fill("#backupCheckPassword", PASS + "-غلط");
+  await openSettingsDetails(page);
   await page.click("#backupCheckBtn");
   await waitFor(async () => /گذرواژه نادرست/.test((await msg(page)).text), "پیام گذرواژه‌ی نادرست");
   assert.equal((await msg(page)).state, "error");
@@ -145,13 +150,16 @@ test("گذرواژه‌ی نادرست و فایل خراب: خطای روشن،
   obj.data = bytes.toString("base64");
   fs.writeFileSync(corruptFile, JSON.stringify(obj));
   await page.setInputFiles("#backupCheckFile", corruptFile);
+  await openSettingsDetails(page);
   await page.fill("#backupCheckPassword", PASS);
+  await openSettingsDetails(page);
   await page.click("#backupCheckBtn");
   await waitFor(async () => /گذرواژه نادرست است یا فایل خراب/.test((await msg(page)).text), "پیام فایل خراب");
 
   const badVersion = path.join(tmp, "v2.json");
   fs.writeFileSync(badVersion, JSON.stringify({ ...obj, version: 2 }));
   await page.setInputFiles("#backupCheckFile", badVersion);
+  await openSettingsDetails(page);
   await page.click("#backupCheckBtn");
   await waitFor(async () => /نسخه‌ی 2/.test((await msg(page)).text), "پیام نسخه‌ی پشتیبانی‌نشده");
 
@@ -169,6 +177,7 @@ test("پشتیبان ساده‌ی قدیمی همچنان دانلود و بر�
 
   const snap = await raw(page);
   await page.setInputFiles("#backupCheckFile", dl.file);
+  await openSettingsDetails(page);
   await page.click("#backupCheckBtn");
   await waitFor(async () => /فایل ساده معتبر است/.test((await msg(page)).text), "پیام پشتیبان ساده");
   assert.equal(await raw(page), snap);

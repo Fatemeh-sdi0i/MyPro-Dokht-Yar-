@@ -223,9 +223,11 @@
             </div>
           </div>
 
-          <div class="set-subsection set-check">
-            <h3 class="set-subtitle">بازیابی از فایل</h3>
+          <details class="set-disclose set-check">
+            <summary><span class="set-sum-title">بازیابی از فایل پشتیبان</span><span class="set-sum-hint">فایل ساده یا رمزدار را بررسی و بازیابی کنید</span></summary>
+
             <p class="muted">فایل پشتیبان را انتخاب و بررسی کنید. بررسی هیچ اطلاعاتی را تغییر نمی‌دهد. بازیابی، اطلاعات فعلی را با اطلاعات فایل جایگزین می‌کند؛ پیش از آن دوباره تأیید می‌گیریم و اطلاعات قبلی حذف نمی‌شود.</p>
+
             <label class="set-file-pick">
               <input type="file" id="backupCheckFile" accept=".json,application/json">
               <span class="set-file-btn">انتخاب فایل…</span>
@@ -239,7 +241,7 @@
             <div class="set-actions"><button class="secondary-btn danger" id="backupRestoreBtn" type="button" hidden>بازیابی از این فایل…</button></div>
             <p class="muted" id="backupRestoreNote" hidden></p>
             <p class="set-hint">اگر این مرورگر پیش‌تر یک نسخه‌ی محافظت‌شده داشته باشد، بازیابی دوم انجام نمی‌شود و برنامه دلیل آن را نشان می‌دهد.</p>
-          </div>
+          </details>
 
           <div class="set-subsection">
             <h3 class="set-subtitle">داده‌ی نمونه</h3>
@@ -269,10 +271,10 @@
           <div class="set-actions">
             <button class="secondary-btn" id="exportEncryptedBtn" type="button">دانلود فایل پشتیبان رمزدار</button>
           </div>
-          <p class="set-hint">گذرواژه روی این دستگاه ذخیره نمی‌شود. برای بازیابی فایل رمزدار، از بخش «بازیابی از فایل» استفاده کنید.</p>
+          <p class="set-hint">گذرواژه روی این دستگاه ذخیره نمی‌شود. فایل پشتیبان رمزدار را هم در بخش «بازیابی از فایل پشتیبان» (در پشتیبان‌گیری و بازیابی) بررسی و بازیابی کنید؛ همان گذرواژه لازم است.</p>
 
-          <details class="set-disclose" open>
-            <summary>نسخه‌های خودکار</summary>
+          <details class="set-disclose">
+            <summary><span class="set-sum-title">نسخه‌های خودکار</span><span class="set-sum-hint">معمولاً لازم نیست کاری انجام دهید</span></summary>
             <p class="muted">پیش از تغییرهای بزرگ ساختار اطلاعات، برنامه یک نسخه‌ی رمزدار از اطلاعات قبلی نگه می‌دارد. این نسخه‌ها خودکار ساخته می‌شوند و فقط با تأیید شما بازیابی می‌شوند. معمولاً لازم نیست کاری با آن‌ها انجام دهید.</p>
             <div id="snapshotList" class="snapshot-list" hidden></div>
             <div class="set-actions">

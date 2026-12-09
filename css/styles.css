@@ -168,3 +168,9 @@ tr.urg-today td:first-child,tr.urg-near td:first-child{box-shadow:inset 3px 0 0 
   #settings .set-subtitle{margin-top:14px;padding-top:12px}
   #settings .set-actions{margin-top:10px;gap:8px}
 }
+
+/* ---------- صفحه‌ی تنظیمات: بخش‌های بازشونده (فقط #settings) ---------- */
+#settings details.set-disclose summary{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
+#settings .set-sum-title{display:block}
+#settings .set-sum-hint{display:block;font-size:12px;font-weight:400;color:var(--muted,#8e8790);margin-top:2px}
+#settings details.set-check{margin-top:16px}

@@ -1,3 +1,4 @@
+const { openSettingsDetails } = require("./settings-helpers");
 // تست مرورگری بازگردانی از فایل پشتیبان (ساده و رمزشده) در حالت محلی.
 // هر سناریو زمینه‌ی جدا دارد؛ داده‌ی فعلی پیش از بازگردانی باید در پشتیبان محافظت‌شده بماند.
 const { test, before, after } = require("node:test");
@@ -106,7 +107,9 @@ const backupHolds = (page, name) => page.evaluate(async ([name, bak, aad]) => {
 
 async function check(page, file, password) {
   await page.setInputFiles("#backupCheckFile", file);
+  await openSettingsDetails(page);
   if (password !== undefined) await page.fill("#backupCheckPassword", password);
+  await openSettingsDetails(page);
   await page.click("#backupCheckBtn");
 }
 
@@ -123,6 +126,7 @@ test("بازگردانی از فایل ساده: داده‌ی فعلی در پ�
   await waitFor(async () => /فایل ساده معتبر است/.test((await msg(page)).text), "بررسی فایل");
   assert.equal(await restoreVisible(page), true, "دکمه‌ی بازگردانی برای فایل معتبر محلی دیده می‌شود");
 
+  await openSettingsDetails(page);
   await page.click("#backupRestoreBtn");
   await waitFor(async () => /بازگردانی شد/.test((await msg(page)).text), "پیام موفقیت");
   assert.equal((await customerNames(page)).includes(LATER), false, "مشتری بعد از فایل حذف شده");
@@ -156,6 +160,7 @@ test("فایل رمزشده: گذرواژه‌ی نادرست بازگردانی
   await page.click('.nav-item[data-page="settings"]');
   await check(page, file, PASS);
   await waitFor(async () => /فایل رمزشده معتبر است/.test((await msg(page)).text), "بررسی رمزشده");
+  await openSettingsDetails(page);
   await page.click("#backupRestoreBtn");
   await waitFor(async () => /بازگردانی شد/.test((await msg(page)).text), "بازگردانی رمزشده");
   assert.ok((await customerNames(page)).includes(FIRST));

@@ -1,3 +1,4 @@
+const { openSettingsDetails } = require("./settings-helpers");
 // تست مرورگری بازطراحی صفحه‌ی تنظیمات (حالت محلی، ۱۲۸۰ و ۳۹۰).
 // بررسی می‌کند: همه‌ی شناسه‌ها و نام فیلدهای مورد استفاده‌ی JS و تست‌ها هنوز موجودند،
 // نسخه‌ی محصول نمایش داده می‌شود، انتخاب فایل نام فایل را نشان می‌دهد، چیدمان واکنش‌گراست،
@@ -66,6 +67,8 @@ async function openSettings(viewport, mobile, { remote = false } = {}) {
 }
 
 const shownCount = (page, sel) => page.$$eval(sel, (els) => els.filter((e) => e.getClientRects().length > 0).length);
+// checkVisibility is false for controls hidden by a closed <details>; getClientRects is not.
+const renderedCount = (page, sel) => page.$$eval(sel, (els) => els.filter((e) => e.checkVisibility()).length);
 const overflowPx = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const gridTracks = (page) => page.$eval("#settings .set-grid", (e) => getComputedStyle(e).gridTemplateColumns.trim().split(/\s+/).length);
 
@@ -112,6 +115,7 @@ test("انتخاب فایل پشتیبان نام فایل را نشان می‌
   await page.setInputFiles("#backupCheckFile", { name: "pishtiban-test.json", mimeType: "application/json", buffer: Buffer.from("این فایل پشتیبان نیست") });
   await page.waitForFunction(() => document.querySelector("#backupFileName").textContent === "pishtiban-test.json");
   // بررسی فایل نامعتبر باید پیام خطا بدهد و چیزی را تغییر ندهد
+  await openSettingsDetails(page);
   await page.click("#backupCheckBtn");
   await page.waitForFunction(() => document.querySelector("#backupMsg").dataset.state === "error");
   assert.equal(await page.getAttribute("#backupMsg", "data-state"), "error");
@@ -184,6 +188,16 @@ test("دکمه‌ی داده‌ی نمونه توضیح روشن دارد و ا�
   assert.equal(await page.textContent("#resetBtn"), "بازگردانی داده‌ی نمونه");
   const note = await page.textContent("#settings .set-data .set-subsection:last-of-type");
   assert.match(note, /حذف نمی‌شوند/);
+});
+
+test("بخش‌های کم‌استفاده در حالت اولیه بسته‌اند و کنترل‌هایشان در صفحه هستند", async () => {
+  const page = await openSettings({ width: 390, height: 844 }, true);
+  assert.equal(await page.$$eval("#settings details", (ds) => ds.map((d) => d.open)).then((v) => v.every((o) => o === false)), true, "همه‌ی بخش‌های بازشونده بسته‌اند");
+  assert.equal(await page.$$eval("#settings details", (ds) => ds.length), 2, "بازیابی از فایل و نسخه‌های خودکار");
+  assert.equal(await page.$eval("#backupCheckFile", (e) => e.isConnected), true, "ورودی فایل در DOM است");
+  assert.equal(await renderedCount(page, "#backupCheckBtn"), 0, "دکمه‌ی بررسی تا باز شدن بخش دیده نمی‌شود");
+  await page.evaluate(() => document.querySelectorAll("#settings details").forEach((d) => { d.open = true; }));
+  assert.equal(await renderedCount(page, "#backupCheckBtn"), 1, "پس از باز شدن دیده می‌شود");
 });
 
 test("بدون خطای صفحه (pageerror) در طول تست‌ها", () => {

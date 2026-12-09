@@ -1,3 +1,4 @@
+const { openSettingsDetails } = require("./settings-helpers");
 // رفت‌وبرگشت پشتیبان حالت محلی با رکوردهای حذف‌شده (Chromium).
 // پشتیبان ساده گرفته می‌شود، داده تغییر داده می‌شود، و بازگردانی باید حالت حذف‌شده‌ها را دقیق برگرداند.
 const { test, before, after } = require("node:test");
@@ -100,8 +101,10 @@ test("پشتیبان با رکوردهای حذف‌شده، بازگردانی 
   // ۳) بازگردانی از فایل
   await nav(page, "settings");
   await page.setInputFiles("#backupCheckFile", file);
+  await openSettingsDetails(page);
   await page.click("#backupCheckBtn");
   await waitFor(async () => (await bodyText(page)).includes("فایل ساده معتبر است"), "بررسی فایل");
+  await openSettingsDetails(page);
   await page.click("#backupRestoreBtn");
   await waitFor(async () => (await bodyText(page)).includes("بازگردانی شد"), "پیام موفقیت بازگردانی");
 
@@ -133,8 +136,10 @@ test("پشتیبان نسخه‌ی قدیمی بدون deletedAt همه‌ی ر�
   fs.writeFileSync(file, JSON.stringify(legacy));
   await nav(page, "settings");
   await page.setInputFiles("#backupCheckFile", file);
+  await openSettingsDetails(page);
   await page.click("#backupCheckBtn");
   await waitFor(async () => (await bodyText(page)).includes("فایل ساده معتبر است"), "بررسی فایل قدیمی");
+  await openSettingsDetails(page);
   await page.click("#backupRestoreBtn");
   await waitFor(async () => (await bodyText(page)).includes("بازگردانی شد"), "بازگردانی فایل قدیمی");
   await nav(page, "customers");
