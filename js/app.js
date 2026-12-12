@@ -38,10 +38,12 @@ function setMoreOpen(open) {
 
 function go(page) {
   setMoreOpen(false);
+  // صفحه‌ی جزئیات سفارش زیرمجموعه‌ی «سفارش‌ها» است و زبانه‌ی آن فعال می‌ماند
+  const navPage = page === "orderDetail" ? "orders" : page;
   $$(".page").forEach((p) => p.classList.toggle("active", p.id === page));
-  $$(".nav-item").forEach((n) => n.classList.toggle("active", n.dataset.page === page));
-  $$(".more-item").forEach((n) => n.classList.toggle("active", n.dataset.page === page));
-  $("#navMore").classList.toggle("active", MORE_PAGES.includes(page));
+  $$(".nav-item").forEach((n) => n.classList.toggle("active", n.dataset.page === navPage));
+  $$(".more-item").forEach((n) => n.classList.toggle("active", n.dataset.page === navPage));
+  $("#navMore").classList.toggle("active", MORE_PAGES.includes(navPage));
   window.scrollTo({ top: 0, behavior: "smooth" });
   renderPage(page);
 }
@@ -50,6 +52,7 @@ function renderPage(page) {
   const renderers = {
     dashboard: renderDashboard,
     orders: renderOrders,
+    orderDetail: renderOrderDetail,
     customers: renderCustomers,
     coworkers: renderStaff,
     finance: renderFinance,
@@ -62,6 +65,7 @@ function renderPage(page) {
 function renderAll() {
   renderDashboard();
   renderOrders();
+  renderOrderDetail();
   renderCustomers();
   renderStaff();
   renderDeletedRecords();
@@ -636,7 +640,6 @@ function renderOrders() {
   $("#ordersBody").innerHTML =
     filtered
       .map((o) => {
-        const idx = state.orders.indexOf(o);
         const urg = DueStatus.dueStatus(o.due, o.status, todayIsoStr);
         const urgClass = ["late", "today", "near"].includes(urg.kind) ? ` class="urg-${urg.kind}"` : "";
         const urgBadge = urgClass ? ` <span class="urg urg-${urg.kind}">${urgencyLabel(urg)}</span>` : "";
@@ -648,17 +651,17 @@ function renderOrders() {
           <td>${esc(o.created)}</td>
           <td>${esc(o.due)}${urgBadge}</td>
           <td><span class="status ${o.status}">${ORDER_STATUS[o.status]}</span></td>
-          <td>${isOrderLocked(o)
-            ? '<span class="muted" title="تا بازگردانی مشتری قابل ویرایش نیست">مشتری حذف شده</span>'
-            : `<button class="dots" title="تغییر وضعیت" data-status-index="${idx}">•••</button> <button class="chip" data-delete-order="${esc(REMOTE ? o.uuid : o.id)}">حذف</button>`}</td>
+          <td><button class="dots" title="نمایش جزئیات سفارش" aria-label="نمایش جزئیات سفارش" data-order-detail="${esc(orderKey(o))}">•••</button>${isOrderLocked(o)
+            ? ' <span class="muted" title="تا بازگردانی مشتری قابل ویرایش نیست">مشتری حذف شده</span>'
+            : ` <button class="chip" data-delete-order="${esc(orderKey(o))}">حذف</button>`}</td>
         </tr>`;
       })
       .join("") || '<tr><td colspan="8">سفارشی با این مشخصات پیدا نشد.</td></tr>';
 }
 
-async function changeOrderStatus(idx) {
-  const o = state.orders[idx];
-  if (!o || o.deletedAt) return;
+async function changeOrderStatus(key) {
+  const o = findOrderByKey(key);
+  if (!o) return;
   if (!REMOTE && migrationBlocked()) return refuseMigration();
   if (isOrderLocked(o)) {
     toast("مشتری این سفارش حذف شده است؛ ابتدا مشتری را بازگردانید.");
@@ -674,8 +677,81 @@ async function changeOrderStatus(idx) {
   o.status = to;
   persist();
   renderOrders();
+  renderOrderDetail();
   renderDashboard();
   toast("وضعیت سفارش به «" + ORDER_STATUS[to] + "» تغییر کرد.");
+}
+
+/* ---------- جزئیات سفارش ---------- */
+
+// کلید پایدار سفارش: uuid در سرور و شناسه‌ی محلی؛ هرگز اندیس ردیف
+function orderKey(o) {
+  return REMOTE ? o.uuid : o.id;
+}
+
+function findOrderByKey(key) {
+  if (!key) return null;
+  return liveOrders().find((o) => orderKey(o) === key) || null;
+}
+
+// مشتری از ارتباط واقعی سفارش (شناسه‌ی مشتری) پیدا می‌شود، نه از نام
+function customerForOrder(o) {
+  const pool = [...state.customers, ...(state.deletedCustomers || [])];
+  return pool.find((c) => (REMOTE ? c.uuid === o.customer_id : c.id === o.customerId)) || null;
+}
+
+function openOrderDetail(key) {
+  state.detailKey = key;
+  go("orderDetail");
+}
+
+function renderOrderDetail() {
+  const body = $("#orderDetailBody");
+  if (!body) return;
+  const o = findOrderByKey(state.detailKey);
+  if (!o) {
+    $("#odTitle").textContent = "سفارش پیدا نشد";
+    body.innerHTML = `<div class="panel od-empty"><p>این سفارش پیدا نشد یا حذف شده است.</p><button class="primary-btn" type="button" data-od-back>بازگشت به سفارش‌ها</button></div>`;
+    return;
+  }
+  const cust = customerForOrder(o);
+  const name = (cust && cust.name) || o.customer || "—";
+  const phone = cust && cust.phone ? toFaDigits(cust.phone) : "";
+  const next = NEXT_STATUS[o.status];
+  $("#odTitle").textContent = `سفارش ${o.id}`;
+  body.innerHTML = `
+    <div class="od-main">
+      <section class="panel od-card">
+        <h2 class="od-h">اطلاعات سفارش</h2>
+        <dl class="od-facts">
+          <div><dt>شماره سفارش</dt><dd><span dir="ltr">${esc(o.id)}</span></dd></div>
+          <div><dt>نوع سفارش</dt><dd>${esc(ORDER_TYPE[o.type] ?? "—")}</dd></div>
+          <div><dt>تاریخ ثبت</dt><dd>${esc(o.created)}</dd></div>
+          <div><dt>تاریخ تحویل</dt><dd>${esc(o.due)}</dd></div>
+        </dl>
+      </section>
+      <section class="panel od-card">
+        <h2 class="od-h">توضیحات سفارش</h2>
+        <p class="od-desc">${esc(o.desc) || "توضیحی ثبت نشده است."}</p>
+      </section>
+      <section class="panel od-card">
+        <h2 class="od-h">مبلغ سفارش</h2>
+        <p class="od-amount">${formatMoney(o.price)} <span>تومان</span></p>
+      </section>
+    </div>
+    <aside class="od-side">
+      <section class="panel od-card">
+        <h2 class="od-h">مشتری</h2>
+        <div class="od-customer"><span class="od-avatar">${esc(String(name).charAt(0) || "؟")}</span><div><b>${esc(name)}</b>${phone ? `<small>☎ ${esc(phone)}</small>` : ""}</div></div>
+      </section>
+      <section class="panel od-card">
+        <h2 class="od-h">وضعیت سفارش</h2>
+        <p><span class="status ${esc(o.status)}">${ORDER_STATUS[o.status]}</span></p>
+        ${isOrderLocked(o)
+          ? '<p class="od-note">مشتری این سفارش حذف شده است؛ تا بازگردانی مشتری، وضعیت قابل تغییر نیست.</p>'
+          : `<button class="primary-btn full" id="orderDetailStatusBtn" type="button" data-od-status>تغییر وضعیت به «${ORDER_STATUS[next]}»</button>`}
+      </section>
+    </aside>`;
 }
 
 /* ---------- مشتریان ---------- */
@@ -1679,8 +1755,14 @@ function bindEvents() {
   $("#ordersBody").addEventListener("click", (e) => {
     const del = e.target.closest("[data-delete-order]");
     if (del) return deleteOrderRecord(del.dataset.deleteOrder);
-    const btn = e.target.closest("[data-status-index]");
-    if (btn) changeOrderStatus(+btn.dataset.statusIndex);
+    const det = e.target.closest("[data-order-detail]");
+    if (det) openOrderDetail(det.dataset.orderDetail);
+  });
+
+  $("#orderDetailBack").addEventListener("click", () => go("orders"));
+  $("#orderDetailBody").addEventListener("click", (e) => {
+    if (e.target.closest("[data-od-back]")) return go("orders");
+    if (e.target.closest("[data-od-status]") && state.detailKey) changeOrderStatus(state.detailKey);
   });
 
   $("#customersBody").addEventListener("click", (e) => {

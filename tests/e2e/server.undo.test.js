@@ -210,9 +210,9 @@ test("سرور: سفارش مشتری حذف‌شده فقط نمایش داده
   await waitFor(async () => (await bodyText(page, "#ordersBody")).includes("مشتری حذف شده"), "برچسب مشتری حذف‌شده");
   const row = await page.evaluate((id) => {
     const cell = [...document.querySelectorAll("#ordersBody tr")].find((tr) => tr.textContent.includes("مشتری-یک"));
-    return { hasStatusBtn: !!cell.querySelector("[data-status-index]"), hasDeleteBtn: !!cell.querySelector("[data-delete-order]") };
+    return { hasDetailBtn: !!cell.querySelector("[data-order-detail]"), hasStatusBtn: !!cell.querySelector("[data-status-index]"), hasDeleteBtn: !!cell.querySelector("[data-delete-order]") };
   });
-  assert.deepEqual(row, { hasStatusBtn: false, hasDeleteBtn: false });
+  assert.deepEqual(row, { hasDetailBtn: true, hasStatusBtn: false, hasDeleteBtn: false });
   assert.deepEqual(errors, []);
 });
 

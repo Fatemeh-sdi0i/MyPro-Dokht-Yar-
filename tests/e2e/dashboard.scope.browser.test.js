@@ -57,7 +57,8 @@ async function openPage(page, id) {
 
 test("ساختار: همه‌ی صفحه‌ها زیر <main> و بلوک‌های داشبورد داخل #dashboard", async () => {
   const page = await openApp({ width: 1280, height: 900 }, false);
-  assert.equal(await page.$$eval(".page", (ps) => ps.length), PAGES.length, "هفت صفحه");
+  // هفت صفحه‌ی اصلی به‌علاوه‌ی صفحه‌ی جزئیات سفارش (بدون زبانه‌ی ناوبری، با go باز می‌شود)
+  assert.equal(await page.$$eval(".page", (ps) => ps.length), PAGES.length + 1, "هفت صفحه به‌علاوه‌ی جزئیات سفارش");
   assert.equal(await page.$$eval(".page", (ps) => ps.every((p) => p.parentElement?.tagName === "MAIN")), true, "همه‌ی صفحه‌ها مستقیم زیر <main>");
   for (const sel of DASHBOARD_BLOCKS) {
     assert.equal(await page.$eval(sel, (e) => e.closest(".page")?.id), "dashboard", `${sel} داخل #dashboard است`);

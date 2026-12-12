@@ -172,9 +172,9 @@ test("تعارض وضعیت سفارش: بدون بازنویسی، و تلاش 
   await t.test("تغییر آفلاین از نسخه‌ی ۱ و تغییر جلوتر روی دستگاه دوم", async () => {
     await ctx.setOffline(true);
     for (const id of [orderA, orderB]) {
-      const idx = await page.evaluate((id) => state.orders.findIndex((o) => o.uuid === id), id);
-      assert.ok(idx >= 0, "سفارش در مرورگر بارگذاری شده");
-      await page.evaluate((i) => changeOrderStatus(i), idx);
+      const found = await page.evaluate((id) => state.orders.some((o) => o.uuid === id), id);
+      assert.ok(found, "سفارش در مرورگر بارگذاری شده");
+      await page.evaluate((k) => changeOrderStatus(k), id);
     }
     await sleep(300);
     const ops = await page.evaluate(() => Sync.pendingOps());

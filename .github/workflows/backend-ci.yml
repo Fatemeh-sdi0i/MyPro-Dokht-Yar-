@@ -235,6 +235,10 @@ jobs:
         working-directory: tests/e2e
         run: npm run test:settings-redesign
 
+      - name: Run order detail page browser tests (local and mocked server, three-dot opens details, stable keys)
+        working-directory: tests/e2e
+        run: npm run test:order-detail
+
       - name: Run offline sync test against real server and PostgreSQL
         working-directory: tests/e2e
         run: npm run test:offline-server
