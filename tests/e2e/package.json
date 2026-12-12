@@ -26,6 +26,7 @@
     "test:mobile-nav": "node --test mobile.nav.browser.test.js",
     "test:dashboard-scope": "node --test dashboard.scope.browser.test.js",
     "test:settings-redesign": "node --test settings.redesign.browser.test.js",
+    "test:order-detail": "node --test order-detail.browser.test.js order-detail.remote.mock.test.js",
     "test:export-server": "node --test server.export.test.js server.export.real.test.js",
     "test:compat": "node --test browser.compat.test.js",
     "test:restore-server": "node --test server.restore.test.js server.restore.real.test.js",
