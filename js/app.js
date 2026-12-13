@@ -719,13 +719,27 @@ function renderOrderDetail() {
   const phone = cust && cust.phone ? toFaDigits(cust.phone) : "";
   const next = NEXT_STATUS[o.status];
   $("#odTitle").textContent = `سفارش ${o.id}`;
+  const typeLabel = esc(ORDER_TYPE[o.type] ?? "—");
+  const locked = isOrderLocked(o);
   body.innerHTML = `
+    <header class="od-hero">
+      <div class="od-hero-top">
+        <div>
+          <span class="od-kicker">شماره سفارش</span>
+          <strong class="od-num" dir="ltr">${esc(o.id)}</strong>
+        </div>
+        <span class="status ${esc(o.status)} od-pill">${ORDER_STATUS[o.status]}</span>
+      </div>
+      <div class="od-hero-foot">
+        <span class="od-kicker">مبلغ سفارش</span>
+        <strong class="od-amount">${formatMoney(o.price)} <i>تومان</i></strong>
+      </div>
+    </header>
     <div class="od-main">
       <section class="panel od-card">
         <h2 class="od-h">اطلاعات سفارش</h2>
         <dl class="od-facts">
-          <div><dt>شماره سفارش</dt><dd><span dir="ltr">${esc(o.id)}</span></dd></div>
-          <div><dt>نوع سفارش</dt><dd>${esc(ORDER_TYPE[o.type] ?? "—")}</dd></div>
+          <div><dt>نوع سفارش</dt><dd>${typeLabel}</dd></div>
           <div><dt>تاریخ ثبت</dt><dd>${esc(o.created)}</dd></div>
           <div><dt>تاریخ تحویل</dt><dd>${esc(o.due)}</dd></div>
         </dl>
@@ -734,10 +748,6 @@ function renderOrderDetail() {
         <h2 class="od-h">توضیحات سفارش</h2>
         <p class="od-desc">${esc(o.desc) || "توضیحی ثبت نشده است."}</p>
       </section>
-      <section class="panel od-card">
-        <h2 class="od-h">مبلغ سفارش</h2>
-        <p class="od-amount">${formatMoney(o.price)} <span>تومان</span></p>
-      </section>
     </div>
     <aside class="od-side">
       <section class="panel od-card">
@@ -745,11 +755,10 @@ function renderOrderDetail() {
         <div class="od-customer"><span class="od-avatar">${esc(String(name).charAt(0) || "؟")}</span><div><b>${esc(name)}</b>${phone ? `<small>☎ ${esc(phone)}</small>` : ""}</div></div>
       </section>
       <section class="panel od-card">
-        <h2 class="od-h">وضعیت سفارش</h2>
-        <p><span class="status ${esc(o.status)}">${ORDER_STATUS[o.status]}</span></p>
-        ${isOrderLocked(o)
+        <h2 class="od-h">تغییر وضعیت</h2>
+        ${locked
           ? '<p class="od-note">مشتری این سفارش حذف شده است؛ تا بازگردانی مشتری، وضعیت قابل تغییر نیست.</p>'
-          : `<button class="primary-btn full" id="orderDetailStatusBtn" type="button" data-od-status>تغییر وضعیت به «${ORDER_STATUS[next]}»</button>`}
+          : `<p class="od-hint">وضعیت بعدی در چرخه‌ی سفارش</p><button class="primary-btn od-cta" id="orderDetailStatusBtn" type="button" data-od-status>تغییر وضعیت به «${ORDER_STATUS[next]}»</button>`}
       </section>
     </aside>`;
 }
