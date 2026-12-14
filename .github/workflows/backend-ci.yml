@@ -48,7 +48,7 @@ jobs:
           node-version: 20
 
       - name: Run unit tests
-        run: node --test --test-concurrency=1 tests/sync.test.js tests/jalali.test.js tests/local-store.test.js tests/backup-crypto.test.js tests/backup-validate.test.js tests/persistence.test.js tests/backup-reminder.test.js tests/customer-link.test.js tests/due-status.test.js tests/restore-state.test.js tests/photo-store.test.js
+        run: node --test --test-concurrency=1 tests/sync.test.js tests/jalali.test.js tests/local-store.test.js tests/backup-crypto.test.js tests/backup-validate.test.js tests/persistence.test.js tests/backup-reminder.test.js tests/customer-link.test.js tests/due-status.test.js tests/restore-state.test.js tests/photo-store.test.js tests/image-prep.test.js
 
   api:
     name: API tests (Fastify + PostgreSQL)
@@ -250,6 +250,10 @@ jobs:
       - name: Run order photo store concurrency and failure browser tests (two tabs, quota, AAD, no key creation)
         working-directory: tests/e2e
         run: npm run test:photo-store-concurrency
+
+      - name: Run image preprocessing browser tests (real canvas decode, EXIF/GPS removal, orientation, PhotoStore compatibility)
+        working-directory: tests/e2e
+        run: npm run test:image-prep
 
       - name: Run offline sync test against real server and PostgreSQL
         working-directory: tests/e2e
