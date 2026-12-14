@@ -1275,12 +1275,16 @@ async function exportEncryptedData() {
 // آخرین فایلی که با موفقیت بررسی شده؛ بازگردانی فقط همین محتوای بررسی‌شده را استفاده می‌کند (دوباره خوانده نمی‌شود)
 let verifiedBackup = null;
 
-function renderRestoreControls() {
+let restoreRenderSeq = 0; // هر درخواست نمایش شماره می‌گیرد تا پاسخ دیرِ قدیمی، وضعیت تازه را پس نزند
+
+async function renderRestoreControls() {
+  const seq = ++restoreRenderSeq;
   const btn = $("#backupRestoreBtn");
   const note = $("#backupRestoreNote");
   const wanted = REMOTE ? "server" : "local";
   const usable = Boolean(verifiedBackup) && verifiedBackup.kind === wanted;
-  const blocked = usable && !REMOTE ? LocalStore.restoreBlockedReason() : null;
+  const blocked = usable && !REMOTE ? await LocalStore.restoreGate() : null;
+  if (seq !== restoreRenderSeq) return;
   btn.hidden = !usable;
   btn.disabled = Boolean(blocked);
   btn.textContent = REMOTE ? "بازگردانی روی سرور…" : "بازگردانی از این فایل…";
@@ -1330,7 +1334,7 @@ async function checkBackupFile() {
 async function restoreVerifiedBackup() {
   if (REMOTE) return restoreOnServer();
   if (!verifiedBackup || verifiedBackup.kind !== "local") return;
-  const blocked = LocalStore.restoreBlockedReason();
+  const blocked = await LocalStore.restoreGate();
   if (blocked) return setBackupMsg(blocked, true);
   const c = verifiedBackup.counts;
   if (!confirm(`داده‌ی فعلی با این فایل جایگزین می‌شود (مشتری ${c.customers}، سفارش ${c.orders}). داده‌ی فعلی در پشتیبان محافظت‌شده نگه داشته می‌شود و هیچ‌چیز حذف نمی‌شود. ادامه می‌دهید؟`)) return;
@@ -1391,7 +1395,7 @@ async function downloadLatestSnapshot() {
 // بازگردانی داده‌های نمونه از همان مسیر ایمن بازگردانی فایل: داده‌ی فعلی پیش از آن در پشتیبان محافظت‌شده می‌ماند
 async function resetData() {
   if (REMOTE) return;
-  const blocked = LocalStore.restoreBlockedReason();
+  const blocked = await LocalStore.restoreGate();
   if (blocked) return toast(blocked);
   if (!confirm("داده‌ها به حالت نمونه برمی‌گردند. داده‌ی فعلی در پشتیبان محافظت‌شده نگه داشته می‌شود و حذف نمی‌شود. ادامه می‌دهید؟")) return;
   try {
@@ -1909,6 +1913,14 @@ async function bootLocal() {
   renderBackupReminder();
   $("#recoveryImport").addEventListener("click", importLegacyData);
   $("#recoveryUndo").addEventListener("click", undoRecovery);
+  $("#internalCheckBtn").addEventListener("click", checkInternalBackup);
+  $("#releasePrepareBtn").addEventListener("click", prepareInternalRelease);
+  $("#releaseVerifyBtn").addEventListener("click", verifyInternalRelease);
+  $("#releaseConfirm").addEventListener("change", refreshRelease);
+  $("#releaseFile").addEventListener("change", onVerifyInputChanged);
+  $("#releaseVerifyPass").addEventListener("input", onVerifyInputChanged);
+  $("#releaseReleaseBtn").addEventListener("click", releaseInternalBackup);
+  $("#releaseCancelBtn").addEventListener("click", cancelInternalRelease);
   refreshPersistence(); // درخواست ماندگاری؛ غیرهمزمان و بدون توقف برنامه
   if (st.locked) {
     showLocalLock(st);
@@ -2009,7 +2021,7 @@ function renderSnapshots() {
 
 // بازیابی از نسخه‌ی پیش از مهاجرت. هیچ‌چیز خودکار نیست: با دو تأیید صریح، و داده‌ی فعلی پیش از آن محافظت می‌شود.
 async function restoreSnapshot(key) {
-  const blocked = LocalStore.restoreBlockedReason();
+  const blocked = await LocalStore.restoreGate();
   if (blocked) return setBackupMsg(blocked, true);
   let c;
   try { c = await LocalStore.snapshotSummary(key); } catch (err) { return setBackupMsg(err.message, true); }
@@ -2096,6 +2108,176 @@ function renderRecovery() {
   $("#recoveryCounts").textContent = `داده‌ی فعلی: ${counts(info.currentCounts)}` + (info.legacyCounts ? `\nنسخه‌ی قدیمی: ${counts(info.legacyCounts)}` : "");
   $("#recoveryImport").hidden = !info.legacyPresent || info.legacyCorrupt || info.backupExists;
   $("#recoveryUndo").hidden = !info.backupExists;
+  $("#internalCheckBtn").hidden = !info.backupExists;
+  if (!info.backupExists) {
+    $("#internalState").hidden = true;
+    $("#releaseBox").hidden = true;
+  }
+}
+
+/* ---------- پشتیبان داخلی: بررسی و آزادسازی امن (P0 تا P2) ----------
+   فقط با درخواست کاربر اجرا می‌شود؛ هنگام راه‌اندازی هیچ‌چیز بررسی یا تغییر نمی‌شود. */
+const INTERNAL_STATE_TEXT = {
+  S0: "پشتیبان داخلی وجود ندارد.",
+  S1: "پشتیبان داخلی با داده‌ی فعلی یکسان است. بازگردانی از فایل‌ها ممکن است و هیچ داده‌ای از بین نمی‌رود.",
+  S2: "پشتیبان داخلی با داده‌ی فعلی فرق دارد و تنها نسخه‌ی داخلی داده‌ی قبلی است. تا وقتی فایل نگهداری آن را بررسی نکرده‌اید، حذف نمی‌شود.",
+  S3: "فقط یک پشتیبان داخلی مانده و داده‌ی فعلی نیست. از این بخش بازگردانی انجام نمی‌شود.",
+  S4: "پشتیبان داخلی قابل‌خواندن نیست و دست‌نخورده مانده است. داده‌ی فعلی سالم است.",
+  S5: "وضعیت پشتیبان داخلی الان قابل‌تشخیص نیست؛ چیزی تغییر نکرد. کمی بعد دوباره بررسی کنید.",
+  S6: "داده‌ی فعلی قابل‌خواندن نیست؛ بازگردانی انجام نمی‌شود.",
+};
+const RELEASE_PASS_HINT = "گذرواژه‌ی فایل نگهداری روی این دستگاه ذخیره نمی‌شود. اگر آن را فراموش کنید، این فایل دیگر باز نمی‌شود.";
+
+function fmtCounts(c) {
+  return c ? `مشتری ${c.customers} · سفارش ${c.orders} · همکار ${c.staff} · تراکنش ${c.transactions}` : "—";
+}
+
+function releaseMsg(text, isError) {
+  const el = $("#releaseMsg");
+  el.textContent = text;
+  el.dataset.error = isError ? "1" : "0";
+}
+
+// تأیید فقط در همین نشست صفحه معتبر است. با تغییر فایل یا گذرواژه‌ی بررسی، باطل می‌شود و دوباره باید بررسی شود.
+let releaseSessionSha = null;
+
+async function checkInternalBackup() {
+  const el = $("#internalState");
+  el.hidden = false;
+  let st;
+  try {
+    st = await LocalStore.backupState();
+  } catch (err) {
+    st = { state: "S5" };
+  }
+  let text = INTERNAL_STATE_TEXT[st.state] || INTERNAL_STATE_TEXT.S5;
+  if (st.state === "S1" || st.state === "S2") {
+    text += `\nداده‌ی فعلی: ${fmtCounts(st.v3Counts)}\nپشتیبان داخلی: ${fmtCounts(st.bakCounts)}`;
+  }
+  el.textContent = text;
+  $("#releaseBox").hidden = st.state !== "S2";
+  if (st.state === "S2") await refreshRelease();
+}
+
+async function refreshRelease() {
+  let s = await LocalStore.pendingReleaseStatus();
+  if (s.status === "verified" && releaseSessionSha !== s.fileSha256) {
+    // تأیید مربوط به نشست قبلی صفحه است؛ باید دوباره انجام شود
+    try { await LocalStore.revokePendingVerification(); } catch (err) { /* وضعیت بعدی را می‌خوانیم */ }
+    s = await LocalStore.pendingReleaseStatus();
+  }
+  if (s.cleaned) toast("یک رکورد آماده‌سازی قبلی که پشتیبانش دیگر نبود پاک شد؛ داده‌ها دست‌نخورده‌اند.");
+  const TEXT = {
+    none: "هنوز فایل نگهداری ساخته نشده است.",
+    pending: `فایل «${s.fileName || ""}» ساخته شده و هنوز بررسی نشده است. فایل را انتخاب و بررسی کنید.`,
+    verified: `فایل «${s.fileName || ""}» در همین نشست بررسی و تأیید شده است. برای آزادسازی، تیک تأیید را بزنید.`,
+    invalid: "رکورد آماده‌سازی قبلی معتبر نیست (کلید مرورگر تغییر کرده یا رکورد خراب است). داده‌ها دست‌نخورده‌اند؛ دوباره فایل نگهداری بسازید.",
+    unknown: "وضعیت آماده‌سازی الان قابل‌تشخیص نیست؛ چیزی تغییر نکرد. دوباره تلاش کنید.",
+  };
+  $("#releasePendingText").textContent = TEXT[s.status] || TEXT.unknown;
+  $("#releaseCancelBtn").hidden = s.status === "none" || s.status === "unknown";
+  const verifiedNow = s.status === "verified" && releaseSessionSha === s.fileSha256;
+  if (!verifiedNow) $("#releaseConfirm").checked = false;
+  $("#releaseConfirm").disabled = !verifiedNow;
+  $("#releaseReleaseBtn").disabled = !(verifiedNow && $("#releaseConfirm").checked);
+}
+
+// تغییر فایل یا گذرواژه‌ی بررسی: تأیید همین نشست باطل می‌شود
+async function onVerifyInputChanged() {
+  if (releaseSessionSha === null) return;
+  releaseSessionSha = null;
+  $("#releaseConfirm").checked = false;
+  try { await LocalStore.revokePendingVerification(); } catch (err) { /* وضعیت بعدی را می‌خوانیم */ }
+  releaseMsg("فایل یا گذرواژه‌ی بررسی تغییر کرد؛ تأیید قبلی باطل شد. دوباره فایل را بررسی کنید.", true);
+  await refreshRelease();
+}
+
+async function prepareInternalRelease() {
+  const p1 = $("#releasePass1").value;
+  const p2 = $("#releasePass2").value;
+  const min = BackupCrypto.MIN_PASSWORD_CHARS;
+  if (p1 !== p2) return releaseMsg("دو گذرواژه یکسان نیستند.", true);
+  if ([...p1].length < min) return releaseMsg(`گذرواژه باید حداقل ${toFaDigits(min)} نویسه باشد.`, true);
+  if (!confirm(`یک فایل نگهداری رمزدار ساخته و دانلود می‌شود. ${RELEASE_PASS_HINT} ادامه می‌دهید؟`)) return;
+  releaseSessionSha = null; // رکورد جدید جایگزین هر تأیید قبلی می‌شود
+  try {
+    const prep = await LocalStore.pendingReleasePrepare();
+    const fileName = `dokhtyar-backup-internal-${new Date().toISOString().slice(0, 10)}.json`;
+    const text = await BackupCrypto.encryptBackup(prep.plainText, p1);
+    const fileSha256 = await LocalStore.sha256Hex(new TextEncoder().encode(text));
+    // رکورد باید پیش از دانلود ثبت شود؛ اگر ثبت شکست بخورد، فایلی دانلود نمی‌شود
+    await LocalStore.registerPendingRelease({
+      fileSha256,
+      fileName,
+      plainDigest: prep.plainDigest,
+      counts: prep.counts,
+      createdAt: new Date().toISOString(),
+    });
+    downloadText(fileName, text);
+    $("#releasePass1").value = "";
+    $("#releasePass2").value = "";
+    releaseMsg("فایل ساخته و دانلود شد. آن را در جای امنی نگه دارید، سپس همان فایل را در همین بخش انتخاب و بررسی کنید. برنامه نمی‌تواند تضمین کند فایل در محل امن شما باقی می‌ماند.", false);
+  } catch (err) {
+    releaseMsg(err.message || "فایل نگهداری ساخته نشد؛ چیزی تغییر نکرد.", true);
+  } finally {
+    await refreshRelease();
+  }
+}
+
+async function verifyInternalRelease() {
+  const file = $("#releaseFile").files[0];
+  const pass = $("#releaseVerifyPass").value;
+  if (!file) return releaseMsg("ابتدا همان فایل نگهداری را انتخاب کنید.", true);
+  if (file.size > 50 * 1024 * 1024) return releaseMsg("فایل بیش از حد بزرگ است.", true);
+  if (!pass) return releaseMsg("گذرواژه‌ی همان فایل را وارد کنید.", true);
+  releaseSessionSha = null;
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const decoded = await BackupCrypto.decryptBackup(new TextDecoder().decode(bytes), pass);
+    const r = await LocalStore.verifyPendingRelease({ fileBytes: bytes, plainText: decoded.plainText });
+    $("#releaseVerifyPass").value = "";
+    if ($("#releaseFile").files[0] !== file) {
+      // فایل در حین بررسی عوض شده: تأیید این فایل معتبر نیست
+      try { await LocalStore.revokePendingVerification(); } catch (err) { /* وضعیت بعدی را می‌خوانیم */ }
+      releaseMsg("فایل انتخاب‌شده در این مدت تغییر کرد؛ تأیید باطل شد. دوباره بررسی کنید.", true);
+    } else {
+      releaseSessionSha = r.fileSha256;
+      releaseMsg(`فایل بررسی و تأیید شد (${fmtCounts(r.counts)}). هیچ داده‌ای تغییر نکرد. برای آزادسازی، تیک تأیید را بزنید.`, false);
+    }
+  } catch (err) {
+    releaseMsg(err instanceof BackupCrypto.BackupError ? backupErrorText(err) : (err.message || "بررسی انجام نشد؛ چیزی تغییر نکرد."), true);
+  } finally {
+    await refreshRelease();
+  }
+}
+
+async function releaseInternalBackup() {
+  if (!$("#releaseConfirm").checked || releaseSessionSha === null) return refreshRelease();
+  if (!confirm("پشتیبان داخلی حذف می‌شود. داده‌ی قبلی فقط در فایل نگهداری شما باقی می‌ماند. ادامه می‌دهید؟")) return;
+  try {
+    await LocalStore.releasePendingBackup(releaseSessionSha);
+    releaseSessionSha = null;
+    $("#releaseConfirm").checked = false;
+    releaseMsg("پشتیبان داخلی آزاد شد. از این به بعد بازگردانی دوباره ممکن است.", false);
+    await checkInternalBackup();
+    renderRecovery();
+    renderRestoreControls();
+  } catch (err) {
+    releaseMsg(err.message || "آزادسازی انجام نشد؛ چیزی حذف نشد.", true);
+    await refreshRelease();
+  }
+}
+
+async function cancelInternalRelease() {
+  releaseSessionSha = null;
+  try {
+    await LocalStore.cancelPendingRelease();
+    $("#releaseConfirm").checked = false;
+    releaseMsg("آماده‌سازی لغو شد. پشتیبان داخلی دست‌نخورده است.", false);
+  } catch (err) {
+    releaseMsg(err.message || "لغو انجام نشد.", true);
+  }
+  await refreshRelease();
 }
 
 async function importLegacyData() {

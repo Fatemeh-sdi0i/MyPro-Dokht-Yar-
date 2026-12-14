@@ -216,6 +216,50 @@
               <button class="secondary-btn" id="recoveryImport" type="button" hidden>بررسی و جایگزینی با نسخه‌ی قدیمی…</button>
               <button class="secondary-btn" id="recoveryUndo" type="button" hidden>جابه‌جایی با پشتیبان…</button>
             </div>
+
+            <div class="set-actions">
+              <button class="secondary-btn" id="internalCheckBtn" type="button" hidden>بررسی پشتیبان داخلی</button>
+            </div>
+            <p class="muted" id="internalState" style="white-space:pre-line" aria-live="polite" hidden></p>
+
+            <div class="release-box" id="releaseBox" hidden>
+              <h4>آزادسازی پشتیبان داخلی</h4>
+              <div class="backup-warning" role="note"><strong>هشدار مهم:</strong> پشتیبان داخلی فقط بعد از این کار حذف می‌شود: ۱) فایل نگهداری رمزدار را بسازید و دانلود کنید؛ ۲) همان فایل را دوباره انتخاب و بررسی کنید؛ ۳) تیک تأیید را بزنید. گذرواژه‌ی فایل روی این دستگاه ذخیره نمی‌شود و اگر فراموش شود فایل باز نمی‌شود. برنامه نمی‌تواند تضمین کند فایل در محل امن شما باقی می‌ماند.</div>
+              <div class="set-form-grid">
+                <label class="backup-field">گذرواژه‌ی جدید فایل نگهداری
+                  <input type="password" id="releasePass1" autocomplete="new-password" minlength="8">
+                </label>
+                <label class="backup-field">تکرار گذرواژه
+                  <input type="password" id="releasePass2" autocomplete="new-password">
+                </label>
+              </div>
+              <div class="set-actions">
+                <button class="secondary-btn" id="releasePrepareBtn" type="button">ساخت و دانلود فایل نگهداری</button>
+              </div>
+              <p class="muted" id="releasePendingText" aria-live="polite"></p>
+
+              <div class="set-form-grid">
+                <label class="backup-field">همان فایل دانلودشده را دوباره انتخاب کنید
+                  <input type="file" id="releaseFile" accept=".json,application/json">
+                </label>
+                <label class="backup-field">گذرواژه‌ی همان فایل
+                  <input type="password" id="releaseVerifyPass" autocomplete="off">
+                </label>
+              </div>
+              <div class="set-actions">
+                <button class="secondary-btn" id="releaseVerifyBtn" type="button">بررسی فایل</button>
+              </div>
+
+              <label class="backup-field">
+                <input type="checkbox" id="releaseConfirm" disabled>
+                فایل را انتخاب و بررسی کرده‌ام. می‌دانم برنامه فقط انتخاب و اعتبار فایل را بررسی کرده و نمی‌تواند تضمین کند که فایل در محل امن من باقی بماند.
+              </label>
+              <div class="set-actions">
+                <button class="secondary-btn" id="releaseReleaseBtn" type="button" disabled>آزادسازی پشتیبان داخلی</button>
+                <button class="secondary-btn" id="releaseCancelBtn" type="button" hidden>لغو آماده‌سازی</button>
+              </div>
+              <p class="muted" id="releaseMsg" aria-live="polite"></p>
+            </div>
           </div>
 
           <div class="set-subsection">
