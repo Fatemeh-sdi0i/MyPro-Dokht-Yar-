@@ -48,7 +48,8 @@ async function waitFor(fn, label, timeout = 15000) {
 async function boot(page) {
   await page.goto(base + "/index.html");
   await waitFor(() => page.evaluate(() => Boolean(window.LocalStore && LocalStore.isReady())), "آماده شدن حالت محلی");
-  // کلید Vault فقط با اولین ذخیره‌ی حالت ساخته می‌شود؛ یک ذخیره‌ی وضعیت فعلی همان مسیر کاربر است
+  // بوت برنامه کلید Vault را می‌سازد، اما پاکت حالت (dokhtyar.v3) فقط با ذخیره‌ی وضعیت نوشته می‌شود؛
+  // این همان ذخیره‌ای است که کاربر با هر تغییر انجام می‌دهد
   await page.evaluate(async () => { LocalStore.save(state); await LocalStore.flush(); });
   await waitFor(() => page.evaluate(() => Boolean(localStorage.getItem("dokhtyar.v3"))), "ذخیره‌ی اولیه‌ی حالت محلی");
   await page.addScriptTag({ path: path.join(ROOT, "js/photo-store.js") });

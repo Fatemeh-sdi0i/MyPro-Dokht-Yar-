@@ -187,3 +187,32 @@ test("وضعیت ذخیره‌ی عکس‌ها و Vault دیگر (V3، پشتی�
   assert.deepEqual(LS.getStatus ? LS.getStatus() : null, before);
   assert.equal(LS.testing.hasKey(), true, "کلید همچنان همان است و تغییر نکرده");
 });
+
+test("onblocked سپس onsuccess دیرهنگام: اتصال دیرهنگام بسته می‌شود و خطای storage_unavailable برمی‌گردد", async () => {
+  const opened = [];
+  const savedIdb = globalThis.indexedDB;
+  globalThis.indexedDB = {
+    open() {
+      const req = {};
+      const db = { closed: false, objectStoreNames: { contains: () => true }, close() { this.closed = true; } };
+      opened.push(db);
+      setTimeout(() => {
+        if (req.onblocked) req.onblocked(); // درخواست مسدود شد؛ Promise باید رد شود
+        setTimeout(() => { req.result = db; if (req.onsuccess) req.onsuccess(); }, 5); // پاسخ دیرهنگام
+      }, 0);
+      return req;
+    },
+  };
+  try {
+    PS.testing.setMode("idb");
+    assert.equal(await codeOf(PS.putPhoto("order-1", bytesOf(8))), "storage_unavailable");
+    await sleep(30);
+    assert.equal(opened.length, 1);
+    assert.equal(opened[0].closed, true, "اتصال دیرهنگام باید بسته شود");
+  } finally {
+    globalThis.indexedDB = savedIdb;
+    PS.testing.reset();
+  }
+});
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

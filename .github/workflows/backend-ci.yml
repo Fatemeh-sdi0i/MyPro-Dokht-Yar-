@@ -247,6 +247,10 @@ jobs:
         working-directory: tests/e2e
         run: npm run test:photo-store
 
+      - name: Run order photo store concurrency and failure browser tests (two tabs, quota, AAD, no key creation)
+        working-directory: tests/e2e
+        run: npm run test:photo-store-concurrency
+
       - name: Run offline sync test against real server and PostgreSQL
         working-directory: tests/e2e
         run: npm run test:offline-server

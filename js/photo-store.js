@@ -87,6 +87,7 @@
   function openDb() {
     return new Promise((resolve, reject) => {
       let req;
+      let settled = false; // اگر onblocked پیش‌تر رد کرده باشد، اتصال دیرهنگام نباید باز بماند
       try { req = root.indexedDB.open(DB_NAME, DB_VERSION); } catch (e) { return reject(coded("storage_unavailable")); }
       req.onupgradeneeded = () => {
         const db = req.result;
@@ -95,9 +96,13 @@
           s.createIndex("orderId", "orderId", { unique: false });
         }
       };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(coded("storage_unavailable"));
-      req.onblocked = () => reject(coded("storage_unavailable"));
+      req.onsuccess = () => {
+        if (settled) { try { req.result.close(); } catch (e) { /* اتصال پیش‌تر بسته شده */ } return; }
+        settled = true;
+        resolve(req.result);
+      };
+      req.onerror = () => { if (!settled) { settled = true; reject(coded("storage_unavailable")); } };
+      req.onblocked = () => { if (!settled) { settled = true; reject(coded("storage_unavailable")); } };
     });
   }
 
