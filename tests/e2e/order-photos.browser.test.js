@@ -191,8 +191,8 @@ test("یتیم از ثبت قبلی: ثبت متوقف می‌شود، عکس م
   const { page } = await openLocal();
   await openOrderForm(page);
   const id = await nextId(page);
-  const bytes = await page.evaluate(() => new Uint8Array([1, 2, 3]));
-  await page.evaluate(async ([o, b]) => PhotoStore.putPhoto(o, new Uint8Array(b)), [id, Array.from(bytes)]);
+  // بایت‌ها به‌صورت آرایه‌ی ساده می‌روند تا به شکل TypedArray سریال‌سازی نشوند
+  await page.evaluate(async ([o, b]) => PhotoStore.putPhoto(o, new Uint8Array(b)), [id, [1, 2, 3]]);
   await page.setInputFiles("#orderPhotoInput", [JPG]);
   await waitFor(async () => (await previewCount(page)) === 1, "پیش‌نمایش");
   const before = await orderCount(page);
