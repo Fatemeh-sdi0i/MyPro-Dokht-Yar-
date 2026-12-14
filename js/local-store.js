@@ -175,6 +175,30 @@
     return td.decode(pt);
   }
 
+  /* ---------- رمز داده‌ی باینری (مثلاً عکس) با همان کلید Vault ---------- */
+  // کلید جدید نمی‌سازد (allowCreate=false): اگر کلیدی نباشد خطای key_missing برمی‌گردد.
+  // هر فراخوانی IV تازه‌ی تصادفی دارد. AAD باید توسط فراخواننده داده شود تا پاکت به جای دیگری منتقل نشود.
+  async function sealBytes(bytes, aad) {
+    if (typeof aad !== "string" || aad.length === 0) throw new Error("AAD نامعتبر است");
+    const key = await getKey(false);
+    const iv = root.crypto.getRandomValues(new Uint8Array(12));
+    const ct = await subtle().encrypt({ name: "AES-GCM", iv, additionalData: te.encode(aad) }, key, bytes);
+    return { v: 1, iv, ct: new Uint8Array(ct) };
+  }
+
+  async function openBytes(rec, aad) {
+    if (typeof aad !== "string" || aad.length === 0) throw new Error("AAD نامعتبر است");
+    if (!rec || rec.v !== 1 || !(rec.iv instanceof Uint8Array) || !(rec.ct instanceof Uint8Array)) throw lockError("corrupt");
+    const key = await getKey(false);
+    let pt;
+    try {
+      pt = await subtle().decrypt({ name: "AES-GCM", iv: rec.iv, additionalData: te.encode(aad) }, key, rec.ct);
+    } catch (e) {
+      throw lockError("decrypt_failed");
+    }
+    return new Uint8Array(pt);
+  }
+
   /* ---------- شکل داده ---------- */
   function tryParse(text) {
     try { return JSON.parse(text); } catch (e) { return null; }
@@ -963,6 +987,7 @@
     snapshotBeforeMigration, restoreFromSnapshot, saveConfirmed, listSnapshots, snapshotSummary, SNAP_PREFIX,
     backupState, sha256Hex, pendingReleasePrepare, registerPendingRelease, verifyPendingRelease,
     releasePendingBackup, cancelPendingRelease, pendingReleaseStatus, revokePendingVerification,
+    sealBytes, openBytes,
     V2_KEY, V3_KEY, BACKUP_KEY, SWAP_KEY, PENDING_KEY, PENDING_AAD, UNREADABLE, testing,
   };
 })(typeof window !== "undefined" ? window : globalThis);

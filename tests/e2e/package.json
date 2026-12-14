@@ -28,6 +28,8 @@
     "test:settings-redesign": "node --test settings.redesign.browser.test.js",
     "test:order-detail": "node --test order-detail.browser.test.js order-detail.remote.mock.test.js",
     "test:internal-release": "node --test internal-release.browser.test.js",
+    "test:photo-store": "node --test photo-store.browser.test.js",
+    "test:photo-store-concurrency": "node --test photo-store.concurrency.browser.test.js",
     "test:export-server": "node --test server.export.test.js server.export.real.test.js",
     "test:compat": "node --test browser.compat.test.js",
     "test:restore-server": "node --test server.restore.test.js server.restore.real.test.js",
