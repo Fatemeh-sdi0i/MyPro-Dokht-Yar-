@@ -545,12 +545,24 @@
     try { return { text: await open(env, aad) }; } catch (err) { return { code: (err && err.code) || "unknown" }; }
   }
 
+  let failProcessingForTest = false; // فقط آزمون: شبیه‌سازی خطای پردازش داده
+
   function countsOfText(text) {
+    if (failProcessingForTest) throw new Error("پردازش داده شکست خورد (آزمون)");
     const parsed = tryParse(text);
     return parsed ? count(sanitize(parsed)) : null;
   }
 
+  // هر خطای غیرمنتظره (storage، پردازش داده، ...) به S5 تبدیل می‌شود: بدون نوشتن، بدون قفل، بدون خروج خطا
   async function backupState() {
+    try {
+      return await classifyBackup();
+    } catch (err) {
+      return { state: "S5" };
+    }
+  }
+
+  async function classifyBackup() {
     const bak = storage.getItem(BACKUP_KEY);
     if (bak === null) return { state: "S0" };
     const v3 = storage.getItem(V3_KEY);
@@ -583,7 +595,8 @@
   async function restoreGate() {
     const generic = restoreBlockedReason();
     if (generic) return generic;
-    const st = await backupState();
+    let st;
+    try { st = await backupState(); } catch (err) { st = { state: "S5" }; }
     if (st.state === "S0" || st.state === "S1") return null;
     return GATE_TEXT[st.state] || GATE_TEXT.S5;
   }
@@ -602,6 +615,14 @@
 
   // بازخوانی رکورد با کلید فعلی؛ هیچ کلیدی ساخته نمی‌شود (open فقط getKey(false) را صدا می‌زند)
   async function readPending() {
+    try {
+      return await readPendingUnsafe();
+    } catch (err) {
+      return { status: "unknown" };
+    }
+  }
+
+  async function readPendingUnsafe() {
     const env = storage.getItem(PENDING_KEY);
     if (env === null) return { status: "none" };
     let rec = null;
@@ -622,7 +643,11 @@
       const generic = restoreBlockedReason();
       if (generic) throw new Error(generic);
       const st = await backupState();
-      if (st.state !== "S2") throw new Error("این کار فقط وقتی پشتیبان داخلی با داده‌ی فعلی فرق دارد ممکن است. چیزی تغییر نکرد.");
+      if (st.state !== "S2") {
+        throw new Error(st.state === "S0" || st.state === "S1"
+          ? "این کار فقط وقتی پشتیبان داخلی با داده‌ی فعلی فرق دارد ممکن است. چیزی تغییر نکرد."
+          : (GATE_TEXT[st.state] || GATE_TEXT.S5));
+      }
       const text = await open(storage.getItem(BACKUP_KEY), BACKUP_AAD);
       return { plainText: text, plainDigest: await digestText(text), counts: st.bakCounts };
     });
@@ -681,25 +706,51 @@
       storage.setItem(PENDING_KEY, await seal(JSON.stringify(next), PENDING_AAD, false));
       const back = await readPending();
       if (back.status !== "verified") throw new Error("تأیید ثبت نشد؛ چیزی تغییر نکرد.");
-      return { counts: rec.counts, fileName: rec.fileName };
+      return { counts: rec.counts, fileName: rec.fileName, fileSha256: rec.fileSha256 };
     });
   }
 
-  // P2: حذف فقط BACKUP_KEY، پس از بررسی مجدد آن. هر خطا یا قطع پیش از حذف، هیچ‌چیز را حذف نمی‌کند.
-  function releasePendingBackup() {
+  // P2: حذف فقط BACKUP_KEY. فقط برای همان فایلی که الان تأیید شده (expectedFileSha256) و فقط پس از بررسی مجدد.
+  // هر خطای غیرمنتظره به پیام کنترل‌شده تبدیل می‌شود و قبل از حذف، هیچ‌چیز حذف نمی‌شود.
+  function releasePendingBackup(expectedFileSha256) {
+    return enqueue(async () => {
+      const fail = (msg) => { const e = new Error(msg); e.controlled = true; return e; };
+      let removalAttempted = false;
+      try {
+        const cur = await readPending();
+        if (cur.status === "unknown") throw fail("مرورگر در این لحظه به کلید رمزنگاری دسترسی ندارد؛ دوباره تلاش کنید. چیزی حذف نشد.");
+        if (cur.status !== "verified") throw fail("پیش از آزادسازی، فایل باید بررسی و تأیید شود. چیزی تغییر نکرد.");
+        if (typeof expectedFileSha256 !== "string" || expectedFileSha256 !== cur.rec.fileSha256) {
+          throw fail("فایلی که الان انتخاب شده با فایل تأییدشده برابر نیست؛ دوباره بررسی کنید. چیزی حذف نشد.");
+        }
+        const bak = storage.getItem(BACKUP_KEY);
+        if (bak === null) throw fail("پشتیبان داخلی دیگر وجود ندارد. چیزی حذف نشد.");
+        const bakText = await open(bak, BACKUP_AAD); // اگر خوانده نشود، هیچ‌چیز حذف نمی‌شود
+        if ((await digestText(bakText)) !== cur.rec.plainDigest) {
+          throw fail("پشتیبان داخلی از فایل تأییدشده تغییر کرده است. چیزی حذف نشد.");
+        }
+        removalAttempted = true;
+        try { storage.removeItem(BACKUP_KEY); } catch (err) { /* بررسی زیر تعیین می‌کند */ }
+        if (storage.getItem(BACKUP_KEY) !== null) throw fail("حذف پشتیبان تأیید نشد؛ چیزی از دست نرفت.");
+        try { storage.removeItem(PENDING_KEY); } catch (err) { /* رکورد تأییدشده‌ی باقی‌مانده در بررسی بعدی بی‌خطر پاک می‌شود */ }
+        return true;
+      } catch (err) {
+        if (err && err.controlled) throw err;
+        if (removalAttempted) throw fail("وضعیت پشتیبان داخلی بعد از خطا قابل‌اطمینان نیست؛ صفحه را بارگذاری کنید و وضعیت را بررسی کنید.");
+        throw fail("آزادسازی انجام نشد؛ چیزی حذف نشد. دوباره تلاش کنید.");
+      }
+    });
+  }
+
+  // باطل‌کردن تأیید (مثلاً بعد از تغییر فایل): رکورد به حالت «بررسی‌نشده» برمی‌گردد. داده‌ها و پشتیبان دست‌نخورده‌اند.
+  function revokePendingVerification() {
     return enqueue(async () => {
       const cur = await readPending();
-      if (cur.status === "unknown") throw new Error("مرورگر در این لحظه به کلید رمزنگاری دسترسی ندارد؛ دوباره تلاش کنید. چیزی حذف نشد.");
-      if (cur.status !== "verified") throw new Error("پیش از آزادسازی، فایل باید بررسی و تأیید شود. چیزی تغییر نکرد.");
-      const bak = storage.getItem(BACKUP_KEY);
-      if (bak === null) throw new Error("پشتیبان داخلی دیگر وجود ندارد. چیزی حذف نشد.");
-      const bakText = await open(bak, BACKUP_AAD); // اگر خوانده نشود، هیچ‌چیز حذف نمی‌شود
-      if ((await digestText(bakText)) !== cur.rec.plainDigest) {
-        throw new Error("پشتیبان داخلی از فایل تأییدشده تغییر کرده است. چیزی حذف نشد.");
-      }
-      try { storage.removeItem(BACKUP_KEY); } catch (err) { /* بررسی زیر تعیین می‌کند */ }
-      if (storage.getItem(BACKUP_KEY) !== null) throw new Error("حذف پشتیبان تأیید نشد؛ چیزی از دست نرفت.");
-      try { storage.removeItem(PENDING_KEY); } catch (err) { /* رکورد تأییدشده‌ی باقی‌مانده در بررسی بعدی بی‌خطر پاک می‌شود */ }
+      if (cur.status !== "verified") return false;
+      const { verifiedAt, ...rest } = cur.rec;
+      storage.setItem(PENDING_KEY, await seal(JSON.stringify(rest), PENDING_AAD, false));
+      const back = await readPending();
+      if (back.status !== "pending") throw new Error("تغییر وضعیت تأیید ثبت نشد؛ چیزی حذف نشد.");
       return true;
     });
   }
@@ -714,6 +765,14 @@
 
   // وضعیت رکورد برای نمایش. تنها تغییر: رکورد تأییدشده‌ای که پشتیبانش دیگر نیست (ماند از قطع بین دو حذف) پاک می‌شود.
   async function pendingReleaseStatus() {
+    try {
+      return await pendingReleaseStatusUnsafe();
+    } catch (err) {
+      return { status: "unknown" };
+    }
+  }
+
+  async function pendingReleaseStatusUnsafe() {
     const cur = await readPending();
     if (cur.status === "verified" && storage.getItem(BACKUP_KEY) === null) {
       storage.removeItem(PENDING_KEY);
@@ -721,7 +780,7 @@
     }
     if (cur.status === "pending" || cur.status === "verified") {
       const r = cur.rec;
-      return { status: cur.status, fileName: r.fileName, createdAt: r.createdAt, verifiedAt: r.verifiedAt || null, counts: r.counts };
+      return { status: cur.status, fileName: r.fileName, createdAt: r.createdAt, verifiedAt: r.verifiedAt || null, counts: r.counts, fileSha256: r.fileSha256 };
     }
     return { status: cur.status };
   }
@@ -876,6 +935,7 @@
   // فقط برای آزمون‌ها: پاک کردن کلید حافظه‌ای و کش، و شبیه‌سازی از دست رفتن کلید
   const testing = {
     dropKey() { memoryKeyRecord = null; keyCache = null; },
+    setFailProcessing(on) { failProcessingForTest = Boolean(on); },
     hasKey() { return memoryKeyRecord !== null; }, // برای اثبات اینکه هیچ کلیدی ساخته نشده
     // فقط آزمون: کلید خام ثابت برای بررسی سازگاری پاکت‌های قدیمی (فیکسچر طلایی)
     async setRawKey(bytes) {
@@ -902,7 +962,7 @@
     recoveryInfo, importLegacy, swapWithBackup, restoreBackup, restoreBlockedReason, restoreGate, subscribe, getWriteStatus: writeStatus,
     snapshotBeforeMigration, restoreFromSnapshot, saveConfirmed, listSnapshots, snapshotSummary, SNAP_PREFIX,
     backupState, sha256Hex, pendingReleasePrepare, registerPendingRelease, verifyPendingRelease,
-    releasePendingBackup, cancelPendingRelease, pendingReleaseStatus,
+    releasePendingBackup, cancelPendingRelease, pendingReleaseStatus, revokePendingVerification,
     V2_KEY, V3_KEY, BACKUP_KEY, SWAP_KEY, PENDING_KEY, PENDING_AAD, UNREADABLE, testing,
   };
 })(typeof window !== "undefined" ? window : globalThis);

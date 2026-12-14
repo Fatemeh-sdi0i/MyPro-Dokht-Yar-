@@ -214,3 +214,54 @@ test("لغو و بارگذاری مجدد: رکورد آماده‌سازی بع
   assert.equal(await raw(page, BACKUP), bakBefore, "پشتیبان داخلی بعد از لغو هم دست‌نخورده است");
   assert.deepEqual(errors, [], "خطای صفحه نبود");
 });
+
+test("تغییر فایل بعد از تأیید، تأیید را باطل می‌کند؛ بارگذاری مجدد هم تأیید نشست قبلی را معتبر نگه نمی‌دارد", async () => {
+  const { page, errors } = await openApp();
+  const plain = await reachS2(page);
+  await openSettingsDetails(page);
+  await page.click("#internalCheckBtn");
+  await page.waitForSelector("#releaseBox:not([hidden])");
+
+  await page.fill("#releasePass1", PASS);
+  await page.fill("#releasePass2", PASS);
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#releasePrepareBtn")]);
+  const release = path.join(tmp, "switch-" + Date.now() + ".json");
+  await dl.saveAs(release);
+
+  // تأیید درست
+  const prevOk = await releaseMsg(page);
+  await page.setInputFiles("#releaseFile", release);
+  await page.fill("#releaseVerifyPass", PASS);
+  await page.click("#releaseVerifyBtn");
+  assert.match(await nextMsg(page, prevOk), /تأیید شد/);
+  await page.check("#releaseConfirm");
+  assert.equal(await page.isDisabled("#releaseReleaseBtn"), false, "بعد از تأیید و تیک، آزادسازی باز است");
+
+  // تغییر فایل: تأیید باطل، تیک غیرفعال، آزادسازی بسته، رکورد به بررسی‌نشده برمی‌گردد
+  const beforeSwitch = await releaseMsg(page);
+  await page.setInputFiles("#releaseFile", plain);
+  assert.match(await nextMsg(page, beforeSwitch), /باطل/);
+  assert.equal(await page.isChecked("#releaseConfirm"), false);
+  assert.equal(await page.isDisabled("#releaseConfirm"), true);
+  assert.equal(await page.isDisabled("#releaseReleaseBtn"), true);
+  const status = await page.evaluate(() => LocalStore.pendingReleaseStatus());
+  assert.equal(status.status, "pending");
+
+  // بررسی دوباره با فایل درست، سپس بارگذاری مجدد: تأیید نشست قبلی معتبر نیست
+  const beforeAgain = await releaseMsg(page);
+  await page.setInputFiles("#releaseFile", release);
+  await page.fill("#releaseVerifyPass", PASS);
+  await page.click("#releaseVerifyBtn");
+  assert.match(await nextMsg(page, beforeAgain), /تأیید شد/);
+  await page.check("#releaseConfirm");
+
+  await page.reload();
+  await waitFor(() => page.evaluate(() => document.readyState === "complete"), "بارگذاری مجدد");
+  await page.click('.nav-item[data-page="settings"]');
+  await openSettingsDetails(page);
+  await page.click("#internalCheckBtn");
+  await waitFor(() => page.evaluate(() => /ساخته شده و هنوز بررسی نشده/.test(document.querySelector("#releasePendingText").textContent)), "رکورد بعد از بارگذاری مجدد بررسی‌نشده است");
+  assert.equal(await page.isDisabled("#releaseConfirm"), true);
+  assert.equal(await page.isDisabled("#releaseReleaseBtn"), true, "بدون بررسی در همین نشست، آزادسازی بسته است");
+  assert.deepEqual(errors, [], "خطای صفحه نبود");
+});

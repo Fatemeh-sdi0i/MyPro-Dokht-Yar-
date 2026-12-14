@@ -65,6 +65,8 @@ async function s2Store() {
 
 beforeEach(() => LS.testing.reset());
 
+const shaNow = async () => (await LS.pendingReleaseStatus()).fileSha256;
+
 /* ---------- طبقه‌بندی S0 تا S6 ---------- */
 
 test("S0: بدون BACKUP_KEY؛ بازیابی مجاز است", async () => {
@@ -205,7 +207,7 @@ test("P0 تا P2: آماده‌سازی، ثبت، بررسی، آزادسازی
   await LS.verifyPendingRelease({ fileBytes: bytes, plainText: dec.plainText });
   assert.equal((await LS.pendingReleaseStatus()).status, "verified");
 
-  await LS.releasePendingBackup();
+  await LS.releasePendingBackup(await shaNow());
   assert.equal(storage.map.has(BACKUP_KEY), false);
   assert.equal(storage.map.has(PENDING_KEY), false);
   assert.equal(storage.map.get(V3_KEY), v3Before, "V3 تغییر نکرد");
@@ -284,7 +286,7 @@ test("P1: تأیید فقط رکورد انتظار را به‌روز می‌ک
 test("P2 بدون تأیید: آزادسازی رد می‌شود و BACKUP دست‌نخورده است", async () => {
   const storage = await s2Store();
   await prepareAndRegister(storage);
-  await assert.rejects(LS.releasePendingBackup(), /بررسی و تأیید/);
+  await assert.rejects(LS.releasePendingBackup(await shaNow()), /بررسی و تأیید/);
   assert.equal(storage.map.has(BACKUP_KEY), true);
 });
 
@@ -298,7 +300,7 @@ test("P2: BACKUP خراب باشد یا تغییر کرده باشد، پیش ا
   bak.ct = bak.ct.slice(0, -4) + "AAAA";
   storage.map.set(BACKUP_KEY, JSON.stringify(bak));
   const broken = snap(storage);
-  await assert.rejects(LS.releasePendingBackup());
+  await assert.rejects(LS.releasePendingBackup(await shaNow()));
   assert.deepEqual(snap(storage), broken, "هیچ‌چیز حذف نشد");
 });
 
@@ -310,7 +312,7 @@ test("قطع بین حذف BACKUP_KEY و رکورد انتظار: رکورد ت�
   const v3Before = storage.map.get(V3_KEY);
 
   storage.hooks.removeItem = (k) => k === PENDING_KEY;
-  await LS.releasePendingBackup();
+  await LS.releasePendingBackup(await shaNow());
   storage.hooks.removeItem = null;
   assert.equal(storage.map.has(BACKUP_KEY), false);
   assert.equal(storage.map.has(PENDING_KEY), true, "رکورد مانده است");
@@ -328,7 +330,7 @@ test("حذف BACKUP_KEY تأیید نشود: خطا و هیچ حذفی از رک
   const dec = await BC.decryptBackup(fileText, PASS);
   await LS.verifyPendingRelease({ fileBytes: bytes, plainText: dec.plainText });
   storage.hooks.removeItem = (k) => k === BACKUP_KEY;
-  await assert.rejects(LS.releasePendingBackup(), /حذف پشتیبان تأیید نشد/);
+  await assert.rejects(LS.releasePendingBackup(await shaNow()), /حذف پشتیبان تأیید نشد/);
   storage.hooks.removeItem = null;
   assert.equal(storage.map.has(BACKUP_KEY), true);
   assert.equal(storage.map.has(PENDING_KEY), true);
@@ -372,7 +374,7 @@ test("خطای موقت Vault هنگام آزادسازی: هیچ‌چیز حذ�
   const dec = await BC.decryptBackup(fileText, PASS);
   await LS.verifyPendingRelease({ fileBytes: bytes, plainText: dec.plainText });
   LS.testing.setVaultFailure(true);
-  await assert.rejects(LS.releasePendingBackup(), /دسترسی ندارد/);
+  await assert.rejects(LS.releasePendingBackup(await shaNow()), /دسترسی ندارد/);
   LS.testing.setVaultFailure(false);
   assert.equal(storage.map.has(BACKUP_KEY), true);
 });
@@ -463,4 +465,119 @@ test("S1 و شکست بازیابی با برگشت کامل: پشتیبان ق�
   assert.equal(storage.map.has(BACKUP_KEY), true, "پشتیبان قبلی حذف نشد");
   assert.equal(storage.map.get(BACKUP_KEY), bakBefore, "به مقدار پیش از عملیات برگشت");
   assert.equal((await LS.backupState()).state, "S1");
+});
+
+/* ---------- خطاهای غیرمنتظره: همیشه کنترل‌شده، بدون قفل و بدون نوشتن ---------- */
+
+async function verifiedStore() {
+  const storage = await s2Store();
+  const { fileText, bytes } = await prepareAndRegister(storage);
+  const dec = await BC.decryptBackup(fileText, PASS);
+  await LS.verifyPendingRelease({ fileBytes: bytes, plainText: dec.plainText });
+  return { storage, fileText, bytes };
+}
+
+test("خطای storage هنگام خواندن پشتیبان: S5، بازیابی با پیام کنترل‌شده رد می‌شود و هیچ‌چیز نوشته نمی‌شود", async () => {
+  const storage = await s2Store();
+  const before = snap(storage);
+  const realGet = storage.getItem;
+  storage.getItem = (k) => { if (k === BACKUP_KEY) throw new Error("دسترسی به localStorage ممکن نیست (آزمون)"); return realGet(k); };
+  try {
+    assert.equal((await LS.backupState()).state, "S5");
+    assert.match(await LS.restoreGate(), /قابل‌تشخیص نیست/);
+    await assert.rejects(LS.restoreBackup(stateNamed("سوم")), /قابل‌تشخیص نیست/);
+  } finally {
+    storage.getItem = realGet;
+  }
+  assert.equal(LS.isReady(), true, "برنامه قفل نشد");
+  assert.deepEqual(snap(storage), before);
+});
+
+test("خطای storage هنگام خواندن V3 در حضور پشتیبان: S5 و بدون قفل", async () => {
+  const storage = await s2Store();
+  const before = snap(storage);
+  const realGet = storage.getItem;
+  storage.getItem = (k) => { if (k === V3_KEY) throw new Error("خطای خواندن (آزمون)"); return realGet(k); };
+  try {
+    assert.equal((await LS.backupState()).state, "S5");
+    assert.match(await LS.restoreGate(), /قابل‌تشخیص نیست/);
+  } finally {
+    storage.getItem = realGet;
+  }
+  assert.equal(LS.isReady(), true);
+  assert.deepEqual(snap(storage), before);
+});
+
+test("خطای پردازش داده (شمارش) هنگام طبقه‌بندی: S5 و بازیابی مسدود، بدون خروج خطا و بدون نوشتن", async () => {
+  const storage = await s2Store();
+  const before = snap(storage);
+  LS.testing.setFailProcessing(true);
+  try {
+    assert.equal((await LS.backupState()).state, "S5");
+    assert.match(await LS.restoreGate(), /قابل‌تشخیص نیست/);
+    await assert.rejects(LS.restoreBackup(stateNamed("سوم")), /قابل‌تشخیص نیست/);
+    await assert.rejects(LS.pendingReleasePrepare(), /قابل‌تشخیص نیست/);
+  } finally {
+    LS.testing.setFailProcessing(false);
+  }
+  assert.equal(LS.isReady(), true);
+  assert.deepEqual(snap(storage), before);
+});
+
+test("خطای storage هنگام خواندن رکورد انتظار: وضعیت unknown، بدون خروج خطا و بدون تغییر", async () => {
+  const { storage } = await verifiedStore();
+  const before = snap(storage);
+  const realGet = storage.getItem;
+  storage.getItem = (k) => { if (k === PENDING_KEY) throw new Error("خطای خواندن (آزمون)"); return realGet(k); };
+  try {
+    assert.equal((await LS.pendingReleaseStatus()).status, "unknown");
+  } finally {
+    storage.getItem = realGet;
+  }
+  assert.deepEqual(snap(storage), before);
+});
+
+test("خطای storage هنگام آزادسازی: پیام کنترل‌شده و هیچ‌چیز حذف نمی‌شود", async () => {
+  const { storage } = await verifiedStore();
+  const sha = await shaNow();
+  const before = snap(storage);
+  const realGet = storage.getItem;
+  storage.getItem = (k) => { if (k === BACKUP_KEY) throw new Error("خطای خواندن (آزمون)"); return realGet(k); };
+  try {
+    await assert.rejects(LS.releasePendingBackup(sha), (e) => e.controlled === true && /چیزی حذف نشد/.test(e.message));
+  } finally {
+    storage.getItem = realGet;
+  }
+  assert.deepEqual(snap(storage), before);
+});
+
+/* ---------- باطل‌شدن تأیید با تغییر فایل و تطبیق sha ---------- */
+
+test("باطل‌کردن تأیید: رکورد به بررسی‌نشده برمی‌گردد و آزادسازی ممکن نیست تا دوباره بررسی شود", async () => {
+  const { storage, fileText, bytes } = await verifiedStore();
+  const sha = await shaNow();
+  assert.equal(await LS.revokePendingVerification(), true);
+  assert.equal((await LS.pendingReleaseStatus()).status, "pending");
+  await assert.rejects(LS.releasePendingBackup(sha), /بررسی و تأیید/);
+  assert.equal(storage.map.has(BACKUP_KEY), true, "پشتیبان حذف نشد");
+
+  const dec = await BC.decryptBackup(fileText, PASS);
+  await LS.verifyPendingRelease({ fileBytes: bytes, plainText: dec.plainText });
+  await LS.releasePendingBackup(await shaNow());
+  assert.equal(storage.map.has(BACKUP_KEY), false);
+});
+
+test("باطل‌کردن روی رکورد تأییدنشده کاری نمی‌کند", async () => {
+  const storage = await s2Store();
+  await prepareAndRegister(storage);
+  const before = snap(storage);
+  assert.equal(await LS.revokePendingVerification(), false);
+  assert.deepEqual(snap(storage), before);
+});
+
+test("آزادسازی با sha فایل دیگر رد می‌شود و پشتیبان حفظ می‌شود", async () => {
+  const { storage } = await verifiedStore();
+  await assert.rejects(LS.releasePendingBackup("f".repeat(64)), /برابر نیست/);
+  await assert.rejects(LS.releasePendingBackup(undefined), /برابر نیست/);
+  assert.equal(storage.map.has(BACKUP_KEY), true);
 });

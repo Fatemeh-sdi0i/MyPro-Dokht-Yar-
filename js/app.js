@@ -1917,6 +1917,8 @@ async function bootLocal() {
   $("#releasePrepareBtn").addEventListener("click", prepareInternalRelease);
   $("#releaseVerifyBtn").addEventListener("click", verifyInternalRelease);
   $("#releaseConfirm").addEventListener("change", refreshRelease);
+  $("#releaseFile").addEventListener("change", onVerifyInputChanged);
+  $("#releaseVerifyPass").addEventListener("input", onVerifyInputChanged);
   $("#releaseReleaseBtn").addEventListener("click", releaseInternalBackup);
   $("#releaseCancelBtn").addEventListener("click", cancelInternalRelease);
   refreshPersistence(); // درخواست ماندگاری؛ غیرهمزمان و بدون توقف برنامه
@@ -2136,10 +2138,18 @@ function releaseMsg(text, isError) {
   el.dataset.error = isError ? "1" : "0";
 }
 
+// تأیید فقط در همین نشست صفحه معتبر است. با تغییر فایل یا گذرواژه‌ی بررسی، باطل می‌شود و دوباره باید بررسی شود.
+let releaseSessionSha = null;
+
 async function checkInternalBackup() {
-  const st = await LocalStore.backupState();
   const el = $("#internalState");
   el.hidden = false;
+  let st;
+  try {
+    st = await LocalStore.backupState();
+  } catch (err) {
+    st = { state: "S5" };
+  }
   let text = INTERNAL_STATE_TEXT[st.state] || INTERNAL_STATE_TEXT.S5;
   if (st.state === "S1" || st.state === "S2") {
     text += `\nداده‌ی فعلی: ${fmtCounts(st.v3Counts)}\nپشتیبان داخلی: ${fmtCounts(st.bakCounts)}`;
@@ -2150,21 +2160,36 @@ async function checkInternalBackup() {
 }
 
 async function refreshRelease() {
-  const s = await LocalStore.pendingReleaseStatus();
+  let s = await LocalStore.pendingReleaseStatus();
+  if (s.status === "verified" && releaseSessionSha !== s.fileSha256) {
+    // تأیید مربوط به نشست قبلی صفحه است؛ باید دوباره انجام شود
+    try { await LocalStore.revokePendingVerification(); } catch (err) { /* وضعیت بعدی را می‌خوانیم */ }
+    s = await LocalStore.pendingReleaseStatus();
+  }
   if (s.cleaned) toast("یک رکورد آماده‌سازی قبلی که پشتیبانش دیگر نبود پاک شد؛ داده‌ها دست‌نخورده‌اند.");
-  const t = $("#releasePendingText");
-  const checked = $("#releaseConfirm").checked;
   const TEXT = {
     none: "هنوز فایل نگهداری ساخته نشده است.",
-    pending: `فایل «${s.fileName || ""}» ساخته شده و هنوز بررسی نشده است. اگر آن را دانلود نکرده‌اید، دوباره آماده کنید.`,
-    verified: `فایل «${s.fileName || ""}» بررسی و تأیید شده است. برای آزادسازی، تیک تأیید را بزنید.`,
+    pending: `فایل «${s.fileName || ""}» ساخته شده و هنوز بررسی نشده است. فایل را انتخاب و بررسی کنید.`,
+    verified: `فایل «${s.fileName || ""}» در همین نشست بررسی و تأیید شده است. برای آزادسازی، تیک تأیید را بزنید.`,
     invalid: "رکورد آماده‌سازی قبلی معتبر نیست (کلید مرورگر تغییر کرده یا رکورد خراب است). داده‌ها دست‌نخورده‌اند؛ دوباره فایل نگهداری بسازید.",
-    unknown: "مرورگر در این لحظه به کلید رمزنگاری دسترسی ندارد؛ دوباره تلاش کنید. چیزی تغییر نکرد.",
+    unknown: "وضعیت آماده‌سازی الان قابل‌تشخیص نیست؛ چیزی تغییر نکرد. دوباره تلاش کنید.",
   };
-  t.textContent = TEXT[s.status] || TEXT.unknown;
+  $("#releasePendingText").textContent = TEXT[s.status] || TEXT.unknown;
   $("#releaseCancelBtn").hidden = s.status === "none" || s.status === "unknown";
-  $("#releaseConfirm").disabled = s.status !== "verified";
-  $("#releaseReleaseBtn").disabled = !(s.status === "verified" && checked);
+  const verifiedNow = s.status === "verified" && releaseSessionSha === s.fileSha256;
+  if (!verifiedNow) $("#releaseConfirm").checked = false;
+  $("#releaseConfirm").disabled = !verifiedNow;
+  $("#releaseReleaseBtn").disabled = !(verifiedNow && $("#releaseConfirm").checked);
+}
+
+// تغییر فایل یا گذرواژه‌ی بررسی: تأیید همین نشست باطل می‌شود
+async function onVerifyInputChanged() {
+  if (releaseSessionSha === null) return;
+  releaseSessionSha = null;
+  $("#releaseConfirm").checked = false;
+  try { await LocalStore.revokePendingVerification(); } catch (err) { /* وضعیت بعدی را می‌خوانیم */ }
+  releaseMsg("فایل یا گذرواژه‌ی بررسی تغییر کرد؛ تأیید قبلی باطل شد. دوباره فایل را بررسی کنید.", true);
+  await refreshRelease();
 }
 
 async function prepareInternalRelease() {
@@ -2174,6 +2199,7 @@ async function prepareInternalRelease() {
   if (p1 !== p2) return releaseMsg("دو گذرواژه یکسان نیستند.", true);
   if ([...p1].length < min) return releaseMsg(`گذرواژه باید حداقل ${toFaDigits(min)} نویسه باشد.`, true);
   if (!confirm(`یک فایل نگهداری رمزدار ساخته و دانلود می‌شود. ${RELEASE_PASS_HINT} ادامه می‌دهید؟`)) return;
+  releaseSessionSha = null; // رکورد جدید جایگزین هر تأیید قبلی می‌شود
   try {
     const prep = await LocalStore.pendingReleasePrepare();
     const fileName = `dokhtyar-backup-internal-${new Date().toISOString().slice(0, 10)}.json`;
@@ -2204,12 +2230,20 @@ async function verifyInternalRelease() {
   if (!file) return releaseMsg("ابتدا همان فایل نگهداری را انتخاب کنید.", true);
   if (file.size > 50 * 1024 * 1024) return releaseMsg("فایل بیش از حد بزرگ است.", true);
   if (!pass) return releaseMsg("گذرواژه‌ی همان فایل را وارد کنید.", true);
+  releaseSessionSha = null;
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const decoded = await BackupCrypto.decryptBackup(new TextDecoder().decode(bytes), pass);
     const r = await LocalStore.verifyPendingRelease({ fileBytes: bytes, plainText: decoded.plainText });
     $("#releaseVerifyPass").value = "";
-    releaseMsg(`فایل بررسی و تأیید شد (${fmtCounts(r.counts)}). هیچ داده‌ای تغییر نکرد. برای آزادسازی، تیک تأیید را بزنید.`, false);
+    if ($("#releaseFile").files[0] !== file) {
+      // فایل در حین بررسی عوض شده: تأیید این فایل معتبر نیست
+      try { await LocalStore.revokePendingVerification(); } catch (err) { /* وضعیت بعدی را می‌خوانیم */ }
+      releaseMsg("فایل انتخاب‌شده در این مدت تغییر کرد؛ تأیید باطل شد. دوباره بررسی کنید.", true);
+    } else {
+      releaseSessionSha = r.fileSha256;
+      releaseMsg(`فایل بررسی و تأیید شد (${fmtCounts(r.counts)}). هیچ داده‌ای تغییر نکرد. برای آزادسازی، تیک تأیید را بزنید.`, false);
+    }
   } catch (err) {
     releaseMsg(err instanceof BackupCrypto.BackupError ? backupErrorText(err) : (err.message || "بررسی انجام نشد؛ چیزی تغییر نکرد."), true);
   } finally {
@@ -2218,10 +2252,11 @@ async function verifyInternalRelease() {
 }
 
 async function releaseInternalBackup() {
-  if (!$("#releaseConfirm").checked) return;
+  if (!$("#releaseConfirm").checked || releaseSessionSha === null) return refreshRelease();
   if (!confirm("پشتیبان داخلی حذف می‌شود. داده‌ی قبلی فقط در فایل نگهداری شما باقی می‌ماند. ادامه می‌دهید؟")) return;
   try {
-    await LocalStore.releasePendingBackup();
+    await LocalStore.releasePendingBackup(releaseSessionSha);
+    releaseSessionSha = null;
     $("#releaseConfirm").checked = false;
     releaseMsg("پشتیبان داخلی آزاد شد. از این به بعد بازگردانی دوباره ممکن است.", false);
     await checkInternalBackup();
@@ -2234,6 +2269,7 @@ async function releaseInternalBackup() {
 }
 
 async function cancelInternalRelease() {
+  releaseSessionSha = null;
   try {
     await LocalStore.cancelPendingRelease();
     $("#releaseConfirm").checked = false;
