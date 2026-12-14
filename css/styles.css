@@ -228,3 +228,8 @@ tr.urg-today td:first-child,tr.urg-near td:first-child{box-shadow:inset 3px 0 0 
   #orderDetail .od-avatar{width:42px;height:42px}
   #orderDetail .od-cta{min-height:46px}
 }
+
+/* آزادسازی پشتیبان داخلی (PR-0): جداکننده و فاصله‌ی بخش، بدون تغییر رنگ‌ها */
+.release-box{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.release-box h4{margin:0 0 10px}
+.release-box .set-form-grid{margin-bottom:10px}
