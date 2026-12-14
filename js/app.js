@@ -1418,6 +1418,7 @@ function openModal(which) {
 }
 
 function closeModal() {
+  clearOrderPhotoDrafts();
   $("#modalBackdrop").classList.remove("open");
   $$(".modal").forEach((m) => {
     m.classList.remove("show");
@@ -1488,7 +1489,7 @@ async function submitOrder(e) {
   // نام فقط برای یافتن مشتری در لحظه‌ی ثبت است؛ سفارش به شناسه‌ی او وصل می‌شود
   const link = CustomerLink.resolveCustomerForOrder(state, customerName, () => Sync.uuid());
   if (link.error) { toast(link.error); return; }
-  state.orders.unshift({
+  const order = {
     id: nextOrderId(),
     customerId: link.customer.id,
     customer: link.customer.name,
@@ -1498,12 +1499,160 @@ async function submitOrder(e) {
     due: dueText,
     status,
     price,
+  };
+  if (orderPhotoDrafts.length === 0) {
+    state.orders.unshift(order);
+    persist();
+    closeModal();
+    go("orders");
+    renderDashboard();
+    toast("سفارش جدید با موفقیت ثبت شد.");
+    return;
+  }
+  return submitOrderWithPhotos(order);
+}
+
+/* ---------- عکس‌های فرم سفارش (PR C، فقط حالت محلی) ---------- */
+const ORDER_PHOTO_MAX = 5;
+let orderPhotoDrafts = []; // {key, bytes, url}: هنوز ذخیره نشده‌اند
+let orderPhotoBusy = 0; // پردازش‌های در حال اجرا؛ هر کدام یک جای ظرفیت را رزرو می‌کند
+let orderPhotoSession = 0; // با هر بستن فرم بالا می‌رود تا نتیجه‌ی پردازش‌های دیرهنگام دور ریخته شود
+let orderPhotoSeq = 0;
+let orderSubmitting = false;
+
+function orderPhotosEnabled() {
+  return !REMOTE && typeof PhotoStore === "object" && typeof ImagePrep === "object" && typeof OrderPhotos === "object";
+}
+
+function setOrderPhotoMsg(text, isError = false) {
+  const el = $("#orderPhotoMsg");
+  el.textContent = text || "";
+  el.dataset.error = isError ? "true" : "false";
+}
+
+// آزادسازی: هر پیش‌نمایش URL موقت خودش را دارد که باید revoke شود
+function clearOrderPhotoDrafts() {
+  orderPhotoSession += 1;
+  orderPhotoDrafts.forEach((d) => URL.revokeObjectURL(d.url));
+  orderPhotoDrafts = [];
+  orderPhotoBusy = 0;
+  setOrderPhotoMsg("");
+  renderOrderPhotos();
+}
+
+function renderOrderPhotos() {
+  const grid = $("#orderPhotoGrid");
+  const room = OrderPhotos ? OrderPhotos.capacity(orderPhotoDrafts.length + orderPhotoBusy, ORDER_PHOTO_MAX) : 0;
+  $("#orderPhotoCount").textContent = `${toFaDigits(orderPhotoDrafts.length)} از ${toFaDigits(ORDER_PHOTO_MAX)}`;
+  $("#orderPhotoRoom").textContent = orderPhotoBusy
+    ? "در حال پردازش…"
+    : (room ? `ظرفیت باقی‌مانده: ${toFaDigits(room)}` : "ظرفیت پر است");
+  grid.innerHTML = "";
+  orderPhotoDrafts.forEach((d, i) => {
+    const li = document.createElement("li");
+    li.className = "photo-item";
+    const img = document.createElement("img");
+    img.src = d.url;
+    img.alt = `عکس ${toFaDigits(i + 1)}`;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "photo-remove";
+    btn.dataset.removePhoto = d.key;
+    btn.setAttribute("aria-label", `حذف عکس ${toFaDigits(i + 1)}`);
+    btn.textContent = "×";
+    li.append(img, btn);
+    grid.append(li);
   });
-  persist();
-  closeModal();
-  go("orders");
-  renderDashboard();
-  toast("سفارش جدید با موفقیت ثبت شد.");
+  for (let i = 0; i < orderPhotoBusy; i += 1) {
+    const li = document.createElement("li");
+    li.className = "photo-item";
+    li.textContent = "…";
+    grid.append(li);
+  }
+  grid.hidden = orderPhotoDrafts.length + orderPhotoBusy === 0;
+}
+
+// افزودن از دستگاه: پردازش یکی‌یکی؛ ظرفیت قبل از پردازش رزرو می‌شود
+async function addOrderPhotos(fileList) {
+  const files = Array.from(fileList || []);
+  $("#orderPhotoInput").value = "";
+  if (!orderPhotosEnabled() || files.length === 0) return;
+  const room = OrderPhotos.capacity(orderPhotoDrafts.length + orderPhotoBusy, ORDER_PHOTO_MAX);
+  if (room === 0) { setOrderPhotoMsg(OrderPhotos.messageFor("too_many"), true); return; }
+  const accepted = files.slice(0, room);
+  if (files.length > room) {
+    setOrderPhotoMsg(`فقط ${toFaDigits(room)} عکس دیگر جا دارد؛ ${toFaDigits(files.length - room)} عکس کنار گذاشته شد.`, true);
+  } else {
+    setOrderPhotoMsg("");
+  }
+  const session = orderPhotoSession;
+  for (const file of accepted) {
+    orderPhotoBusy += 1;
+    renderOrderPhotos();
+    try {
+      const out = await ImagePrep.prepareImage(file);
+      if (session !== orderPhotoSession) continue; // فرم بسته شده؛ نتیجه دور ریخته می‌شود
+      orderPhotoSeq += 1;
+      orderPhotoDrafts.push({
+        key: "d" + orderPhotoSeq,
+        bytes: out.bytes,
+        url: URL.createObjectURL(new Blob([out.bytes], { type: out.mime })),
+      });
+    } catch (err) {
+      if (session === orderPhotoSession) {
+        setOrderPhotoMsg(`«${file.name}»: ${OrderPhotos.messageFor(err && err.code, ImagePrep.MESSAGES)}`, true);
+      }
+    } finally {
+      if (session === orderPhotoSession) orderPhotoBusy -= 1;
+      renderOrderPhotos();
+    }
+  }
+}
+
+// حذف پیش از ثبت: عکس هنوز در Photo Store نیست، پس فقط پیش‌نمایش آزاد می‌شود
+function removeOrderPhoto(key) {
+  const d = orderPhotoDrafts.find((x) => x.key === key);
+  if (!d) return;
+  URL.revokeObjectURL(d.url);
+  orderPhotoDrafts = orderPhotoDrafts.filter((x) => x !== d);
+  setOrderPhotoMsg("");
+  renderOrderPhotos();
+}
+
+// ثبت سفارش همراه عکس؛ ترتیب و برگرداندن ثبت در order-photos.js است
+async function submitOrderWithPhotos(order) {
+  if (orderPhotoBusy > 0) { toast("پردازش عکس‌ها هنوز تمام نشده است."); return; }
+  if (orderSubmitting) return;
+  orderSubmitting = true;
+  setOrderPhotoMsg("");
+  try {
+    const count = orderPhotoDrafts.length;
+    const res = await OrderPhotos.saveOrderWithPhotos({
+      orderId: order.id,
+      photos: orderPhotoDrafts.map((d) => d.bytes),
+      PhotoStore,
+      commitOrder: async () => {
+        state.orders.unshift(order);
+        const ok = await LocalStore.saveConfirmed(state);
+        if (!ok) {
+          const i = state.orders.indexOf(order);
+          if (i >= 0) state.orders.splice(i, 1);
+        }
+        return ok;
+      },
+    });
+    if (!res.ok) {
+      setOrderPhotoMsg(res.message, true);
+      toast(res.message);
+      return;
+    }
+    closeModal();
+    go("orders");
+    renderDashboard();
+    toast(`سفارش جدید با ${toFaDigits(count)} عکس ثبت شد.`);
+  } finally {
+    orderSubmitting = false;
+  }
 }
 
 async function submitCustomer(e) {
@@ -1860,6 +2009,13 @@ function bindEvents() {
   });
 
   $("#orderForm").addEventListener("submit", submitOrder);
+  $("#orderPhotoInput").addEventListener("change", (e) => addOrderPhotos(e.target.files));
+  $("#orderPhotoGrid").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-remove-photo]");
+    if (b) removeOrderPhoto(b.dataset.removePhoto);
+  });
+  $("#orderPhotoField").hidden = !orderPhotosEnabled(); // در حالت سرور بخش عکس اصلاً نمایش داده نمی‌شود
+  renderOrderPhotos();
   $("#customerForm").addEventListener("submit", submitCustomer);
   $("#staffForm").addEventListener("submit", submitStaff);
   $("#txForm").addEventListener("submit", submitTransaction);
