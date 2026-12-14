@@ -65,7 +65,9 @@ test("ورود درست، مشتری و سفارش ثبت می‌شود و وض�
   await page.waitForFunction((n) => document.querySelector("#ordersBody").textContent.includes(n), customerName);
 
   const row = page.locator("#ordersBody tr", { hasText: customerName }).first();
-  await row.locator("[data-status-index]").click();
+  await row.locator("[data-order-detail]").click();
+  await page.waitForFunction(() => document.querySelector(".page.active")?.id === "orderDetail");
+  await page.click("#orderDetailStatusBtn");
   await page.waitForFunction(() => document.querySelector("#ordersBody").textContent.includes("در حال دوخت"));
 });
 

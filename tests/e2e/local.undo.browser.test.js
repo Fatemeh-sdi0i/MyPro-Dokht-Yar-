@@ -111,8 +111,12 @@ test("بازگردانی مشتری سفارش‌ها را خودکار برنم
   await nav(page, "orders");
   const row = rowOf(page, "#ordersBody", ORDER);
   await row.waitFor({ timeout: 5000 });
-  assert.equal(await row.locator("[data-status-index]").count(), 1, "سفارش پس از بازگردانی مشتری قابل تغییر است");
+  assert.equal(await row.locator("[data-status-index]").count(), 0, "تغییر وضعیت از فهرست حذف شده است");
+  assert.equal(await row.locator("[data-order-detail]").count(), 1, "سه‌نقطه جزئیات سفارش را باز می‌کند");
   assert.doesNotMatch(await row.textContent(), /مشتری حذف شده/);
+  await row.locator("[data-order-detail]").click();
+  await page.waitForFunction(() => document.querySelector(".page.active")?.id === "orderDetail");
+  assert.equal(await page.locator("#orderDetailStatusBtn").count(), 1, "سفارش پس از بازگردانی مشتری در جزئیات قابل تغییر است");
 });
 
 test("حذف و بازگردانی سفارش: از فهرست می‌رود و درآمد تحویل‌شده هم به‌روز می‌شود", async () => {

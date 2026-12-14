@@ -130,10 +130,10 @@ test("سرور واقعی: حذف مشتری؛ سفارش‌ها باقی می�
   await waitText(page, "#ordersBody", "مشتری حذف شده", "برچسب مشتری حذف‌شده");
   const controls = await page.evaluate((name) => {
     const rows = [...document.querySelectorAll("#ordersBody tr")].filter((tr) => tr.textContent.includes(name));
-    return rows.length ? rows.map((row) => ({ status: !!row.querySelector("[data-status-index]"), del: !!row.querySelector("[data-delete-order]") })) : null;
+    return rows.length ? rows.map((row) => ({ detail: !!row.querySelector("[data-order-detail]"), status: !!row.querySelector("[data-status-index]"), del: !!row.querySelector("[data-delete-order]") })) : null;
   }, cust.name);
   assert.ok(controls && controls.length === 2, "هر دو سطر سفارش مشتری پیدا شد");
-  assert.deepEqual(controls, [{ status: false, del: false }, { status: false, del: false }]);
+  assert.deepEqual(controls, [{ detail: true, status: false, del: false }, { detail: true, status: false, del: false }]);
   assert.deepEqual(errors, []);
 });
 
