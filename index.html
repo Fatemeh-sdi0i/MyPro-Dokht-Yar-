@@ -376,6 +376,17 @@
       <p class="photo-hint">JPEG، PNG یا WebP تا ۵ مگابایت. عکس‌ها با ثبت سفارش ذخیره می‌شوند.</p>
       <ul class="photo-grid" id="orderPhotoGrid" hidden></ul>
       <p class="photo-msg" id="orderPhotoMsg" role="status" aria-live="polite" data-error="false"></p>
+      <div class="leftover" id="orderLeftover" hidden>
+        <p class="leftover-text" id="orderLeftoverText"></p>
+        <button class="secondary-btn" type="button" id="leftoverReviewBtn">بررسی عکس‌های باقی‌مانده</button>
+        <div class="leftover-confirm" id="leftoverConfirmBox" hidden>
+          <p class="leftover-text" id="leftoverInfo"></p>
+          <div class="leftover-actions">
+            <button class="secondary-btn danger" type="button" id="leftoverDeleteBtn">تأیید و حذف این عکس‌ها</button>
+            <button class="secondary-btn" type="button" id="leftoverCancelBtn">انصراف</button>
+          </div>
+        </div>
+      </div>
     </section>
     <button class="primary-btn full" type="submit">ثبت سفارش</button>
   </form>

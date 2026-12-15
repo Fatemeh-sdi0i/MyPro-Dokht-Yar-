@@ -259,6 +259,10 @@ jobs:
         working-directory: tests/e2e
         run: npm run test:order-photos
 
+      - name: Run order photo cleanup browser tests (exact order number, confirmation, soft-deleted safety, two tabs, Web Locks)
+        working-directory: tests/e2e
+        run: npm run test:order-photos-cleanup
+
       - name: Run offline sync test against real server and PostgreSQL
         working-directory: tests/e2e
         run: npm run test:offline-server

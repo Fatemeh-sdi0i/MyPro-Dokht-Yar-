@@ -1500,7 +1500,8 @@ async function submitOrder(e) {
     status,
     price,
   };
-  if (orderPhotoDrafts.length === 0) {
+  // بدون عکس و بدون بخش عکس (اسکریپت‌ها نیامده‌اند): رفتار قبلی؛ در غیر این صورت بررسی عکس باقی‌مانده هم انجام می‌شود
+  if (orderPhotoDrafts.length === 0 && !orderPhotosEnabled()) {
     state.orders.unshift(order);
     persist();
     closeModal();
@@ -1537,6 +1538,7 @@ function clearOrderPhotoDrafts() {
   orderPhotoDrafts = [];
   orderPhotoBusy = 0;
   setOrderPhotoMsg("");
+  hideLeftover();
   renderOrderPhotos();
 }
 
@@ -1622,17 +1624,20 @@ function removeOrderPhoto(key) {
 // ثبت سفارش همراه عکس؛ ترتیب و برگرداندن ثبت در order-photos.js است
 async function submitOrderWithPhotos(order) {
   if (orderPhotoBusy > 0) { toast("پردازش عکس‌ها هنوز تمام نشده است."); return; }
-  if (orderSubmitting) return;
+  if (orderSubmitting || orderCleanupBusy) return;
   orderSubmitting = true;
   setOrderPhotoMsg("");
   try {
     const count = orderPhotoDrafts.length;
-    const res = await OrderPhotos.saveOrderWithPhotos({
+    // ثبت زیر قفل مشترک بین تب‌ها اجرا می‌شود تا پاک‌سازی همزمان در تب دیگر عکس‌های در حال ثبت را حذف نکند
+    const res = await OrderPhotos.withLock(navigator.locks, () => OrderPhotos.saveOrderWithPhotos({
       orderId: order.id,
       photos: orderPhotoDrafts.map((d) => d.bytes),
       PhotoStore,
       commitOrder: async () => {
         state.orders.unshift(order);
+        // بدون عکس: همان نوشتن قبلی (persist با هشدار). saveConfirmed در حالت فقط‌نشست false می‌دهد و نباید سفارش عادی را برگرداند.
+        if (count === 0) { persist(); return true; }
         const ok = await LocalStore.saveConfirmed(state);
         if (!ok) {
           const i = state.orders.indexOf(order);
@@ -1640,18 +1645,96 @@ async function submitOrderWithPhotos(order) {
         }
         return ok;
       },
-    });
+    }));
     if (!res.ok) {
       setOrderPhotoMsg(res.message, true);
+      if (res.code === "leftover") showLeftover(order.id);
       toast(res.message);
       return;
     }
+    hideLeftover();
     closeModal();
     go("orders");
     renderDashboard();
-    toast(`سفارش جدید با ${toFaDigits(count)} عکس ثبت شد.`);
+    toast(count ? `سفارش جدید با ${toFaDigits(count)} عکس ثبت شد.` : "سفارش جدید با موفقیت ثبت شد.");
   } finally {
     orderSubmitting = false;
+  }
+}
+
+/* ---------- پاک‌سازی عکس باقی‌مانده‌ی یک شماره‌ی سفارش (فقط با تأیید کاربر) ---------- */
+let leftoverOrderId = null; // شماره‌ای که ثبتش به دلیل عکس باقی‌مانده متوقف شده
+let orderCleanupBusy = false;
+
+// شماره‌های همه‌ی سفارش‌ها (فعال و حذف‌شده) از ذخیره‌ی تأییدشده. null یعنی داده کامل و معتبر نیست.
+async function knownOrderIdsVerified() {
+  const st = LocalStore.getStatus();
+  if (!LocalStore.isReady() || st.locked || !st.persistent || LocalStore.pendingCount() > 0 || migrationBlocked()) return null;
+  const stored = await LocalStore.readPlain().catch(() => null);
+  if (!stored || !Array.isArray(stored.orders)) return null;
+  const ids = new Set();
+  for (const o of stored.orders) if (o && typeof o.id === "string") ids.add(o.id);
+  // شماره‌های این تب هم اضافه می‌شوند؛ اضافه‌شدن فقط ایمنی را بیشتر می‌کند
+  for (const o of state.orders) if (o && typeof o.id === "string") ids.add(o.id);
+  return ids;
+}
+
+function formatSizeFa(bytes) {
+  if (bytes >= 1024 * 1024) return toFaDigits((bytes / (1024 * 1024)).toFixed(1)).replace(".", "٫") + " مگابایت";
+  return toFaDigits(String(Math.max(1, Math.round(bytes / 1024)))) + " کیلوبایت";
+}
+
+function showLeftover(orderId) {
+  leftoverOrderId = orderId;
+  $("#orderLeftoverText").textContent = `برای شماره‌ی ${orderId} از یک ثبت قبلی عکس باقی مانده است و سفارش با آن شماره ثبت نمی‌شود.`;
+  $("#leftoverConfirmBox").hidden = true;
+  $("#orderLeftover").hidden = false;
+}
+
+function hideLeftover() {
+  leftoverOrderId = null;
+  const box = $("#orderLeftover");
+  if (box) box.hidden = true;
+  const confirmBox = $("#leftoverConfirmBox");
+  if (confirmBox) confirmBox.hidden = true;
+}
+
+// مرحله‌ی اول: فقط نمایش تعداد و حجم؛ چیزی حذف نمی‌شود
+async function reviewLeftover() {
+  if (!leftoverOrderId || orderCleanupBusy || orderSubmitting) return;
+  orderCleanupBusy = true;
+  try {
+    const r = await OrderPhotos.inspectLeftover({ orderId: leftoverOrderId, PhotoStore, loadKnownIds: knownOrderIdsVerified });
+    if (!r.ok) {
+      setOrderPhotoMsg(r.message, true);
+      if (r.code === "order_exists" || r.code === "none") hideLeftover();
+      return;
+    }
+    $("#leftoverInfo").textContent = `${toFaDigits(r.count)} عکس با حجم ${formatSizeFa(r.bytes)} از ثبت قبلی برای شماره‌ی ${leftoverOrderId} مانده است. با تأیید، فقط همین عکس‌ها حذف می‌شوند؛ سفارش‌ها و عکس‌های دیگر تغییری نمی‌کنند.`;
+    $("#leftoverConfirmBox").hidden = false;
+    setOrderPhotoMsg("");
+  } finally {
+    orderCleanupBusy = false;
+  }
+}
+
+// مرحله‌ی دوم، فقط با تأیید صریح: حذف در یک تراکنش و زیر قفل مشترک
+async function confirmLeftoverCleanup() {
+  if (!leftoverOrderId || orderCleanupBusy || orderSubmitting) return;
+  orderCleanupBusy = true;
+  const id = leftoverOrderId;
+  try {
+    const r = await OrderPhotos.clearLeftover({ orderId: id, PhotoStore, locks: navigator.locks, loadKnownIds: knownOrderIdsVerified });
+    if (!r.ok) {
+      setOrderPhotoMsg(r.message, true);
+      if (r.code === "order_exists" || r.code === "none") hideLeftover();
+      else $("#leftoverConfirmBox").hidden = true;
+      return;
+    }
+    hideLeftover();
+    setOrderPhotoMsg(`${toFaDigits(r.count)} عکس باقی‌مانده حذف شد. اکنون می‌توانید سفارش را دوباره ثبت کنید.`);
+  } finally {
+    orderCleanupBusy = false;
   }
 }
 
@@ -2010,6 +2093,9 @@ function bindEvents() {
 
   $("#orderForm").addEventListener("submit", submitOrder);
   $("#orderPhotoInput").addEventListener("change", (e) => addOrderPhotos(e.target.files));
+  $("#leftoverReviewBtn").addEventListener("click", reviewLeftover);
+  $("#leftoverDeleteBtn").addEventListener("click", confirmLeftoverCleanup);
+  $("#leftoverCancelBtn").addEventListener("click", () => { $("#leftoverConfirmBox").hidden = true; });
   $("#orderPhotoGrid").addEventListener("click", (e) => {
     const b = e.target.closest("[data-remove-photo]");
     if (b) removeOrderPhoto(b.dataset.removePhoto);
