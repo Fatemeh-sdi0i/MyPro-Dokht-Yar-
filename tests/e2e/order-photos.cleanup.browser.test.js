@@ -62,15 +62,22 @@ async function bootPage(page, errors) {
   return page;
 }
 
-async function openLocal(init) {
+// locksOffAfterSave: ابتدا با قفل عادی داده ذخیره می‌شود، سپس صفحه با نبود Web Locks دوباره باز می‌شود
+// (در نبود قفل، حالت محلی فقط‌خواندنی است و هیچ‌چیز ذخیره نمی‌شود؛ پس ذخیره‌ی اولیه باید پیش از آن انجام شود)
+async function openLocal(init, { locksOffAfterSave = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   contexts.push(ctx);
-  if (init) await ctx.addInitScript(init);
+  if (init && !locksOffAfterSave) await ctx.addInitScript(init);
   const page = await ctx.newPage();
   const errors = [];
   await bootPage(page, errors);
   await page.evaluate(async () => { LocalStore.save(state); await LocalStore.flush(); });
   await waitFor(() => page.evaluate(() => Boolean(localStorage.getItem("dokhtyar.v3"))), "ذخیره‌ی حالت");
+  if (init && locksOffAfterSave) {
+    await ctx.addInitScript(init);
+    await page.reload();
+    await waitFor(() => page.evaluate(() => Boolean(window.LocalStore && LocalStore.isReady())), "آماده شدن حالت محلی بدون قفل");
+  }
   return { ctx, page, errors };
 }
 
@@ -211,14 +218,14 @@ test("سفارش حذف‌شده‌ی نرم هرگز یتیم نیست: برر�
 test("نبود Web Locks: پاک‌سازی انجام نمی‌شود، پیام داده می‌شود و عکس‌ها می‌مانند", async () => {
   const { page } = await openLocal(() => {
     Object.defineProperty(navigator, "locks", { value: undefined, configurable: true });
-  });
+  }, { locksOffAfterSave: true });
   const id = await nextId(page);
   await putOrphan(page, id, 1);
   await submitWithPhotoExpectLeftover(page);
+  // بدون قفل مشترک، بررسی هم برای پاک‌سازی انجام نمی‌شود: پیام همان لحظه می‌آید و تأیید حذف نشان داده نمی‌شود
   await page.click("#leftoverReviewBtn");
-  await waitFor(() => confirmVisible(page), "نمایش تأیید");
-  await page.click("#leftoverDeleteBtn");
   await waitFor(async () => (await msg(page)).includes("در این مرورگر امن نیست"), "پیام نبود قفل");
+  assert.equal(await confirmVisible(page), false, "تأیید حذف نشان داده نمی‌شود");
   assert.equal(await photoCount(page, id), 1);
 });
 

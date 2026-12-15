@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 require("../js/local-store.js");
 
 const LS = globalThis.LocalStore;
+LS.testing.setLocks(require("./helpers/fake-locks.js").fakeLocks());
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 10, 28, 12, 0, 0);
 
@@ -43,7 +44,7 @@ test("هرگز پشتیبان گرفته نشده: یادآور فعال است 
 test("پشتیبان همین الان: امروز و بدون هشدار", async () => {
   const storage = fakeStorage();
   await start(storage);
-  assert.equal(LS.markBackupDone(NOW), true);
+  assert.equal(await LS.markBackupDone(NOW), true);
   const s = LS.backupReminderState(NOW);
   assert.equal(s.daysSince, 0);
   assert.equal(s.due, false);
@@ -51,7 +52,7 @@ test("پشتیبان همین الان: امروز و بدون هشدار", asyn
 
 test("۶ روز بعد هنوز هشدار نیست، ۷ روز بعد هشدار است", async () => {
   await start(fakeStorage());
-  LS.markBackupDone(NOW);
+  await LS.markBackupDone(NOW);
   assert.equal(LS.backupReminderState(NOW + 6 * DAY).due, false);
   assert.equal(LS.backupReminderState(NOW + 6 * DAY).daysSince, 6);
   assert.equal(LS.backupReminderState(NOW + 7 * DAY).due, true);
@@ -87,7 +88,7 @@ test("کلید خراب یا غیرعدد: مثل «هرگز» رفتار می�
 test("کلید یادآور فقط زمان را دارد و هیچ داده‌ی مشتری در آن نیست", async () => {
   const storage = fakeStorage();
   await start(storage);
-  LS.markBackupDone(NOW);
+  await LS.markBackupDone(NOW);
   const raw = storage.map.get(LS.META_KEY);
   assert.deepEqual(JSON.parse(raw), { lastBackupAt: NOW });
   assert.equal(raw.includes("نمونه"), false);
@@ -97,7 +98,7 @@ test("ثبت پشتیبان داده‌ی رمزشده‌ی حالت محلی ر
   const storage = fakeStorage();
   await start(storage);
   const before = new Map(storage.map);
-  LS.markBackupDone(NOW);
+  await LS.markBackupDone(NOW);
   for (const [k, v] of before) assert.equal(storage.map.get(k), v, "کلید " + k + " بدون تغییر است");
   assert.equal(storage.map.has(LS.V3_KEY), false);
 });
@@ -106,6 +107,6 @@ test("خطای نوشتن کلید یادآور برنامه را متوقف ن�
   const storage = fakeStorage();
   await start(storage);
   storage.setItem = () => { throw new Error("quota"); };
-  assert.equal(LS.markBackupDone(NOW), false);
+  assert.equal(await LS.markBackupDone(NOW), false);
   assert.equal(LS.backupReminderState(NOW).due, true);
 });

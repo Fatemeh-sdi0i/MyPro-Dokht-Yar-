@@ -5,6 +5,9 @@ const assert = require("node:assert/strict");
 require("../js/local-store.js");
 
 const LS = globalThis.LocalStore;
+
+const { fakeLocks } = require("./helpers/fake-locks.js");
+LS.testing.setLocks(fakeLocks());
 const { V2_KEY, V3_KEY, BACKUP_KEY } = LS;
 
 function fakeStorage(extra = {}) {
@@ -652,7 +655,9 @@ for (const failAll of [false, true]) {
       assert.ok(await recoverable(base.map, 'جدید-آزمون'), `نقطه‌ی شکست ${failAt}: داده‌ی فعلی باید بماند`);
       assert.ok(await recoverable(base.map, 'قدیمی-آزمون'), `نقطه‌ی شکست ${failAt}: پشتیبان باید بماند`);
       // اگر جابه‌جایی شکست خورد و برگشت کامل شد، انبار موقت باید پاک شده باشد
-      if (!swapped && !failAll) assert.equal(base.map.has(LS.SWAP_KEY), false, `نقطه‌ی شکست ${failAt}: انبار موقت باید پاک شود`);
+      // اگر اصلی پیش از شکست به پشتیبان رسیده باشد (نقطه‌ی شکست پس از commit)، داده‌ی قبلی در انبار موقت باقی می‌ماند
+      // و این کار عمدی است؛ در غیر این صورت انبار موقت باید پاک شده باشد
+      if (!swapped && !failAll && failAt < 5) assert.equal(base.map.has(LS.SWAP_KEY), false, `نقطه‌ی شکست ${failAt}: انبار موقت باید پاک شود`);
     }
   });
 }

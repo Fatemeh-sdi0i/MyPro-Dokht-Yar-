@@ -381,7 +381,14 @@ test('نشانگر ذخیره: «در حال ذخیره» همزمان با نو
 
 test('نشانگر ذخیره: نوشتن ناموفق «ذخیره نشد» نشان می‌دهد و هرگز «ذخیره شد» نیست', async () => {
   const { page } = await openApp({ failV3: true });
-  await addCustomer(page, 'ناموفق');
+  // طبق A2 و R2: ذخیره تأیید نشود، تغییر در حافظه برمی‌گردد، مشتری در فهرست نمی‌آید و فرم باز می‌ماند
+  await showCustomers(page);
+  await page.click("#addCustomerBtn");
+  await page.fill("#customerForm input[name=name]", 'ناموفق');
+  await page.fill("#customerForm input[name=phone]", PHONE);
+  await page.click("#customerForm button[type=submit]");
   await waitFor(() => page.evaluate(() => document.querySelector("#saveIndicator").textContent.includes("ذخیره نشد")), "نشانگر خطا");
   assert.equal(await page.evaluate(() => document.querySelector("#saveIndicator").textContent.includes("ذخیره شد")), false);
+  assert.equal(await page.evaluate(() => state.customers.some((c) => c.name === 'ناموفق')), false, "تغییر ناموفق در حافظه نمی‌ماند");
+  assert.equal(await page.evaluate(() => !document.querySelector("#modalBackdrop").hidden), true, "فرم پس از ذخیره‌ی تأییدنشده باز می‌ماند");
 });

@@ -21,12 +21,16 @@ function toast(msg) {
   toast._timer = setTimeout(() => t.classList.remove("show"), 2300);
 }
 
-function persist() {
-  if (REMOTE) return;
-  if (!saveState()) toast("ذخیره‌سازی در این مرورگر امکان‌پذیر نیست؛ تغییرات فقط تا بستن صفحه می‌مانند.");
+// نتیجه‌ی واقعی ذخیره: false یعنی داده روی دیسک تأیید نشده؛ فراخواننده باید تغییر را برگرداند یا فرم را باز نگه دارد
+async function persist() {
+  if (REMOTE) return true;
+  const ok = await saveState();
+  if (!ok) toast(LocalStore.getStatus().conflict ? CONFLICT_MSG : STORE_ERROR_MSG);
+  return ok;
 }
 
-const STORE_ERROR_MSG = "ذخیره‌سازی رمزشده ناموفق بود؛ تغییرات فقط تا بستن صفحه می‌مانند.";
+const STORE_ERROR_MSG = "ذخیره‌سازی رمزشده ناموفق بود؛ تغییرات ذخیره نشد. فرم باز می‌ماند تا دوباره تلاش کنید.";
+const CONFLICT_MSG = "این صفحه قدیمی است؛ داده‌ی جدیدی در تب دیگری ثبت شده. صفحه را تازه کنید؛ تغییر شما هنوز ذخیره نشده است.";
 
 const MORE_PAGES = ["coworkers", "finance", "reports", "settings"];
 
@@ -674,8 +678,9 @@ async function changeOrderStatus(key) {
     await run(() => w("POST", `/orders/${o.uuid}/status`, { to, version }, { title: `تغییر وضعیت سفارش ${o.customer || ""}`, detail: `به «${ORDER_STATUS[to]}»` }), "وضعیت سفارش به «" + ORDER_STATUS[to] + "» تغییر کرد.");
     return;
   }
+  const prevStatus = o.status;
   o.status = to;
-  persist();
+  if (!(await persist())) { o.status = prevStatus; renderOrders(); renderOrderDetail(); return; }
   renderOrders();
   renderOrderDetail();
   renderDashboard();
@@ -834,8 +839,9 @@ async function toggleStaff(id) {
     await run(() => w("PATCH", `/staff/${s.id}`, { active: !s.active }, { title: `همکار: ${s.name}`, detail: s.active ? "غیرفعال کردن" : "فعال کردن" }), s.active ? "همکار غیرفعال شد." : "همکار فعال شد.");
     return;
   }
+  const prevActive = s.active;
   s.active = !s.active;
-  persist();
+  if (!(await persist())) { s.active = prevActive; renderStaff(); return; }
   renderStaff();
   toast(s.active ? "همکار فعال شد." : "همکار غیرفعال شد.");
 }
@@ -972,10 +978,12 @@ async function runDirect(action, okMsg) {
 }
 
 // حالت محلی: حذف و بازگردانی نرم و بدون اتصال. تغییر فقط در همین مرورگر ذخیره می‌شود.
-function setLocalDeleted(record, deleted) {
+async function setLocalDeleted(record, deleted) {
+  const prev = record.deletedAt;
   record.deletedAt = deleted ? new Date().toISOString() : null;
-  persist();
+  if (!(await persist())) { record.deletedAt = prev; renderAll(); return false; }
   renderAll();
+  return true;
 }
 
 async function deleteCustomerRecord(id) {
@@ -984,7 +992,7 @@ async function deleteCustomerRecord(id) {
     const c = state.customers.find((x) => x.id === id);
     if (!c || c.deletedAt) return;
     if (!confirm(`مشتری «${c.name}» حذف شود؟ سفارش‌هایش حذف نمی‌شوند و از بخش «حذف‌شده‌ها» بازگردانی می‌شود.`)) return;
-    setLocalDeleted(c, true);
+    if (!(await setLocalDeleted(c, true))) return;
     toast("مشتری حذف شد. از بخش «حذف‌شده‌ها» می‌توانید بازگردانید.");
     return;
   }
@@ -1001,7 +1009,7 @@ async function deleteOrderRecord(id) {
     if (!o || o.deletedAt) return;
     if (isOrderLocked(o)) return toast("مشتری این سفارش حذف شده است؛ ابتدا مشتری را بازگردانید.");
     if (!confirm("این سفارش حذف شود؟ از بخش «سفارش‌های حذف‌شده» بازگردانی می‌شود.")) return;
-    setLocalDeleted(o, true);
+    if (!(await setLocalDeleted(o, true))) return;
     toast("سفارش حذف شد. از بخش «سفارش‌های حذف‌شده» می‌توانید بازگردانید.");
     return;
   }
@@ -1016,7 +1024,7 @@ async function deleteStaffRecord(id) {
     const s = state.staff.find((x) => String(x.id) === String(id));
     if (!s || s.deletedAt) return;
     if (!confirm(`همکار «${s.name}» حذف شود؟ از بخش «حذف‌شده‌ها» بازگردانی می‌شود.`)) return;
-    setLocalDeleted(s, true);
+    if (!(await setLocalDeleted(s, true))) return;
     toast("همکار حذف شد. از بخش «حذف‌شده‌ها» می‌توانید بازگردانید.");
     return;
   }
@@ -1034,7 +1042,7 @@ async function restoreRecord(kind, id) {
       : kind === "order" ? state.orders.find((x) => x.id === id)
       : state.staff.find((x) => String(x.id) === String(id));
     if (!target || !target.deletedAt) return;
-    setLocalDeleted(target, false);
+    if (!(await setLocalDeleted(target, false))) return;
     toast({ customer: "مشتری بازگردانده شد.", order: "سفارش بازگردانده شد.", staff: "همکار بازگردانده شد." }[kind]);
     return;
   }
@@ -1058,7 +1066,7 @@ async function deleteTransaction(id) {
   const t = state.transactions.find((x) => String(x.id) === String(id));
   if (!t) return;
   t.deletedAt = new Date().toISOString();
-  persist();
+  if (!(await persist())) { t.deletedAt = null; renderFinance(); return; }
   renderFinance();
   renderReports();
   toast("تراکنش حذف شد. از بخش «تراکنش‌های حذف‌شده» می‌توانید بازگردانید.");
@@ -1079,8 +1087,9 @@ async function restoreTransaction(id) {
   }
   const t = state.transactions.find((x) => String(x.id) === String(id));
   if (!t || !t.deletedAt) return;
+  const prevDeleted = t.deletedAt;
   t.deletedAt = null;
-  persist();
+  if (!(await persist())) { t.deletedAt = prevDeleted; renderFinance(); return; }
   renderFinance();
   renderReports();
   toast("تراکنش بازگردانده شد.");
@@ -1171,6 +1180,7 @@ async function submitSettings(e) {
     }, { title: "تنظیمات مزون", detail: "" }), "تنظیمات ذخیره شد.");
     return;
   }
+  const prevSettings = state.settings;
   state.settings = {
     shopName: String(d.get("shopName") || "").trim() || SEED.settings.shopName,
     ownerName: String(d.get("ownerName") || "").trim() || SEED.settings.ownerName,
@@ -1178,7 +1188,7 @@ async function submitSettings(e) {
     address: String(d.get("address") || "").trim(),
     currency: String(d.get("currency") || "").trim() || "تومان",
   };
-  persist();
+  if (!(await persist())) { state.settings = prevSettings; return; }
   applyOwnerBinding();
   renderReports();
   toast("تنظیمات ذخیره شد.");
@@ -1211,9 +1221,9 @@ async function exportData() {
 }
 
 // زمان آخرین پشتیبان فقط در حالت محلی ثبت و یادآوری می‌شود
-function noteBackupDone() {
+async function noteBackupDone() {
   if (REMOTE) return;
-  LocalStore.markBackupDone();
+  await LocalStore.markBackupDone(); // نوشتن کلید یادآور از مسیر دروازه‌ی نوشتن است؛ یادآور پس از تأیید نوشتن بازسازی می‌شود
   renderBackupReminder();
 }
 
@@ -1489,7 +1499,10 @@ async function submitOrder(e) {
   // نام فقط برای یافتن مشتری در لحظه‌ی ثبت است؛ سفارش به شناسه‌ی او وصل می‌شود
   const link = CustomerLink.resolveCustomerForOrder(state, customerName, () => Sync.uuid());
   if (link.error) { toast(link.error); return; }
+  let orderUid;
+  try { orderUid = newOrderUid(); } catch (err) { toast(err.message); return; }
   const order = {
+    orderUid,
     id: nextOrderId(),
     customerId: link.customer.id,
     customer: link.customer.name,
@@ -1503,7 +1516,7 @@ async function submitOrder(e) {
   // بدون عکس و بدون بخش عکس (اسکریپت‌ها نیامده‌اند): رفتار قبلی؛ در غیر این صورت بررسی عکس باقی‌مانده هم انجام می‌شود
   if (orderPhotoDrafts.length === 0 && !orderPhotosEnabled()) {
     state.orders.unshift(order);
-    persist();
+    if (!(await persist())) { state.orders = state.orders.filter((x) => x !== order); return; }
     closeModal();
     go("orders");
     renderDashboard();
@@ -1637,7 +1650,11 @@ async function submitOrderWithPhotos(order) {
       commitOrder: async () => {
         state.orders.unshift(order);
         // بدون عکس: همان نوشتن قبلی (persist با هشدار). saveConfirmed در حالت فقط‌نشست false می‌دهد و نباید سفارش عادی را برگرداند.
-        if (count === 0) { persist(); return true; }
+        if (count === 0) {
+          const savedOk = await persist();
+          if (!savedOk) { const i0 = state.orders.indexOf(order); if (i0 >= 0) state.orders.splice(i0, 1); }
+          return savedOk;
+        }
         const ok = await LocalStore.saveConfirmed(state);
         if (!ok) {
           const i = state.orders.indexOf(order);
@@ -1730,7 +1747,7 @@ async function reviewLeftover() {
   if (!leftoverOrderId || orderCleanupBusy || orderSubmitting) return;
   orderCleanupBusy = true;
   try {
-    const r = await OrderPhotos.inspectLeftover({ orderId: leftoverOrderId, PhotoStore, loadKnownIds: knownOrderIdsVerified });
+    const r = await OrderPhotos.inspectLeftover({ orderId: leftoverOrderId, PhotoStore, loadKnownIds: knownOrderIdsVerified, locks: navigator.locks ?? null });
     if (!r.ok) {
       setOrderPhotoMsg(r.message, true);
       if (r.code === "order_exists") showStaleOrderNumber(leftoverOrderId);
@@ -1790,8 +1807,9 @@ async function submitCustomer(e) {
       : "مشتری دیگری با همین نام ثبت شده است.");
     return;
   }
-  state.customers.unshift({ id: Sync.uuid(), name, phone: toFaDigits(phone), count: 0, last: "—", state: "فعال", note });
-  persist();
+  const newCustomer = { id: Sync.uuid(), name, phone: toFaDigits(phone), count: 0, last: "—", state: "فعال", note };
+  state.customers.unshift(newCustomer);
+  if (!(await persist())) { state.customers = state.customers.filter((x) => x !== newCustomer); return; }
   closeModal();
   go("customers");
   toast("مشتری جدید اضافه شد.");
@@ -1811,10 +1829,9 @@ async function submitStaff(e) {
     return;
   }
 
-  state.staff.unshift({
-    id: nextId(state.staff), name, role: role || "—", phone: toFaDigits(phone), active: true,
-  });
-  persist();
+  const newStaff = { id: nextId(state.staff), name, role: role || "—", phone: toFaDigits(phone), active: true };
+  state.staff.unshift(newStaff);
+  if (!(await persist())) { state.staff = state.staff.filter((x) => x !== newStaff); return; }
   closeModal();
   go("coworkers");
   toast("همکار جدید اضافه شد.");
@@ -1853,15 +1870,16 @@ async function submitTransaction(e) {
     dateText = toFaDigits(Jalali.isoToJalaliString(dayIso));
   }
 
-  state.transactions.push({
+  const newTx = {
     id: nextId(state.transactions),
     date: dateText,
     kind: d.get("kind"),
     category: d.get("category"),
     amount,
     note: String(d.get("note") || "").trim(),
-  });
-  persist();
+  };
+  state.transactions.push(newTx);
+  if (!(await persist())) { state.transactions = state.transactions.filter((x) => x !== newTx); return; }
   closeModal();
   go("finance");
   toast("تراکنش ثبت شد.");
@@ -2215,7 +2233,8 @@ function readMigratedMark() {
   try { return localStorage.getItem(MIGRATED_MARK_KEY) !== null; } catch (err) { return false; }
 }
 function writeMigratedMark() {
-  try { localStorage.setItem(MIGRATED_MARK_KEY, JSON.stringify({ at: Date.now() })); } catch (err) { /* بدون آن فقط محافظ کم‌پوشش‌تر است */ }
+  // از مسیر دروازه‌ی نوشتن (قفل و بازخوانی). بدون آن فقط محافظ کم‌پوشش‌تر است.
+  return LocalStore.setAuxMarker(MIGRATED_MARK_KEY, JSON.stringify({ at: Date.now() })).then(() => {}, () => {});
 }
 
 // explicit: فقط برای بازیابی‌هایی که کاربر صریحاً انجام داده (فایل، نسخه‌ی پیش از مهاجرت، ورود داده‌ی قدیمی، جابه‌جایی)

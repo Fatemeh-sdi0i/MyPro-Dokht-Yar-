@@ -6,6 +6,7 @@ require("../js/local-store.js");
 require("../js/backup-crypto.js");
 
 const LS = globalThis.LocalStore;
+LS.testing.setLocks(require("./helpers/fake-locks.js").fakeLocks());
 const BC = globalThis.BackupCrypto;
 const { V3_KEY, BACKUP_KEY, PENDING_KEY, PENDING_AAD } = LS;
 const PASS = "گذرواژه‌ی-امن-۱۴۰۳";
@@ -165,7 +166,7 @@ test("قطع پیش از نوشتن V3 (و شکست بازگشت): وضعیت S1
   assert.equal((await LS.backupState()).state, "S2");
 });
 
-test("قطع پس از نوشتن V3 (بدون بازگشت): وضعیت S2 و داده‌ی جدید سالم می‌ماند", async () => {
+test("قطع پس از نوشتن V3 با تطابق بایت‌به‌بایت: نوشته پذیرفته می‌شود، S2 و داده‌ی جدید سالم می‌ماند", async () => {
   const storage = fakeStorage();
   await boot(storage);
   await LS.restoreBackup(stateNamed("مریم"));
@@ -175,7 +176,8 @@ test("قطع پس از نوشتن V3 (بدون بازگشت): وضعیت S2 و �
     v3Writes += 1;
     return v3Writes === 1 ? "after" : "before"; // نوشتن اول انجام می‌شود و سپس قطع؛ بازگشت هم نمی‌نویسد
   };
-  await assert.rejects(LS.restoreBackup(stateNamed("علی")));
+  // نوشتن پس از قطع بایت‌به‌بایت برابر متن جدید است؛ طبق A6 همان نوشته پذیرفته می‌شود و بازگشتی انجام نمی‌شود
+  await LS.restoreBackup(stateNamed("علی"));
   storage.hooks.setItem = null;
   assert.equal((await LS.backupState()).state, "S2");
   assert.match(await LS.restoreGate(), /پشتیبان محافظت‌شده از قبل/);

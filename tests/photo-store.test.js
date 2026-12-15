@@ -6,6 +6,7 @@ require("../js/local-store.js");
 require("../js/photo-store.js");
 
 const LS = globalThis.LocalStore;
+LS.testing.setLocks(require("./helpers/fake-locks.js").fakeLocks());
 const PS = globalThis.PhotoStore;
 const MB = 1024 * 1024;
 

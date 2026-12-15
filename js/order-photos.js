@@ -97,7 +97,9 @@
   }
 
   // فقط برای نمایش تعداد و حجم پیش از تأیید کاربر؛ چیزی حذف نمی‌کند
-  async function inspectLeftover({ orderId, PhotoStore, loadKnownIds }) {
+  async function inspectLeftover({ orderId, PhotoStore, loadKnownIds, locks }) {
+    // بدون قفل مشترک حتی نمایش هم معنا ندارد: پاک‌سازی در این مرورگر انجام نمی‌شود، پس پیام همان را می‌گوید
+    if (locks !== undefined && !hasLocks(locks)) return failure("no_lock");
     try {
       const c = await ownershipCheck(orderId, PhotoStore, loadKnownIds);
       if (c.code) return failure(c.code);

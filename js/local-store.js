@@ -25,6 +25,9 @@
   const SNAP_AAD = "dokhtyar.local.premigration";
   const VAULT_CODES = ["vault_unavailable", "no_vault"];
   const UNREADABLE = ["key_missing", "decrypt_failed", "corrupt"];
+  const LOCK_NAME = "dokhtyar-local-write"; // قفل مشترک همه‌ی تب‌ها برای هر نوشتن دائمی
+  const GUARD_KEY = "dokhtyar.revGuard.v1"; // نگهبان revision: {rev, prevRev, prevHash, stateHash, phase}
+  const GUARD_AAD = "dokhtyar.local.revGuard";
 
   const te = new TextEncoder();
   const td = new TextDecoder();
@@ -49,6 +52,9 @@
   let pending = 0; // نوشتن‌هایی که هنوز به localStorage نرسیده‌اند
   let generation = 0; // هر بارگذاری مجدد نسل تازه می‌سازد؛ نوشتن‌های صفِ نسل قبل دیگر انجام نمی‌شوند
   let status = freshStatus();
+  let knownRev = null; // آخرین revision که این تب دیده یا نوشته است؛ null یعنی هنوز خوانده نشده
+  let conflict = false; // تب متعارض: تا بارگذاری مجدد تأییدشده، هیچ نوشتن دائمی ندارد
+  let locksOverride = undefined; // فقط آزمون: undefined = navigator.locks واقعی، null = بدون Web Locks
 
   function freshStatus() {
     return {
@@ -230,6 +236,7 @@
   /**
    * opts: {storage, target (شیء state که پر می‌شود؛ null یعنی فقط مهاجرت), seed (تابع نمونه), onError}
    * نتیجه: وضعیت. تا وقتی ready نشده، نوشتنی انجام نمی‌شود.
+   * بدون Web Locks: فقط خواندن و حالت فقط‌نشست؛ هیچ نوشتن دائمی انجام نمی‌شود (fail-closed).
    */
   async function init(opts) {
     storage = opts.storage;
@@ -238,8 +245,18 @@
     onError = opts.onError || (() => {});
     keyCache = null;
     status = freshStatus();
+    knownRev = null;
+    conflict = false;
     if (vaultMode === "none") return initSessionOnly();
+    if (!locksApi()) return initNoLocks();
+    try {
+      return await underLock(() => initLocked());
+    } catch (err) {
+      return lock((err && err.code) || "decrypt_failed");
+    }
+  }
 
+  async function initLocked() {
     const v3 = storage.getItem(V3_KEY);
     const v2 = storage.getItem(V2_KEY);
 
@@ -254,6 +271,11 @@
       }
       apply(clean);
       status.ready = true;
+      try {
+        knownRev = await reconcileLocked(); // ناسازگاری نگهبان: خواندن ممکن است، نوشتن نه
+      } catch (err) {
+        conflict = true;
+      }
       if (v2 !== null) {
         const legacy = tryParse(v2);
         if (legacy && JSON.stringify(sanitize(legacy)) === JSON.stringify(clean)) {
@@ -267,6 +289,7 @@
 
     if (v2 !== null) {
       const legacy = tryParse(v2);
+      knownRev = 0;
       if (!legacy) {
         // ساده و خراب: دست‌نخورده می‌ماند؛ نوشتن‌ها فقط در قالب جدید انجام می‌شود
         apply(seedFn());
@@ -277,12 +300,10 @@
       const clean = sanitize(legacy);
       apply(clean);
       status.ready = true;
-      const expected = JSON.stringify(clean);
       try {
-        storage.setItem(V3_KEY, await seal(expected));
-        const back = await open(storage.getItem(V3_KEY));
-        if (back === expected) storage.removeItem(V2_KEY); // فقط بعد از تأیید بازخوانی
-        else status.migrationPending = true;
+        await getKey(true); // کلید پیش از نخستین نوشتن ساخته می‌شود (مثل مسیر نصب تازه)؛ اگر نشد، v2 دست‌نخورده می‌ماند
+        await commitLocked(clean); // نخستین نوشتن رمزشده: revision ۱ با نگهبان؛ بازخوانی داخل commit انجام می‌شود
+        storage.removeItem(V2_KEY);
       } catch (err) {
         status.migrationPending = true;
       }
@@ -290,21 +311,41 @@
     }
 
     apply(seedFn());
-    status.ready = true;
+    knownRev = 0;
     // کلید را پیش از اولین نوشتن می‌سازیم تا پنجره‌ی ناامن کوتاه بماند (ساخت کلید از IndexedDB کندتر است)
     try {
       await getKey(true);
     } catch (err) {
       // مرورگر کلید را نگه نمی‌دارد: حالت فقط‌نشست با هشدار، به‌جای خطای تکراری در هر نوشتن.
-      // هیچ پاکت یا نسخه‌ی ساده‌ای نوشته نمی‌شود، پس قاعده‌ی «بدون متن ساده‌ی دائمی» حفظ می‌شود.
       keyCache = null;
       status = { ...status, persistent: false, sessionOnly: true, reason: "key_unpersistable" };
     }
+    status.ready = true; // آمادگی پس از ساخت کلید: isReady() یعنی کلید هست یا حالت فقط‌نشست مشخص است
+    return status;
+  }
+
+  // بدون Web Locks: فقط خواندن. هیچ کلیدی ساخته و هیچ چیزی نوشته نمی‌شود.
+  async function initNoLocks() {
+    const v3 = storage.getItem(V3_KEY);
+    if (v3 !== null) {
+      try {
+        const parsed = tryParse(await open(v3));
+        if (parsed === null) return lock("corrupt");
+        apply(sanitize(parsed));
+      } catch (err) {
+        return lock(err.code || "decrypt_failed");
+      }
+    } else {
+      const v2 = storage.getItem(V2_KEY);
+      const legacy = v2 !== null ? tryParse(v2) : null;
+      apply(legacy ? sanitize(legacy) : seedFn());
+    }
+    status = { ...freshStatus(), ready: true, persistent: false, sessionOnly: true, reason: "no_locks", legacyKept: storage.getItem(V2_KEY) !== null };
     return status;
   }
 
   function isReady() { return status.ready && !status.locked; }
-  function getStatus() { return { ...status }; }
+  function getStatus() { return { ...status, conflict }; }
 
   /* ---------- یادآور پشتیبان ----------
      فقط زمان آخرین پشتیبان در کلید جدا نگه داشته می‌شود؛ هیچ محتوای داده، کلید یا نام مشتری در آن نیست.
@@ -323,15 +364,13 @@
     }
   }
 
-  // بعد از دانلود موفق پشتیبان صدا زده می‌شود. خطا برنامه را متوقف نمی‌کند.
+  // بعد از دانلود موفق پشتیبان صدا زده می‌شود. خطا برنامه را متوقف نمی‌کند. نتیجه: Promise<boolean>
   function markBackupDone(now = Date.now()) {
-    try {
-      if (!storage) return false;
+    if (!storage) return Promise.resolve(false);
+    return runWrite(async () => {
       storage.setItem(META_KEY, JSON.stringify({ lastBackupAt: now }));
       return true;
-    } catch (err) {
-      return false;
-    }
+    }).catch(() => false);
   }
 
   function backupReminderState(now = Date.now()) {
@@ -365,59 +404,239 @@
 
   function getPersistence() { return { ...persistInfo }; }
 
-  /* ---------- نوشتن ---------- */
-  // ترتیب نوشتن‌ها حفظ می‌شود؛ هر نوشتن با بازخوانی رمزگشایی تأیید می‌شود
-  function save(state) {
-    if (!isReady()) return false;
-    if (busyOps > 0) return false; // بازیابی در صف است؛ نوشتن معمولی نباید بعد از آن داده‌ی قدیمی بنویسد
-    if (!status.persistent) { status.sessionDirty = true; return true; } // حالت فقط‌نشست: چیزی نوشته نمی‌شود
-    // وضعیت در همین لحظه ثبت می‌شود؛ تغییرات بعدی نوشتن جدایی می‌سازند
+  /* ---------- قفل و نوشتن ----------
+     هر نوشتن دائمی حالت از یک مسیر می‌گذرد: صف داخل تب، سپس قفل Web Locks «dokhtyar-local-write» بین همه‌ی تب‌ها،
+     بررسی revision (CAS)، و پروتکل نگهبان: W1 نوشتن نگهبان در حالت pending ← W2 نوشتن حالت ← W3 نهایی‌کردن نگهبان.
+     نقطه‌ی commit: W2. اگر پس از W2 نگهبان نهایی نشود، reconcile بعدی با تطابق hash آن را نهایی می‌کند. */
+  function locksApi() {
+    if (locksOverride !== undefined) return locksOverride;
+    const l = root.navigator && root.navigator.locks;
+    return l && typeof l.request === "function" ? l : null;
+  }
+
+  function underLock(job) {
+    const l = locksApi();
+    if (!l) return Promise.reject(lockError("no_locks"));
+    return l.request(LOCK_NAME, () => job());
+  }
+
+  function runWrite(job) {
+    const myGen = generation;
+    const run = chain.then(() => {
+      if (myGen !== generation) throw lockError("stale_generation");
+      return underLock(job);
+    });
+    chain = run.catch(() => {});
+    return run;
+  }
+
+  function conflictError() {
+    const e = new Error("این صفحه قدیمی است؛ داده‌ی جدیدی در تب دیگری ثبت شده. صفحه را تازه کنید.");
+    e.code = "conflict";
+    return e;
+  }
+
+  function invariantError(reason) {
+    const e = new Error("ساختار داده نامعتبر است (" + reason + ")");
+    e.code = "invariant";
+    return e;
+  }
+
+  // revision فقط از payload خوانده می‌شود؛ هر مقدار غیرعددی یعنی «ندارد»
+  function revOf(text) {
+    const p = tryParse(text);
+    return p && Number.isInteger(p.rev) && p.rev >= 1 ? p.rev : null;
+  }
+
+  async function readGuard() {
+    const env = storage.getItem(GUARD_KEY);
+    if (env === null) return null;
+    const rec = tryParse(await open(env, GUARD_AAD));
+    const ok = rec && Number.isInteger(rec.rev) && Number.isInteger(rec.prevRev) && rec.rev >= 0 && rec.prevRev >= 0
+      && typeof rec.stateHash === "string" && (rec.prevHash === null || typeof rec.prevHash === "string")
+      && (rec.phase === "pending" || rec.phase === "final");
+    if (!ok) throw lockError("corrupt");
+    return rec;
+  }
+
+  async function writeGuard(rec) {
+    const text = JSON.stringify(rec);
+    storage.setItem(GUARD_KEY, await seal(text, GUARD_AAD, false));
+    const back = await readGuard();
+    if (JSON.stringify(back) !== text) throw new Error("بازخوانی نگهبان revision تأیید نشد");
+  }
+
+  async function storedState() {
+    const env = storage.getItem(V3_KEY);
+    if (env === null) return { text: null, rev: 0 };
+    const text = await open(env);
+    return { text, rev: revOf(text) || 0 };
+  }
+
+  // بازگردانی نگهبان به حالت نهایی قبلی (یا حذف آن اگر داده‌ی قبلی نبوده)
+  async function restorePrevGuard(prevHash, prevRev) {
+    if (prevHash === null) { storage.removeItem(GUARD_KEY); return; }
+    await writeGuard({ rev: prevRev, prevRev, prevHash, stateHash: prevHash, phase: "final" });
+  }
+
+  // بررسی سازگاری نگهبان و حالت ذخیره‌شده؛ در صورت pending بودن، یا نهایی‌کردن (اگر حالت نوشته شده) یا برگرداندن (اگر نشده).
+  // خروجی: revision معتبر. هر ناسازگاری خطای conflict است و هیچ‌چیز نوشته نمی‌شود.
+  async function reconcileLocked() {
+    const guard = await readGuard();
+    const s = await storedState();
+    const h = s.text === null ? null : await digestText(s.text);
+    if (guard === null) {
+      if (s.rev !== 0) throw conflictError(); // revision بدون نگهبان: تعارض (A9)
+      return 0;
+    }
+    if (guard.phase === "final") {
+      if (s.text !== null && s.rev === guard.rev && h === guard.stateHash) return guard.rev;
+      throw conflictError();
+    }
+    if (s.text !== null && s.rev === guard.rev && h === guard.stateHash) {
+      await writeGuard({ rev: guard.rev, prevRev: guard.prevRev, prevHash: guard.prevHash, stateHash: guard.stateHash, phase: "final" });
+      return guard.rev;
+    }
+    const prevMatches = (s.text === null && guard.prevHash === null) || (s.text !== null && h === guard.prevHash);
+    if (prevMatches) {
+      await restorePrevGuard(guard.prevHash, guard.prevRev);
+      return guard.prevRev;
+    }
+    throw conflictError();
+  }
+
+  // ساختار سفارش‌ها: هر سفارش با orderUid فقط با همان uid می‌ماند و uid تکراری پذیرفته نیست.
+  // بازگردانی/جابه‌جایی (allowRemoval) می‌تواند سفارش‌های دارای uid را از state حذف کند.
+  function assertOrderIdentity(curText, obj, allowRemoval) {
+    const next = Array.isArray(obj.orders) ? obj.orders : [];
+    const nextUids = next.filter((o) => o && typeof o.orderUid === "string").map((o) => o.orderUid);
+    if (new Set(nextUids).size !== nextUids.length) throw invariantError("uid_duplicate");
+    if (allowRemoval) return;
+    const prev = tryParse(curText);
+    const prevList = prev && Array.isArray(prev.orders) ? prev.orders : [];
+    for (const o of prevList) {
+      if (o && typeof o.orderUid === "string" && !nextUids.includes(o.orderUid)) throw invariantError("uid_removed");
+    }
+  }
+
+  // تنها مسیر نوشتن حالت دائمی. فقط داخل runWrite صدا زده می‌شود.
+  async function commitLocked(obj, opts = {}) {
+    if (conflict) throw conflictError();
+    let rev;
+    try {
+      rev = await reconcileLocked();
+    } catch (err) {
+      conflict = true;
+      throw err;
+    }
+    if (knownRev !== rev) { conflict = true; throw conflictError(); }
+    const cur = await storedState();
+    if (cur.text !== null) assertOrderIdentity(cur.text, obj, Boolean(opts.allowUidRemoval));
+    const next = rev + 1;
+    const text = JSON.stringify({ ...obj, rev: next });
+    await protocolWrite(text, cur.text, rev, next);
+    knownRev = next;
+    return next;
+  }
+
+  async function protocolWrite(text, prevText, prevRev, next) {
+    const prevEnv = storage.getItem(V3_KEY); // بایت‌به‌بایت برای برگشت دقیق
+    const H = await digestText(text);
+    const prevHash = prevText === null ? null : await digestText(prevText);
+    await writeGuard({ rev: next, prevRev, prevHash, stateHash: H, phase: "pending" }); // W1
+    try {
+      storage.setItem(V3_KEY, await seal(text)); // W2
+      if ((await open(storage.getItem(V3_KEY))) !== text) throw new Error("بازخوانی پس از نوشتن تأیید نشد");
+    } catch (err) {
+      // تطابق دقیق متن نوشته‌شده، و فقط همان، نوشتن را موفق می‌کند؛ در غیر این صورت حالت قبلی بایت‌به‌بایت برمی‌گردد
+      let adopted = false;
+      try {
+        const env = storage.getItem(V3_KEY);
+        adopted = env !== null && (await open(env)) === text;
+      } catch (e) { adopted = false; }
+      if (!adopted) {
+        try {
+          if (storage.getItem(V3_KEY) !== prevEnv) {
+            if (prevEnv === null) storage.removeItem(V3_KEY);
+            else storage.setItem(V3_KEY, prevEnv);
+          }
+          await restorePrevGuard(prevHash, prevRev);
+        } catch (rbErr) {
+          // برگشت ممکن نشد: این تب دیگر نباید بنویسد؛ reconcile بعد از بارگذاری مجدد وضعیت را معلوم می‌کند
+          conflict = true;
+          throw conflictError();
+        }
+        throw err;
+      }
+    }
+    try {
+      await writeGuard({ rev: next, prevRev, prevHash, stateHash: H, phase: "final" }); // W3
+    } catch (err) {
+      // حالت نوشته شده است؛ نگهبان pending می‌ماند و reconcile بعدی آن را نهایی می‌کند
+    }
+  }
+
+  function writable() {
+    return isReady() && busyOps === 0 && !conflict && status.persistent;
+  }
+
+  // نوشتن غیرهمزمان با نتیجه‌ی واقعی: true فقط وقتی داده با بازخوانی تأیید شده است
+  function saveAsync(state) {
+    if (!isReady() || busyOps > 0) return Promise.resolve(false);
+    if (!status.persistent) { status.sessionDirty = true; emit(); return Promise.resolve(true); } // حالت فقط‌نشست
+    if (conflict) { lastError = conflictError().message; emit(); return Promise.resolve(false); }
     const text = JSON.stringify(state);
     const myGen = generation;
     pending += 1;
     emit();
-    chain = chain
-      .then(async () => {
-        if (myGen !== generation) return; // صفحه‌ی قبلی بسته شده: نوشتن ناتمام نباید انجام شود
-        const env = await seal(text);
-        if (myGen !== generation) return;
-        storage.setItem(V3_KEY, env); // یک فراخوانی همزمان؛ یا کاملاً نوشته می‌شود یا اصلاً
-        const back = await open(storage.getItem(V3_KEY));
-        if (back !== text) throw new Error("بازخوانی پس از نوشتن تأیید نشد");
+    // همه‌ی به‌روزرسانی‌های وضعیت داخل همین کار انجام می‌شود، تا flush() پس از resolve شدن همه‌چیز را ببیند
+    let ran = false;
+    return runWrite(async () => {
+      ran = true;
+      try {
+        if (myGen !== generation) return false;
+        await commitLocked(JSON.parse(text));
         if (myGen === generation) { lastError = null; lastSavedAt = Date.now(); }
-      })
-      .catch((err) => {
+        return true;
+      } catch (err) {
         if (myGen === generation) lastError = "ذخیره نشد: " + (err && err.message ? err.message : "خطای ناشناخته");
         onError(err);
-      })
-      .finally(() => { if (myGen === generation) { pending -= 1; emit(); } });
+        return false;
+      } finally {
+        if (myGen === generation) { pending -= 1; emit(); }
+      }
+    }).catch((err) => {
+      // قفل در دسترس نبود: کار اجرا نشد و شمارنده باید پایین بیاید
+      if (!ran) {
+        if (myGen === generation) { pending -= 1; lastError = "ذخیره نشد: " + (err && err.message ? err.message : "خطای ناشناخته"); emit(); }
+      }
+      return false;
+    });
+  }
+
+  // سازگاری با فراخوانی‌های قبلی: true یعنی نوشتن پذیرفته شد (نتیجه‌ی واقعی از saveAsync/flush)
+  function save(state) {
+    if (!isReady()) return false;
+    if (busyOps > 0) return false;
+    if (!status.persistent) { status.sessionDirty = true; return true; }
+    if (conflict) return false;
+    saveAsync(state);
     return true;
   }
 
-  /**
-   * نوشتن که نتیجه‌اش را برمی‌گرداند؛ برای جاهایی که تا تأیید نوشتن نباید داده‌ی جدید در صفحه بماند (مثلاً مهاجرت).
-   * true فقط وقتی است که داده روی دیسک رمزشده و بازخوانی‌شده تأیید شده باشد. در غیر این صورت false و داده‌ی قبلی سر جایش است.
-   */
+  // برای مسیرهایی که تا تأیید نوشتن داده‌ی جدید نباید در صفحه بماند (مثلاً ثبت سفارش با عکس)
   function saveConfirmed(state) {
-    if (!isReady() || busyOps > 0 || !status.persistent) return Promise.resolve(false);
-    const text = JSON.stringify(state);
-    const myGen = generation;
-    const job = chain.then(async () => {
-      if (myGen !== generation) throw new Error("صفحه‌ی قبلی بسته شده است");
-      const env = await seal(text);
-      storage.setItem(V3_KEY, env);
-      const back = await open(storage.getItem(V3_KEY));
-      if (back !== text) throw new Error("بازخوانی پس از نوشتن تأیید نشد");
-    });
-    chain = job.catch(() => {}); // زنجیره‌ی نوشتن‌ها نباید بعد از یک خطا از کار بیفتد
-    return job.then(
-      () => { if (myGen === generation) { lastError = null; lastSavedAt = Date.now(); emit(); } return true; },
-      (err) => {
-        if (myGen === generation) lastError = "ذخیره نشد: " + (err && err.message ? err.message : "خطای ناشناخته");
-        emit();
-        return false;
-      },
-    );
+    if (!isReady() || busyOps > 0 || !status.persistent || conflict) return Promise.resolve(false);
+    return saveAsync(state);
+  }
+
+  // نشانه‌ی کوچک غیررمزی (مثل نشانه‌ی مهاجرت): زیر همان قفل و با بازخوانی
+  function setAuxMarker(key, text) {
+    if (typeof key !== "string" || key.indexOf("dokhtyar.") !== 0) return Promise.resolve(false);
+    return runWrite(async () => {
+      storage.setItem(key, String(text));
+      return storage.getItem(key) === String(text);
+    }).catch(() => false);
   }
 
   // فهرست نسخه‌های پیش از مهاجرت (بدون رمزگشایی). کلیدها با زمان ساخت مرتب‌اند.
@@ -450,7 +669,7 @@
   function pendingCount() { return pending; }
 
   function writeStatus() {
-    const state = !status.persistent ? "session"
+    const state = conflict ? "error" : !status.persistent ? "session"
       : busyOps > 0 ? "busy"
       : pending > 0 ? "saving"
       : lastError ? "error"
@@ -486,16 +705,11 @@
     customers: s.customers.length, orders: s.orders.length, staff: s.staff.length, transactions: s.transactions.length,
   });
 
-  // زنجیره‌ی نوشتن را دنبال می‌کند؛ تا پایان عملیات، نوشتن معمولی پذیرفته نمی‌شود
+  // عملیات بازیابی/جابه‌جایی/حذف: زیر قفل، و تا پایان آن نوشتن معمولی پذیرفته نمی‌شود
   function enqueue(fn) {
     busyOps += 1;
     emit();
-    // شمارنده پیش از برگشتن نتیجه به فراخواننده پایین می‌آید، پس وضعیت «بازیابی» نمی‌ماند
-    const run = chain.then(async () => {
-      try { return await fn(); } finally { busyOps -= 1; emit(); }
-    });
-    chain = run.catch(() => {});
-    return run;
+    return runWrite(fn).finally(() => { busyOps -= 1; emit(); });
   }
 
   // برای نمایش در پنل بازیابی: داده‌ی فعلی و داده‌ی نسخه‌ی قدیمی، هر دو با شمارش
@@ -523,10 +737,9 @@
    * فراخواننده باید پیش از این بررسی کند که پشتیبان قبلی نیست و وضعیت persistent و آماده است.
    */
   async function replaceWithBackup(clean) {
-    const expected = JSON.stringify(clean);
     const v3Before = storage.getItem(V3_KEY);
     const currentText = v3Before === null ? null : await open(v3Before);
-    // پشتیبان قبلی (اگر بود) در هر حال حفظ می‌شود: برگشت آن را به مقدار پیش از این عملیات برمی‌گرداند و هرگز حذفش نمی‌کند
+    // پشتیبان قبلی (اگر بود) در هر حال حفظ می‌شود: هرگز حذف نمی‌شود، فقط در صورت شکست به مقدار قبل برمی‌گردد
     const backupBefore = storage.getItem(BACKUP_KEY);
     let backupWritten = false;
     try {
@@ -535,12 +748,10 @@
         storage.setItem(BACKUP_KEY, await seal(currentText, BACKUP_AAD, false));
         if ((await open(storage.getItem(BACKUP_KEY), BACKUP_AAD)) !== currentText) throw new Error("بازخوانی پشتیبان تأیید نشد");
       }
-      storage.setItem(V3_KEY, await seal(expected));
-      if ((await open(storage.getItem(V3_KEY))) !== expected) throw new Error("بازخوانی داده‌ی بازیابی‌شده تأیید نشد");
+      // داده‌ی بازگردانی‌شده revision تازه می‌گیرد؛ revision خود پشتیبان هرگز جایگزین نمی‌شود
+      await commitLocked(clean, { allowUidRemoval: true });
     } catch (err) {
       try {
-        if (v3Before === null) storage.removeItem(V3_KEY);
-        else storage.setItem(V3_KEY, v3Before);
         if (backupWritten) {
           if (backupBefore === null) storage.removeItem(BACKUP_KEY);
           else storage.setItem(BACKUP_KEY, backupBefore);
@@ -604,7 +815,18 @@
     if (tryParse(v3Res.text) === null) return { state: "S6" }; // همان مسیر قفل init: ساختار خراب
     if (bakRes.text === undefined) return { state: bakDefinite ? "S4" : "S5" };
     const v3Counts = countsOfText(v3Res.text);
-    return { state: bakRes.text === v3Res.text ? "S1" : "S2", v3Counts, bakCounts };
+    // مقایسه‌ی داده بدون revision: revision متن V3 با هر نوشتن عوض می‌شود و پشتیبان revision قدیمی خود را نگه می‌دارد
+    return { state: sameDataText(bakRes.text, v3Res.text) ? "S1" : "S2", v3Counts, bakCounts };
+  }
+
+  function sameDataText(a, b) {
+    if (a === b) return true;
+    const pa = tryParse(a);
+    const pb = tryParse(b);
+    if (pa === null || pb === null) return false;
+    delete pa.rev;
+    delete pb.rev;
+    return JSON.stringify(pa) === JSON.stringify(pb);
   }
 
   const GATE_TEXT = {
@@ -850,7 +1072,8 @@
    * پس از نوشتن، بازخوانی و رمزگشایی و مقایسه با متن فعلی انجام می‌شود. اگر تأیید نشود، همین کلید تازه برداشته می‌شود
    * (این کپی تازه است و داده‌ی کاربر نیست). کلیدهای قبلی هرگز لمس نمی‌شوند.
    */
-  async function snapshotBeforeMigration(tag) {
+  function snapshotBeforeMigration(tag) {
+    return runWrite(async () => {
     if (!isReady() || !status.persistent) throw new Error("ذخیره‌ی دائمی فعال نیست؛ مهاجرت انجام نشد");
     const v3 = storage.getItem(V3_KEY);
     if (v3 === null) throw new Error("داده‌ی رمزشده‌ی فعلی وجود ندارد؛ مهاجرت انجام نشد");
@@ -865,6 +1088,7 @@
       throw new Error("بازخوانی پشتیبان مهاجرت تأیید نشد؛ مهاجرت انجام نشد و داده تغییر نکرد");
     }
     return { key, chars: text.length };
+    });
   }
 
   /**
@@ -885,41 +1109,37 @@
   // جابه‌جایی داده‌ی اصلی و پشتیبان؛ هیچ‌چیز حذف نمی‌شود و تکرار آن برگشت است
   function swapWithBackup() {
     return enqueue(async () => {
-      if (!status.ready || status.locked || !status.persistent) throw new Error("جابه‌جایی در این حالت ممکن نیست");
+      if (!status.ready || status.locked || !status.persistent || conflict) throw new Error("جابه‌جایی در این حالت ممکن نیست");
       const bak = storage.getItem(BACKUP_KEY);
       if (bak === null) throw new Error("پشتیبانی برای جابه‌جایی وجود ندارد");
-      const curEnv = storage.getItem(V3_KEY);
-      const curText = await open(curEnv);
+      const curText = await open(storage.getItem(V3_KEY));
       const bakText = await open(bak, BACKUP_AAD);
       const restored = tryParse(bakText);
       if (!restored) throw new Error("پشتیبان خراب است؛ هیچ‌چیز تغییر نکرد");
       const clean = sanitize(restored);
-      // مرحله‌ها به‌گونه‌ای‌اند که هر دو داده همیشه در حداقل یک انبار باشند:
-      // ۱) داده‌ی فعلی به انبار موقت؛ ۲) اصلی ← پشتیبان؛ ۳) پشتیبان ← داده‌ی فعلی.
-      // برگشت: اول پشتیبان (که داده‌ی فعلی را هنوز در موقت دارد)، سپس اصلی. انبار موقت تا پایان حذف نمی‌شود.
-      // step: آخرین نوشتنی که شروع شده (پیش از بازخوانی تأیید)؛ برگشت باید همان را جبران کند
-      let step = 0;
+      // ترتیب حفظ‌کننده‌ی داده: ۱) داده‌ی فعلی در انبار موقت؛ ۲) داده‌ی پشتیبان به اصلی (با revision تازه)؛
+      // ۳) پشتیبان ← داده‌ی فعلی. هر داده در هر لحظه حداقل در یک انبار است.
+      let touchedSwap = false;
+      let committed = false;
       try {
+        touchedSwap = true;
         storage.setItem(SWAP_KEY, await seal(curText, SWAP_AAD));
-        step = 1;
         if ((await open(storage.getItem(SWAP_KEY), SWAP_AAD)) !== curText) throw new Error("بازخوانی تأیید نشد");
-        storage.setItem(V3_KEY, await seal(bakText));
-        step = 2;
-        if ((await open(storage.getItem(V3_KEY))) !== bakText) throw new Error("بازخوانی تأیید نشد");
+        await commitLocked(clean, { allowUidRemoval: true });
+        committed = true;
         storage.setItem(BACKUP_KEY, await seal(curText, BACKUP_AAD, false));
-        step = 3;
         if ((await open(storage.getItem(BACKUP_KEY), BACKUP_AAD)) !== curText) throw new Error("بازخوانی تأیید نشد");
       } catch (err) {
-        try {
-          if (step >= 3) storage.setItem(BACKUP_KEY, bak);
-          if (step >= 2) storage.setItem(V3_KEY, curEnv);
-          storage.removeItem(SWAP_KEY); // فقط وقتی همه‌ی داده‌ها در اصلی و پشتیبان برگشته‌اند
-        } catch (rbErr) {
-          throw new Error("جابه‌جایی انجام نشد و برگشت کامل نشد؛ داده‌ی فعلی در انبار موقت «" + SWAP_KEY + "» نگه داشته شده و نباید حذف شود (" + err.message + ")");
+        if (!committed) {
+          // اصلی و پشتیبان دست‌نخورده‌اند؛ فقط انبار موقت برداشته می‌شود
+          try { if (touchedSwap) storage.removeItem(SWAP_KEY); } catch (rbErr) {
+            throw new Error("جابه‌جایی انجام نشد و انبار موقت «" + SWAP_KEY + "» پاک نشد؛ داده‌ی فعلی در آن نگه داشته شده است (" + err.message + ")");
+          }
+          throw new Error("جابه‌جایی انجام نشد و داده‌ی فعلی دست‌نخورده است (" + err.message + ")");
         }
-        throw new Error("جابه‌جایی انجام نشد و داده‌ی فعلی دست‌نخورده است (" + err.message + ")");
+        // اصلی ← پشتیبان شده، ولی پشتیبان به‌روز نشده: داده‌ی فعلی در انبار موقت می‌ماند و نباید حذف شود
+        throw new Error("جابه‌جایی کامل نشد؛ داده‌ی قبلی در انبار موقت «" + SWAP_KEY + "» نگه داشته شده و نباید حذف شود (" + err.message + ")");
       }
-      // داده‌ها پیش‌تر تأیید شده‌اند؛ اگر پاک‌کردن انبار موقت نشد، نسخه‌ی اضافه‌ی داده‌ی فعلی می‌ماند و بی‌ضرر است
       try { storage.removeItem(SWAP_KEY); } catch (e) { /* بی‌ضرر */ }
       apply(clean);
       lastError = null; lastSavedAt = Date.now();
@@ -941,19 +1161,24 @@
    * حذف فقط پاکت رمزشده‌ی ناخوانا. داده‌ی قابل‌خواندن، نسخه‌ی ساده و کلید حذف نمی‌شوند.
    * پیش از حذف دوباره بررسی می‌شود که پاکت واقعاً ناخواناست.
    */
-  async function deleteUnreadable() {
-    const v3 = storage.getItem(V3_KEY);
-    if (v3 === null) throw new Error("داده‌ی رمزشده‌ای برای حذف وجود ندارد");
-    try {
-      await open(v3);
-      throw new Error("این داده قابل‌خواندن است و حذف نمی‌شود");
-    } catch (err) {
-      if (VAULT_CODES.includes(err.code)) throw new Error("دسترسی به کلید مرورگر برقرار نیست؛ هیچ‌چیز حذف نشد");
-      if (!UNREADABLE.includes(err.code)) throw err;
-    }
-    storage.removeItem(V3_KEY);
-    status = freshStatus();
-    return true;
+  function deleteUnreadable() {
+    return runWrite(async () => {
+      const v3 = storage.getItem(V3_KEY);
+      if (v3 === null) throw new Error("داده‌ی رمزشده‌ای برای حذف وجود ندارد");
+      try {
+        await open(v3);
+        throw new Error("این داده قابل‌خواندن است و حذف نمی‌شود");
+      } catch (err) {
+        if (VAULT_CODES.includes(err.code)) throw new Error("دسترسی به کلید مرورگر برقرار نیست؛ هیچ‌چیز حذف نشد");
+        if (!UNREADABLE.includes(err.code)) throw err;
+      }
+      storage.removeItem(V3_KEY);
+      storage.removeItem(GUARD_KEY); // نگهبان همراه داده‌ی حذف‌شده؛ وگرنه شروع بعدی تعارض می‌دید
+      knownRev = null;
+      conflict = false;
+      status = freshStatus();
+      return true;
+    });
   }
 
   // فقط برای آزمون‌ها: پاک کردن کلید حافظه‌ای و کش، و شبیه‌سازی از دست رفتن کلید
@@ -961,7 +1186,7 @@
     dropKey() { memoryKeyRecord = null; keyCache = null; },
     setFailProcessing(on) { failProcessingForTest = Boolean(on); },
     hasKey() { return memoryKeyRecord !== null; }, // برای اثبات اینکه هیچ کلیدی ساخته نشده
-    // فقط آزمون: کلید خام ثابت برای بررسی سازگاری پاکت‌های قدیمی (فیکسچر طلایی)
+    // فقط آزمون: کلید خام ثابت برای بررسی سازگاری پاکت‌های قدیمی (فیکسچر طلایی) و شبیه‌سازی چند تب با یک کلید
     async setRawKey(bytes) {
       const key = await subtle().importKey("raw", bytes, "AES-GCM", false, ["encrypt", "decrypt"]);
       memoryKeyRecord = { id: KEY_ID, key, createdAt: Date.now() };
@@ -969,6 +1194,9 @@
     },
     setVaultFailure(on) { failVault = Boolean(on); keyCache = null; },
     setVaultMode(mode) { vaultMode = mode; },
+    setLocks(l) { locksOverride = l; }, // undefined = navigator.locks واقعی؛ null = بدون Web Locks
+    knownRev() { return knownRev; },
+    conflictFlag() { return conflict; },
     openAny: (env, aad) => open(env, aad), // فقط برای بررسی پشتیبان در آزمون‌ها
     // شبیه‌سازی بارگذاری مجدد صفحه: کلید (که در IndexedDB است) می‌ماند، کش و صف نوشتن پاک می‌شود.
     // نسل جدید: نوشتن‌های صفِ صفحه‌ی قبلی انجام نمی‌شوند؛ حالت‌های آزمون به پیش‌فرض برمی‌گردند
@@ -976,18 +1204,19 @@
       generation += 1; pending = 0; busyOps = 0; failVault = false; vaultMode = DEFAULT_VAULT_MODE; keyCache = null;
       chain = Promise.resolve(); status = freshStatus(); lastSavedAt = null; lastError = null; listeners = new Set();
       persistInfo = { checked: false, supported: false, persisted: false };
+      knownRev = null; conflict = false;
     },
   };
 
   root.LocalStore = {
-    init, save, isReady, getStatus, readPlain, deleteUnreadable, flush: () => chain, pendingCount,
+    init, save, saveAsync, isReady, getStatus, readPlain, deleteUnreadable, flush: () => chain, pendingCount,
     markBackupDone, backupReminderState, META_KEY,
     requestPersistence, getPersistence,
     recoveryInfo, importLegacy, swapWithBackup, restoreBackup, restoreBlockedReason, restoreGate, subscribe, getWriteStatus: writeStatus,
-    snapshotBeforeMigration, restoreFromSnapshot, saveConfirmed, listSnapshots, snapshotSummary, SNAP_PREFIX,
+    snapshotBeforeMigration, restoreFromSnapshot, saveConfirmed, setAuxMarker, listSnapshots, snapshotSummary, SNAP_PREFIX,
     backupState, sha256Hex, pendingReleasePrepare, registerPendingRelease, verifyPendingRelease,
     releasePendingBackup, cancelPendingRelease, pendingReleaseStatus, revokePendingVerification,
     sealBytes, openBytes,
-    V2_KEY, V3_KEY, BACKUP_KEY, SWAP_KEY, PENDING_KEY, PENDING_AAD, UNREADABLE, testing,
+    V2_KEY, V3_KEY, BACKUP_KEY, SWAP_KEY, PENDING_KEY, PENDING_AAD, GUARD_KEY, GUARD_AAD, UNREADABLE, testing,
   };
 })(typeof window !== "undefined" ? window : globalThis);
