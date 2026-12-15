@@ -1418,6 +1418,7 @@ function openModal(which) {
 }
 
 function closeModal() {
+  clearOrderPhotoDrafts();
   $("#modalBackdrop").classList.remove("open");
   $$(".modal").forEach((m) => {
     m.classList.remove("show");
@@ -1488,7 +1489,7 @@ async function submitOrder(e) {
   // نام فقط برای یافتن مشتری در لحظه‌ی ثبت است؛ سفارش به شناسه‌ی او وصل می‌شود
   const link = CustomerLink.resolveCustomerForOrder(state, customerName, () => Sync.uuid());
   if (link.error) { toast(link.error); return; }
-  state.orders.unshift({
+  const order = {
     id: nextOrderId(),
     customerId: link.customer.id,
     customer: link.customer.name,
@@ -1498,12 +1499,271 @@ async function submitOrder(e) {
     due: dueText,
     status,
     price,
+  };
+  // بدون عکس و بدون بخش عکس (اسکریپت‌ها نیامده‌اند): رفتار قبلی؛ در غیر این صورت بررسی عکس باقی‌مانده هم انجام می‌شود
+  if (orderPhotoDrafts.length === 0 && !orderPhotosEnabled()) {
+    state.orders.unshift(order);
+    persist();
+    closeModal();
+    go("orders");
+    renderDashboard();
+    toast("سفارش جدید با موفقیت ثبت شد.");
+    return;
+  }
+  return submitOrderWithPhotos(order);
+}
+
+/* ---------- عکس‌های فرم سفارش (PR C، فقط حالت محلی) ---------- */
+const ORDER_PHOTO_MAX = 5;
+let orderPhotoDrafts = []; // {key, bytes, url}: هنوز ذخیره نشده‌اند
+let orderPhotoBusy = 0; // پردازش‌های در حال اجرا؛ هر کدام یک جای ظرفیت را رزرو می‌کند
+let orderPhotoSession = 0; // با هر بستن فرم بالا می‌رود تا نتیجه‌ی پردازش‌های دیرهنگام دور ریخته شود
+let orderPhotoSeq = 0;
+let orderSubmitting = false;
+
+function orderPhotosEnabled() {
+  return !REMOTE && typeof PhotoStore === "object" && typeof ImagePrep === "object" && typeof OrderPhotos === "object";
+}
+
+function setOrderPhotoMsg(text, isError = false) {
+  const el = $("#orderPhotoMsg");
+  el.textContent = text || "";
+  el.dataset.error = isError ? "true" : "false";
+}
+
+// آزادسازی: هر پیش‌نمایش URL موقت خودش را دارد که باید revoke شود
+function clearOrderPhotoDrafts() {
+  orderPhotoSession += 1;
+  orderPhotoDrafts.forEach((d) => URL.revokeObjectURL(d.url));
+  orderPhotoDrafts = [];
+  orderPhotoBusy = 0;
+  setOrderPhotoMsg("");
+  hideLeftover();
+  renderOrderPhotos();
+}
+
+function renderOrderPhotos() {
+  const grid = $("#orderPhotoGrid");
+  const room = OrderPhotos ? OrderPhotos.capacity(orderPhotoDrafts.length + orderPhotoBusy, ORDER_PHOTO_MAX) : 0;
+  $("#orderPhotoCount").textContent = `${toFaDigits(orderPhotoDrafts.length)} از ${toFaDigits(ORDER_PHOTO_MAX)}`;
+  $("#orderPhotoRoom").textContent = orderPhotoBusy
+    ? "در حال پردازش…"
+    : (room ? `ظرفیت باقی‌مانده: ${toFaDigits(room)}` : "ظرفیت پر است");
+  grid.innerHTML = "";
+  orderPhotoDrafts.forEach((d, i) => {
+    const li = document.createElement("li");
+    li.className = "photo-item";
+    const img = document.createElement("img");
+    img.src = d.url;
+    img.alt = `عکس ${toFaDigits(i + 1)}`;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "photo-remove";
+    btn.dataset.removePhoto = d.key;
+    btn.setAttribute("aria-label", `حذف عکس ${toFaDigits(i + 1)}`);
+    btn.textContent = "×";
+    li.append(img, btn);
+    grid.append(li);
   });
-  persist();
-  closeModal();
-  go("orders");
-  renderDashboard();
-  toast("سفارش جدید با موفقیت ثبت شد.");
+  for (let i = 0; i < orderPhotoBusy; i += 1) {
+    const li = document.createElement("li");
+    li.className = "photo-item";
+    li.textContent = "…";
+    grid.append(li);
+  }
+  grid.hidden = orderPhotoDrafts.length + orderPhotoBusy === 0;
+}
+
+// افزودن از دستگاه: پردازش یکی‌یکی؛ ظرفیت قبل از پردازش رزرو می‌شود
+async function addOrderPhotos(fileList) {
+  const files = Array.from(fileList || []);
+  $("#orderPhotoInput").value = "";
+  if (!orderPhotosEnabled() || files.length === 0) return;
+  const room = OrderPhotos.capacity(orderPhotoDrafts.length + orderPhotoBusy, ORDER_PHOTO_MAX);
+  if (room === 0) { setOrderPhotoMsg(OrderPhotos.messageFor("too_many"), true); return; }
+  const accepted = files.slice(0, room);
+  if (files.length > room) {
+    setOrderPhotoMsg(`فقط ${toFaDigits(room)} عکس دیگر جا دارد؛ ${toFaDigits(files.length - room)} عکس کنار گذاشته شد.`, true);
+  } else {
+    setOrderPhotoMsg("");
+  }
+  const session = orderPhotoSession;
+  for (const file of accepted) {
+    orderPhotoBusy += 1;
+    renderOrderPhotos();
+    try {
+      const out = await ImagePrep.prepareImage(file);
+      if (session !== orderPhotoSession) continue; // فرم بسته شده؛ نتیجه دور ریخته می‌شود
+      orderPhotoSeq += 1;
+      orderPhotoDrafts.push({
+        key: "d" + orderPhotoSeq,
+        bytes: out.bytes,
+        url: URL.createObjectURL(new Blob([out.bytes], { type: out.mime })),
+      });
+    } catch (err) {
+      if (session === orderPhotoSession) {
+        setOrderPhotoMsg(`«${file.name}»: ${OrderPhotos.messageFor(err && err.code, ImagePrep.MESSAGES)}`, true);
+      }
+    } finally {
+      if (session === orderPhotoSession) orderPhotoBusy -= 1;
+      renderOrderPhotos();
+    }
+  }
+}
+
+// حذف پیش از ثبت: عکس هنوز در Photo Store نیست، پس فقط پیش‌نمایش آزاد می‌شود
+function removeOrderPhoto(key) {
+  const d = orderPhotoDrafts.find((x) => x.key === key);
+  if (!d) return;
+  URL.revokeObjectURL(d.url);
+  orderPhotoDrafts = orderPhotoDrafts.filter((x) => x !== d);
+  setOrderPhotoMsg("");
+  renderOrderPhotos();
+}
+
+// ثبت سفارش همراه عکس؛ ترتیب و برگرداندن ثبت در order-photos.js است
+async function submitOrderWithPhotos(order) {
+  if (orderPhotoBusy > 0) { toast("پردازش عکس‌ها هنوز تمام نشده است."); return; }
+  if (orderSubmitting || orderCleanupBusy) return;
+  orderSubmitting = true;
+  setOrderPhotoMsg("");
+  try {
+    const count = orderPhotoDrafts.length;
+    // ثبت زیر قفل مشترک بین تب‌ها اجرا می‌شود تا پاک‌سازی همزمان در تب دیگر عکس‌های در حال ثبت را حذف نکند
+    const res = await OrderPhotos.withLock(navigator.locks, () => OrderPhotos.saveOrderWithPhotos({
+      orderId: order.id,
+      photos: orderPhotoDrafts.map((d) => d.bytes),
+      PhotoStore,
+      commitOrder: async () => {
+        state.orders.unshift(order);
+        // بدون عکس: همان نوشتن قبلی (persist با هشدار). saveConfirmed در حالت فقط‌نشست false می‌دهد و نباید سفارش عادی را برگرداند.
+        if (count === 0) { persist(); return true; }
+        const ok = await LocalStore.saveConfirmed(state);
+        if (!ok) {
+          const i = state.orders.indexOf(order);
+          if (i >= 0) state.orders.splice(i, 1);
+        }
+        return ok;
+      },
+    }));
+    if (!res.ok) {
+      let text = res.message;
+      if (res.code === "leftover") {
+        // شماره‌ای که سفارش معتبر دارد با عکس یتیم فرق دارد: برای اولی فقط تازه‌سازی پیشنهاد می‌شود
+        const ex = await OrderPhotos.explainLeftover({ orderId: order.id, PhotoStore, loadKnownIds: knownOrderIdsVerified });
+        text = ex.message;
+        if (ex.kind === "id_taken") showStaleOrderNumber(order.id);
+        else showLeftover(order.id);
+      }
+      setOrderPhotoMsg(text, true);
+      toast(text);
+      return;
+    }
+    hideLeftover();
+    closeModal();
+    go("orders");
+    renderDashboard();
+    toast(count ? `سفارش جدید با ${toFaDigits(count)} عکس ثبت شد.` : "سفارش جدید با موفقیت ثبت شد.");
+  } finally {
+    orderSubmitting = false;
+  }
+}
+
+/* ---------- پاک‌سازی عکس باقی‌مانده‌ی یک شماره‌ی سفارش (فقط با تأیید کاربر) ---------- */
+let leftoverOrderId = null; // شماره‌ای که ثبتش به دلیل عکس باقی‌مانده متوقف شده
+let orderCleanupBusy = false;
+
+// شماره‌های همه‌ی سفارش‌ها (فعال و حذف‌شده) از ذخیره‌ی تأییدشده. null یعنی داده کامل و معتبر نیست.
+async function knownOrderIdsVerified() {
+  const st = LocalStore.getStatus();
+  if (!LocalStore.isReady() || st.locked || !st.persistent || LocalStore.pendingCount() > 0 || migrationBlocked()) return null;
+  const stored = await LocalStore.readPlain().catch(() => null);
+  if (!stored || !Array.isArray(stored.orders)) return null;
+  const ids = new Set();
+  for (const o of stored.orders) if (o && typeof o.id === "string") ids.add(o.id);
+  // شماره‌های این تب هم اضافه می‌شوند؛ اضافه‌شدن فقط ایمنی را بیشتر می‌کند
+  for (const o of state.orders) if (o && typeof o.id === "string") ids.add(o.id);
+  return ids;
+}
+
+function formatSizeFa(bytes) {
+  if (bytes >= 1024 * 1024) return toFaDigits((bytes / (1024 * 1024)).toFixed(1)).replace(".", "٫") + " مگابایت";
+  return toFaDigits(String(Math.max(1, Math.round(bytes / 1024)))) + " کیلوبایت";
+}
+
+function showLeftover(orderId) {
+  leftoverOrderId = orderId;
+  $("#orderLeftoverText").textContent = `برای شماره‌ی ${orderId} از یک ثبت قبلی عکس باقی مانده است و سفارش با آن شماره ثبت نمی‌شود.`;
+  $("#leftoverReviewBtn").hidden = false;
+  $("#leftoverConfirmBox").hidden = true;
+  $("#staleReloadBtn").hidden = true;
+  $("#orderLeftover").hidden = false;
+}
+
+// شماره‌ای که سفارش معتبر دارد: پاک‌سازی ممکن نیست؛ فقط تازه‌سازی صفحه راه درست است
+function showStaleOrderNumber(orderId) {
+  leftoverOrderId = null;
+  $("#orderLeftoverText").textContent = `شماره‌ی ${orderId} قبلاً برای یک سفارش دیگر در این مرورگر استفاده شده است. عکس‌ها و سفارش شما هنوز ثبت نشده‌اند.`;
+  $("#leftoverReviewBtn").hidden = true;
+  $("#leftoverConfirmBox").hidden = true;
+  $("#staleReloadBtn").hidden = false;
+  $("#orderLeftover").hidden = false;
+}
+
+// تازه‌سازی فقط با تأیید کاربر؛ اگر عکس انتخاب‌شده دارد، صریح گفته می‌شود که پاک می‌شود
+function reloadForStaleOrderNumber() {
+  const n = orderPhotoDrafts.length;
+  if (n > 0 && !confirm(`با تازه‌سازی صفحه، ${toFaDigits(n)} عکس انتخاب‌شده‌ی این فرم پاک می‌شود. ادامه می‌دهید؟`)) return;
+  location.reload();
+}
+
+function hideLeftover() {
+  leftoverOrderId = null;
+  const box = $("#orderLeftover");
+  if (box) box.hidden = true;
+  const confirmBox = $("#leftoverConfirmBox");
+  if (confirmBox) confirmBox.hidden = true;
+}
+
+// مرحله‌ی اول: فقط نمایش تعداد و حجم؛ چیزی حذف نمی‌شود
+async function reviewLeftover() {
+  if (!leftoverOrderId || orderCleanupBusy || orderSubmitting) return;
+  orderCleanupBusy = true;
+  try {
+    const r = await OrderPhotos.inspectLeftover({ orderId: leftoverOrderId, PhotoStore, loadKnownIds: knownOrderIdsVerified });
+    if (!r.ok) {
+      setOrderPhotoMsg(r.message, true);
+      if (r.code === "order_exists") showStaleOrderNumber(leftoverOrderId);
+      else if (r.code === "none") hideLeftover();
+      return;
+    }
+    $("#leftoverInfo").textContent = `${toFaDigits(r.count)} عکس با حجم ${formatSizeFa(r.bytes)} از ثبت قبلی برای شماره‌ی ${leftoverOrderId} مانده است. با تأیید، فقط همین عکس‌ها حذف می‌شوند؛ سفارش‌ها و عکس‌های دیگر تغییری نمی‌کنند.`;
+    $("#leftoverConfirmBox").hidden = false;
+    setOrderPhotoMsg("");
+  } finally {
+    orderCleanupBusy = false;
+  }
+}
+
+// مرحله‌ی دوم، فقط با تأیید صریح: حذف در یک تراکنش و زیر قفل مشترک
+async function confirmLeftoverCleanup() {
+  if (!leftoverOrderId || orderCleanupBusy || orderSubmitting) return;
+  orderCleanupBusy = true;
+  const id = leftoverOrderId;
+  try {
+    const r = await OrderPhotos.clearLeftover({ orderId: id, PhotoStore, locks: navigator.locks, loadKnownIds: knownOrderIdsVerified });
+    if (!r.ok) {
+      setOrderPhotoMsg(r.message, true);
+      if (r.code === "order_exists") showStaleOrderNumber(id);
+      else if (r.code === "none") hideLeftover();
+      else $("#leftoverConfirmBox").hidden = true;
+      return;
+    }
+    hideLeftover();
+    setOrderPhotoMsg(`${toFaDigits(r.count)} عکس باقی‌مانده حذف شد. اکنون می‌توانید سفارش را دوباره ثبت کنید.`);
+  } finally {
+    orderCleanupBusy = false;
+  }
 }
 
 async function submitCustomer(e) {
@@ -1860,6 +2120,17 @@ function bindEvents() {
   });
 
   $("#orderForm").addEventListener("submit", submitOrder);
+  $("#orderPhotoInput").addEventListener("change", (e) => addOrderPhotos(e.target.files));
+  $("#leftoverReviewBtn").addEventListener("click", reviewLeftover);
+  $("#leftoverDeleteBtn").addEventListener("click", confirmLeftoverCleanup);
+  $("#leftoverCancelBtn").addEventListener("click", () => { $("#leftoverConfirmBox").hidden = true; });
+  $("#staleReloadBtn").addEventListener("click", reloadForStaleOrderNumber);
+  $("#orderPhotoGrid").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-remove-photo]");
+    if (b) removeOrderPhoto(b.dataset.removePhoto);
+  });
+  $("#orderPhotoField").hidden = !orderPhotosEnabled(); // در حالت سرور بخش عکس اصلاً نمایش داده نمی‌شود
+  renderOrderPhotos();
   $("#customerForm").addEventListener("submit", submitCustomer);
   $("#staffForm").addEventListener("submit", submitStaff);
   $("#txForm").addEventListener("submit", submitTransaction);

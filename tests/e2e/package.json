@@ -31,6 +31,8 @@
     "test:photo-store": "node --test photo-store.browser.test.js",
     "test:photo-store-concurrency": "node --test photo-store.concurrency.browser.test.js",
     "test:image-prep": "node --test image-prep.browser.test.js",
+    "test:order-photos": "node --test order-photos.browser.test.js",
+    "test:order-photos-cleanup": "node --test order-photos.cleanup.browser.test.js",
     "test:export-server": "node --test server.export.test.js server.export.real.test.js",
     "test:compat": "node --test browser.compat.test.js",
     "test:restore-server": "node --test server.restore.test.js server.restore.real.test.js",

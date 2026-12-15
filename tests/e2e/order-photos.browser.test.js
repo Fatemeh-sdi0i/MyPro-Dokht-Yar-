@@ -1,0 +1,229 @@
+// تست مرورگری PR C: افزودن عکس به فرم سفارش (حالت محلی)، پیش‌نمایش و حذف، سقف ۵ عکس،
+// ثبت موفق با عکس، جلوگیری از یتیم، شکست ذخیره و ثبت دوباره، آزادسازی URLهای موقت، و حالت سرور.
+const { test, before, after } = require("node:test");
+const assert = require("node:assert/strict");
+const http = require("http");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const { chromium } = require("playwright");
+
+const ROOT = process.env.DOKHTYAR_ROOT || path.resolve(__dirname, "../..");
+const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".json": "application/json" };
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "dokhtyar-orderphotos-"));
+
+let server, base, browser, JPG, PNG;
+const contexts = [];
+
+before(async () => {
+  server = http.createServer((req, res) => {
+    const clean = req.url.split("?")[0];
+    const p = path.join(ROOT, clean === "/" ? "index.html" : clean);
+    fs.readFile(p, (err, data) => {
+      if (err) { res.writeHead(404); return res.end(); }
+      res.writeHead(200, { "Content-Type": TYPES[path.extname(p)] || "application/octet-stream" });
+      res.end(data);
+    });
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  base = `http://127.0.0.1:${server.address().port}`;
+  browser = await chromium.launch();
+  // عکس‌های واقعی از canvas مرورگر ساخته و در پوشه‌ی موقت نوشته می‌شوند
+  const pg = await (await browser.newContext()).newPage();
+  const urls = await pg.evaluate(() => {
+    const mk = (type) => { const c = document.createElement("canvas"); c.width = 320; c.height = 240; const x = c.getContext("2d"); x.fillStyle = "#c7a47d"; x.fillRect(0, 0, 320, 240); x.fillStyle = "#101b38"; x.fillRect(40, 40, 120, 90); return c.toDataURL(type, 0.9); };
+    return { jpg: mk("image/jpeg"), png: mk("image/png") };
+  });
+  JPG = path.join(TMP, "a.jpg"); PNG = path.join(TMP, "b.png");
+  fs.writeFileSync(JPG, Buffer.from(urls.jpg.split(",")[1], "base64"));
+  fs.writeFileSync(PNG, Buffer.from(urls.png.split(",")[1], "base64"));
+  fs.writeFileSync(path.join(TMP, "bad.jpg"), "this is not an image");
+});
+
+after(async () => {
+  for (const c of contexts) await c.close().catch(() => {});
+  await browser?.close();
+  server?.close();
+  fs.rmSync(TMP, { recursive: true, force: true });
+});
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function waitFor(fn, label, timeout = 20000) {
+  const end = Date.now() + timeout;
+  while (Date.now() < end) { if (await fn()) return; await sleep(120); }
+  throw new Error("زمان انتظار تمام شد: " + label);
+}
+
+async function openLocal(init) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  contexts.push(ctx);
+  if (init) await ctx.addInitScript(init);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("dialog", (d) => d.accept());
+  await page.goto(base + "/index.html");
+  await waitFor(() => page.evaluate(() => Boolean(window.LocalStore && LocalStore.isReady())), "آماده شدن حالت محلی");
+  await page.evaluate(async () => { LocalStore.save(state); await LocalStore.flush(); }); // ساخت envelope حالت
+  await waitFor(() => page.evaluate(() => Boolean(localStorage.getItem("dokhtyar.v3"))), "ذخیره‌ی حالت");
+  return { ctx, page, errors };
+}
+
+async function openOrderForm(page) {
+  await page.click('.nav-item[data-page="orders"]');
+  await page.click("#addOrderBtn");
+  await page.waitForSelector("#orderForm.show");
+}
+
+async function fillOrder(page, customer) {
+  await page.fill("#orderForm [name=customer]", customer);
+  await page.fill("#orderForm [name=description]", "مانتو آزمایشی");
+}
+
+const nextId = (page) => page.evaluate(() => nextOrderId());
+const photoCount = (page, id) => page.evaluate((o) => PhotoStore.listPhotos(o).then((l) => l.length), id);
+const orderCount = (page) => page.evaluate(() => state.orders.length);
+const msg = (page) => page.evaluate(() => document.getElementById("orderPhotoMsg").textContent);
+const msgIsError = (page) => page.evaluate(() => document.getElementById("orderPhotoMsg").dataset.error === "true");
+const previewCount = (page) => page.evaluate(() => document.querySelectorAll("#orderPhotoGrid img").length);
+
+test("ثبت سفارش بدون عکس: رفتار قبلی حفظ می‌شود و بخش عکس پنهان می‌ماند", async () => {
+  const { page, errors } = await openLocal();
+  await openOrderForm(page);
+  assert.equal(await page.evaluate(() => document.getElementById("orderPhotoGrid").hidden), true);
+  const id = await nextId(page);
+  const before = await orderCount(page);
+  await fillOrder(page, "مریم آزمایشی");
+  await page.click("#orderForm button[type=submit]");
+  await waitFor(async () => (await orderCount(page)) === before + 1, "ثبت سفارش");
+  assert.equal(await photoCount(page, id), 0);
+  assert.deepEqual(errors, []);
+});
+
+test("ثبت با دو عکس: پیش‌نمایش، ذخیره با شناسه‌ی سفارش و ماندگاری پس از بارگذاری مجدد", async () => {
+  const { page, errors } = await openLocal();
+  await openOrderForm(page);
+  await page.setInputFiles("#orderPhotoInput", [JPG, PNG]);
+  await waitFor(async () => (await previewCount(page)) === 2, "نمایش دو پیش‌نمایش");
+  assert.equal(await page.textContent("#orderPhotoCount"), "۲ از ۵");
+  assert.equal(await page.textContent("#orderPhotoRoom"), "ظرفیت باقی‌مانده: ۳");
+  const id = await nextId(page);
+  await fillOrder(page, "نگار آزمایشی");
+  await page.click("#orderForm button[type=submit]");
+  await waitFor(async () => (await photoCount(page, id)) === 2, "ذخیره‌ی دو عکس");
+  assert.equal(await page.evaluate((o) => state.orders.some((x) => x.id === o), id), true);
+  await page.reload();
+  await waitFor(() => page.evaluate(() => Boolean(window.LocalStore && LocalStore.isReady())), "بارگذاری مجدد");
+  assert.equal(await photoCount(page, id), 2);
+  assert.deepEqual(errors, []);
+});
+
+test("سقف ۵ عکس: بیش از ۵ عکس پذیرفته نمی‌شود و حذف پیش‌نمایش ظرفیت را برمی‌گرداند", async () => {
+  const { page } = await openLocal();
+  await openOrderForm(page);
+  await page.setInputFiles("#orderPhotoInput", [JPG, PNG, JPG, PNG, JPG, PNG]);
+  await waitFor(async () => (await previewCount(page)) === 5, "پنج پیش‌نمایش");
+  assert.equal(await page.textContent("#orderPhotoCount"), "۵ از ۵");
+  assert.equal(await page.textContent("#orderPhotoRoom"), "ظرفیت پر است");
+  assert.match(await msg(page), /فقط/);
+  await page.setInputFiles("#orderPhotoInput", [JPG]);
+  await waitFor(async () => (await msg(page)).includes("حداکثر ۵ عکس"), "پیام سقف");
+  assert.equal(await previewCount(page), 5);
+  await page.click('#orderPhotoGrid [data-remove-photo]');
+  await waitFor(async () => (await previewCount(page)) === 4, "حذف یک پیش‌نمایش");
+  assert.equal(await page.textContent("#orderPhotoCount"), "۴ از ۵");
+  assert.equal(await page.textContent("#orderPhotoRoom"), "ظرفیت باقی‌مانده: ۱");
+});
+
+test("فایل نامعتبر (متن با پسوند JPEG): پیام فارسی خطا و بدون پیش‌نمایش", async () => {
+  const { page } = await openLocal();
+  await openOrderForm(page);
+  await page.setInputFiles("#orderPhotoInput", [path.join(TMP, "bad.jpg")]);
+  await waitFor(async () => (await msg(page)).length > 0, "پیام خطا");
+  assert.match(await msg(page), /فقط عکس‌های JPEG، PNG یا WebP/);
+  assert.equal(await msgIsError(page), true);
+  assert.equal(await previewCount(page), 0);
+});
+
+test("شکست ذخیره‌ی سفارش: سفارش نوشته نمی‌شود، عکس‌ها حذف می‌شوند و ثبت دوباره کار می‌کند", async () => {
+  const { page } = await openLocal();
+  await openOrderForm(page);
+  await page.setInputFiles("#orderPhotoInput", [JPG, PNG]);
+  await waitFor(async () => (await previewCount(page)) === 2, "پیش‌نمایش");
+  const id = await nextId(page);
+  const before = await orderCount(page);
+  await page.evaluate(() => { window.__origSave = LocalStore.saveConfirmed; LocalStore.saveConfirmed = async () => false; });
+  await fillOrder(page, "شکست ذخیره");
+  await page.click("#orderForm button[type=submit]");
+  await waitFor(async () => (await msg(page)).includes("ذخیره‌ی سفارش انجام نشد"), "پیام شکست ذخیره");
+  assert.equal(await orderCount(page), before, "سفارش نباید اضافه شده باشد");
+  assert.equal(await photoCount(page, id), 0, "عکس یتیم نباید بماند");
+  assert.equal(await page.evaluate(() => document.getElementById("orderForm").classList.contains("show")), true, "فرم باز بماند");
+  assert.equal(await previewCount(page), 2, "پیش‌نمایش‌ها حفظ شوند");
+  // ثبت دوباره پس از رفع خطا
+  await page.evaluate(() => { LocalStore.saveConfirmed = window.__origSave; });
+  await page.click("#orderForm button[type=submit]");
+  await waitFor(async () => (await photoCount(page, id)) === 2, "ثبت دوباره");
+  assert.equal(await orderCount(page), before + 1);
+});
+
+test("شکست ذخیره‌ی یکی از عکس‌ها: عکس‌های قبلی همان ثبت حذف و سفارش نوشته نمی‌شود", async () => {
+  const { page } = await openLocal();
+  await openOrderForm(page);
+  await page.setInputFiles("#orderPhotoInput", [JPG, PNG]);
+  await waitFor(async () => (await previewCount(page)) === 2, "پیش‌نمایش");
+  const id = await nextId(page);
+  const before = await orderCount(page);
+  await page.evaluate(() => {
+    window.__origPut = PhotoStore.putPhoto;
+    let n = 0;
+    PhotoStore.putPhoto = async (...args) => { n += 1; if (n === 2) { const e = new Error("x"); e.code = "storage_error"; throw e; } return window.__origPut(...args); };
+  });
+  await fillOrder(page, "شکست عکس");
+  await page.click("#orderForm button[type=submit]");
+  await waitFor(async () => (await msg(page)).includes("ذخیره‌ی عکس انجام نشد"), "پیام شکست عکس");
+  assert.equal(await photoCount(page, id), 0);
+  assert.equal(await orderCount(page), before);
+  await page.evaluate(() => { PhotoStore.putPhoto = window.__origPut; });
+});
+
+test("یتیم از ثبت قبلی: ثبت متوقف می‌شود، عکس موجود حذف نمی‌شود و پیام روشن نمایش داده می‌شود", async () => {
+  const { page } = await openLocal();
+  await openOrderForm(page);
+  const id = await nextId(page);
+  // بایت‌ها به‌صورت آرایه‌ی ساده می‌روند تا به شکل TypedArray سریال‌سازی نشوند
+  await page.evaluate(async ([o, b]) => PhotoStore.putPhoto(o, new Uint8Array(b)), [id, [1, 2, 3]]);
+  await page.setInputFiles("#orderPhotoInput", [JPG]);
+  await waitFor(async () => (await previewCount(page)) === 1, "پیش‌نمایش");
+  const before = await orderCount(page);
+  await fillOrder(page, "یتیم");
+  await page.click("#orderForm button[type=submit]");
+  await waitFor(async () => (await msg(page)).includes("از ثبت قبلی عکس مانده است"), "پیام یتیم");
+  assert.equal(await orderCount(page), before);
+  assert.equal(await photoCount(page, id), 1, "عکس یتیم نباید حذف شود");
+});
+
+test("آزادسازی URLهای موقت: بستن فرم همه‌ی پیش‌نمایش‌ها را revoke می‌کند", async () => {
+  const { page } = await openLocal();
+  await openOrderForm(page);
+  await page.evaluate(() => { window.__revoked = 0; const o = URL.revokeObjectURL; URL.revokeObjectURL = (u) => { window.__revoked += 1; return o.call(URL, u); }; });
+  await page.setInputFiles("#orderPhotoInput", [JPG, PNG]);
+  await waitFor(async () => (await previewCount(page)) === 2, "پیش‌نمایش");
+  await page.click("#orderForm [data-close]");
+  assert.equal(await page.evaluate(() => window.__revoked), 2);
+  assert.equal(await page.evaluate(() => document.querySelectorAll("#orderPhotoGrid img").length), 0);
+});
+
+test("حالت سرور: بخش عکس نمایش داده نمی‌شود و ورودی فایل قابل‌مشاهده نیست", async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  contexts.push(ctx);
+  await ctx.addInitScript(() => { window.DOKHTYAR_CONFIG = { remote: true, apiBase: "" }; });
+  const page = await ctx.newPage();
+  await page.goto(base + "/index.html");
+  // بدون API بودن سرور، فقط DOM فرم و پیکربندی را بررسی می‌کنیم؛ هیچ فراخوانی Photo Store لازم نیست
+  await waitFor(() => page.evaluate(() => Boolean(document.getElementById("orderPhotoField"))), "رندر فرم سفارش");
+  assert.equal(await page.evaluate(() => window.DOKHTYAR_CONFIG.remote), true, "پیکربندی حالت سرور باید فعال باشد");
+  assert.equal(await page.evaluate(() => document.getElementById("orderPhotoField").hidden), true);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById("orderPhotoField")).display), "none");
+  assert.equal(await page.isVisible("#orderPhotoInput"), false);
+});
