@@ -8,8 +8,12 @@
  * هنگام انتشار نسخه‌ی جدید، مقدار VERSION را افزایش دهید تا کش قدیمی حذف شود.
  * مسیرها نسبی هستند تا روی GitHub Pages زیرمسیر (/repo/) هم کار کنند.
  */
-const VERSION = "v3.2.33";
+const VERSION = "v3.2.34";
 const CACHE = `dokhtyar-${VERSION}`;
+// کش «نسل قبلی» نگه داشته می‌شود تا تب‌های باز با کد قدیمی بعد از فعال‌شدن نسخه‌ی جدید، منابعشان را از دست ندهند.
+// نام نسل فعال قبلی در کش جداگانه‌ی meta ذخیره می‌شود؛ فقط کش‌های قدیمی‌تر از آن حذف می‌شوند.
+const META_CACHE = "sw-meta";
+const CURRENT_MARKER = new URL("__dokhtyar_current_cache__", self.location.href).href;
 
 const APP_SHELL = [
   "./",
@@ -42,25 +46,20 @@ self.addEventListener("install", (event) => {
   );
 });
 
+// فعال‌سازی: هیچ تبی بارگذاری مجدد نمی‌شود. تب‌ها فقط با تأیید صریح کاربر (دکمه‌ی تازه‌سازی در صفحه‌ی جدید) به نسخه‌ی جدید می‌روند.
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
+      const meta = await caches.open(META_CACHE);
+      const marker = await meta.match(CURRENT_MARKER);
+      const previous = marker ? await marker.text() : null;
       const keys = await caches.keys();
-      const older = keys.filter((k) => k.startsWith("dokhtyar-") && k !== CACHE);
-      const hadOlder = older.length > 0; // نصب اول کش قدیمی ندارد و هیچ تبی بارگذاری مجدد نمی‌شود
-      await Promise.all(older.map((k) => caches.delete(k)));
+      const keep = new Set([CACHE, META_CACHE]);
+      if (previous) keep.add(previous);
+      else keys.forEach((k) => keep.add(k)); // نخستین فعال‌سازی با این مکانیزم: هیچ کش قدیمی حذف نمی‌شود
+      await Promise.all(keys.filter((k) => k.startsWith("dokhtyar-") && !keep.has(k)).map((k) => caches.delete(k)));
+      await meta.put(CURRENT_MARKER, new Response(CACHE));
       await self.clients.claim();
-      if (!hadOlder) return;
-      // تب‌های باز ممکن است هنوز کد نسخه‌ی قبلی را در حافظه داشته باشند. همه به نسخه‌ی جدید برده می‌شوند،
-      // تا کد قدیمی پیش از هر ذخیره‌ی تازه متوقف شود. این کار به اینترنت وابسته نیست.
-      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      for (const client of windows) {
-        if (typeof client.navigate !== "function") continue;
-        const url = new URL(client.url);
-        url.searchParams.set("nv", VERSION);
-        // بدون await: فعال‌سازی نباید منتظر بارگذاری صفحه بماند؛ انتظار آن را معلق و نسخه‌ی جدید را گیر می‌اندازد
-        client.navigate(url.href).catch(() => {});
-      }
     })()
   );
 });
