@@ -54,7 +54,9 @@ async function waitFor(fn, label, timeout = 20000) {
 
 async function bootPage(page, errors) {
   page.on("pageerror", (e) => errors.push(String(e)));
-  page.on("dialog", (d) => d.accept());
+  // پیش‌فرض: تأیید؛ در تست‌هایی که انصراف لازم است page.dialogMode = "dismiss" می‌شود
+  page.dialogMode = "accept";
+  page.on("dialog", (d) => (page.dialogMode === "dismiss" ? d.dismiss() : d.accept()));
   await page.goto(base + "/index.html");
   await waitFor(() => page.evaluate(() => Boolean(window.LocalStore && LocalStore.isReady())), "آماده شدن حالت محلی");
   return page;
@@ -86,7 +88,8 @@ async function openOrderForm(page) {
   await page.waitForSelector("#orderForm.show");
 }
 
-const fillOrder = (page) => page.fill("#orderForm [name=customer]", "مریم آزمایشی").then(() => page.fill("#orderForm [name=description]", "مانتو آزمایشی"));
+const fillOrder = (page, customer = "مریم آزمایشی") => page.fill("#orderForm [name=customer]", customer).then(() => page.fill("#orderForm [name=description]", "مانتو آزمایشی"));
+const previewCount = (page) => page.evaluate(() => document.querySelectorAll("#orderPhotoGrid img").length);
 const nextId = (page) => page.evaluate(() => nextOrderId());
 const photoCount = (page, id) => page.evaluate((o) => PhotoStore.listPhotos(o).then((l) => l.length), id);
 const orderCount = (page) => page.evaluate(() => state.orders.length);
@@ -248,7 +251,7 @@ test("دو تب: وقتی تب دیگر قفل را در دست دارد، پا�
   assert.equal(await photoCount(b.page, id), 0);
 });
 
-test("دو تب با state قدیمی: سفارشی که تب دیگر ثبت کرده، عکسش را یتیم نشان نمی‌دهد", async () => {
+test("دو تب با state قدیمی (عکس‌دار): پیام شماره‌ی استفاده‌شده، بدون پیشنهاد پاک‌سازی؛ سفارش و عکس A دست‌نخورده", async () => {
   const a = await openLocal();
   const id = await nextId(a.page);
   await putOrphan(a.page, id, 1);
@@ -259,19 +262,76 @@ test("دو تب با state قدیمی: سفارشی که تب دیگر ثبت ک
     state.orders.unshift({ id: o, customerId: "c-a", customer: "تب A", type: "suit", desc: "x", created: "", due: "", status: "ready", price: 0 });
     await LocalStore.saveConfirmed(state);
   }, id);
-  await b.page.click("#leftoverReviewBtn");
-  await waitFor(async () => (await msg(b.page)).includes("یتیم نیستند"), "پیام سفارش موجود");
-  assert.equal(await leftoverVisible(b.page), false);
-  assert.equal(await photoCount(b.page, id), 1, "عکس سفارشی که ثبت شده نباید حذف شود");
+  await b.page.click("#orderForm button[type=submit]").catch(() => {});
+  await waitFor(async () => (await msg(b.page)).includes("قبلاً برای یک سفارش ثبت‌شده"), "پیام شماره‌ی استفاده‌شده");
+  assert.equal(await b.page.evaluate(() => document.getElementById("leftoverReviewBtn").hidden), true);
+  assert.equal(await b.page.evaluate(() => !document.getElementById("staleReloadBtn").hidden), true);
+  assert.equal(await photoCount(b.page, id), 1, "عکس سفارش A نباید حذف شود");
 });
 
-test("سفارش بدون عکس در حالت فقط‌نشست (نوشتن تأییدشده false): ثبت قبلی حفظ می‌شود و سفارش برنمی‌گردد", async () => {
-  const { page, errors } = await openLocal();
-  await page.evaluate(() => { LocalStore.saveConfirmed = async () => false; });
-  await openOrderForm(page);
-  await fillOrder(page);
-  const before = await orderCount(page);
-  await page.click("#orderForm button[type=submit]");
-  await waitFor(async () => (await orderCount(page)) === before + 1, "ثبت سفارش بدون عکس");
-  assert.deepEqual(errors, []);
+test("تب B با state قدیمی و بدون عکس: ثبت متوقف می‌شود، B چیزی نمی‌نویسد و سفارش A دست‌نخورده می‌ماند", async () => {
+  const a = await openLocal();
+  const idX = await nextId(a.page);
+  // تب B پیش از ثبت A باز می‌شود تا state قدیمی داشته باشد
+  const b = await secondTab(a.ctx);
+  // تب A: سفارش همراه عکس با شماره‌ی X
+  await openOrderForm(a.page);
+  await a.page.setInputFiles("#orderPhotoInput", [JPG]);
+  await waitFor(async () => (await a.page.evaluate(() => document.querySelectorAll("#orderPhotoGrid img").length)) === 1, "پیش‌نمایش A");
+  await fillOrder(a.page, "مشتری الف");
+  await a.page.click("#orderForm button[type=submit]");
+  await waitFor(async () => (await orderCount(a.page)) === 6, "ثبت سفارش A");
+  // تب B با state قدیمی، بدون عکس
+  assert.equal(await nextId(b.page), idX, "تب B باید هنوز شماره‌ی قدیمی را ببیند");
+  await openOrderForm(b.page);
+  await fillOrder(b.page, "مشتری ب");
+  const bBefore = await orderCount(b.page);
+  await b.page.click("#orderForm button[type=submit]");
+  await waitFor(async () => (await msg(b.page)).includes("قبلاً برای یک سفارش ثبت‌شده"), "پیام شماره‌ی استفاده‌شده");
+  assert.equal(await orderCount(b.page), bBefore, "B نباید سفارش جدید در state خود بسازد");
+  const stored = await a.page.evaluate(async () => (await LocalStore.readPlain()).orders.filter((o) => o.customer.startsWith("مشتری")).map((o) => o.id + "|" + o.customer));
+  assert.deepEqual(stored, [idX + "|مشتری الف"], "فقط سفارش A باید در storage باشد");
+  assert.equal(await photoCount(a.page, idX), 1, "عکس A باید دست‌نخورده و به شماره‌ی A وصل بماند");
+  assert.deepEqual(b.errors, []);
+});
+
+test("تازه‌سازی با تأیید: انصراف عکس‌های B را نگه می‌دارد؛ تأیید صفحه را تازه می‌کند و ثبت بعدی شماره‌ی جدید می‌گیرد", async () => {
+  const a = await openLocal();
+  const idX = await nextId(a.page);
+  const b = await secondTab(a.ctx); // پیش از ثبت A
+  await openOrderForm(a.page);
+  await a.page.setInputFiles("#orderPhotoInput", [JPG]);
+  await waitFor(async () => (await a.page.evaluate(() => document.querySelectorAll("#orderPhotoGrid img").length)) === 1, "پیش‌نمایش A");
+  await fillOrder(a.page, "مشتری الف");
+  await a.page.click("#orderForm button[type=submit]");
+  await waitFor(async () => (await orderCount(a.page)) === 6, "ثبت سفارش A");
+
+  await submitWithPhotoExpectLeftover(b.page); // عکس B، شماره‌ی X قدیمی
+  await waitFor(async () => (await msg(b.page)).includes("قبلاً برای یک سفارش ثبت‌شده"), "پیام شماره‌ی استفاده‌شده");
+  await b.page.evaluate(() => { window.__mark = 1; });
+
+  // انصراف: صفحه تازه نمی‌شود و پیش‌نمایش می‌ماند
+  b.page.dialogMode = "dismiss";
+  await b.page.click("#staleReloadBtn");
+  await sleep(600);
+  assert.equal(await b.page.evaluate(() => window.__mark), 1, "با انصراف، صفحه نباید تازه شود");
+  assert.equal(await previewCount(b.page), 1, "پیش‌نمایش عکس B باید بماند");
+
+  // تأیید: صفحه تازه می‌شود و پیش‌نمایش‌ها (با اطلاع کاربر) پاک می‌شوند
+  b.page.dialogMode = "accept";
+  await Promise.all([b.page.waitForEvent("load"), b.page.click("#staleReloadBtn")]);
+  await waitFor(async () => {
+    try { return await b.page.evaluate(() => Boolean(window.LocalStore && LocalStore.isReady()) && window.__mark === undefined); } catch (e) { return false; }
+  }, "آماده شدن بعد از تازه‌سازی");
+  assert.equal(await previewCount(b.page), 0);
+
+  // ثبت دوباره در تب تازه: شماره‌ی جدید، بدون تداخل با سفارش A
+  await openOrderForm(b.page);
+  await fillOrder(b.page, "مشتری ب");
+  const before = await orderCount(b.page);
+  await b.page.click("#orderForm button[type=submit]");
+  await waitFor(async () => (await orderCount(b.page)) === before + 1, "ثبت بعد از تازه‌سازی");
+  const newId = await b.page.evaluate(() => state.orders[0].id);
+  assert.notEqual(newId, idX, "شماره‌ی سفارش جدید نباید با A یکی باشد");
+  assert.equal(await photoCount(b.page, idX), 1, "عکس A سر جای خودش است");
 });

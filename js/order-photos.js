@@ -33,6 +33,7 @@
     state_unverified: "داده‌ی سفارش‌ها کامل و معتبر خوانده نشد؛ پاک‌سازی انجام نشد.",
     order_exists: "برای این شماره‌ی سفارش، سفارشی در داده‌ها وجود دارد؛ این عکس‌ها یتیم نیستند و حذف نشدند.",
     none: "عکس باقی‌مانده‌ای برای این شماره پیدا نشد.",
+    id_taken: "این شماره‌ی سفارش قبلاً برای یک سفارش ثبت‌شده استفاده شده و این صفحه آن را نمی‌بیند. برای ثبت، صفحه را تازه کنید. تا آن موقع چیزی ثبت یا حذف نشده است.",
     cleanup_delete_failed: "حذف عکس‌های باقی‌مانده انجام نشد؛ هیچ عکسی حذف نشد و عکس‌های معتبر دست‌نخورده ماندند.",
     default: "ذخیره‌ی عکس انجام نشد",
   };
@@ -66,6 +67,18 @@
   function withLock(locks, fn) {
     if (!hasLocks(locks)) return fn();
     return locks.request(LOCK_NAME, () => fn());
+  }
+
+  /**
+   * توضیح یک توقف «leftover» برای کاربر: آیا شماره را سفارش معتبری دارد (کاربر باید صفحه را تازه کند)،
+   * یا واقعاً عکس یتیم است (پاک‌سازی تأییدشده ممکن است)، یا وضعیت قابل تشخیص نیست.
+   */
+  async function explainLeftover({ orderId, PhotoStore, loadKnownIds }) {
+    const r = await inspectLeftover({ orderId, PhotoStore, loadKnownIds });
+    if (r.code === "order_exists") return { kind: "id_taken", message: MESSAGES.id_taken };
+    if (r.ok) return { kind: "orphan", message: MESSAGES.leftover };
+    if (r.code === "none") return { kind: "gone", message: MESSAGES.none };
+    return { kind: "unknown", message: MESSAGES.leftover };
   }
 
   // بررسی مالکیت فقط خواندنی: یتیم است اگر هیچ سفارشی (فعال یا حذف‌شده) با این شماره نباشد
@@ -184,7 +197,7 @@
   }
 
   root.OrderPhotos = {
-    saveOrderWithPhotos, inspectLeftover, clearLeftover, withLock, messageFor, capacity,
+    saveOrderWithPhotos, inspectLeftover, explainLeftover, clearLeftover, withLock, messageFor, capacity,
     LIMIT, LOCK_NAME, MESSAGES,
   };
 })(typeof window !== "undefined" ? window : globalThis);

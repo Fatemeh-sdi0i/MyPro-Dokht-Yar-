@@ -255,7 +255,7 @@ tr.urg-today td:first-child,tr.urg-near td:first-child{box-shadow:inset 3px 0 0 
 .photo-msg:empty{display:none}
 .photo-msg[data-error="true"]{color:#9a3b3b}
 .leftover{display:grid;gap:8px;padding:10px 12px;border:1px solid #e8c4c4;border-radius:12px;background:#fff}
-.leftover[hidden],.leftover-confirm[hidden]{display:none}
+.leftover[hidden],.leftover-confirm[hidden],.leftover button[hidden]{display:none}
 .leftover-text{margin:0;font-size:11px;line-height:1.7;color:#4d4650}
 .leftover .secondary-btn{width:auto;margin-top:0}
 .leftover-actions{display:flex;gap:8px;flex-wrap:wrap}

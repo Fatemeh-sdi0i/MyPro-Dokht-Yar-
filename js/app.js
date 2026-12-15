@@ -1647,9 +1647,16 @@ async function submitOrderWithPhotos(order) {
       },
     }));
     if (!res.ok) {
-      setOrderPhotoMsg(res.message, true);
-      if (res.code === "leftover") showLeftover(order.id);
-      toast(res.message);
+      let text = res.message;
+      if (res.code === "leftover") {
+        // شماره‌ای که سفارش معتبر دارد با عکس یتیم فرق دارد: برای اولی فقط تازه‌سازی پیشنهاد می‌شود
+        const ex = await OrderPhotos.explainLeftover({ orderId: order.id, PhotoStore, loadKnownIds: knownOrderIdsVerified });
+        text = ex.message;
+        if (ex.kind === "id_taken") showStaleOrderNumber(order.id);
+        else showLeftover(order.id);
+      }
+      setOrderPhotoMsg(text, true);
+      toast(text);
       return;
     }
     hideLeftover();
@@ -1687,8 +1694,27 @@ function formatSizeFa(bytes) {
 function showLeftover(orderId) {
   leftoverOrderId = orderId;
   $("#orderLeftoverText").textContent = `برای شماره‌ی ${orderId} از یک ثبت قبلی عکس باقی مانده است و سفارش با آن شماره ثبت نمی‌شود.`;
+  $("#leftoverReviewBtn").hidden = false;
   $("#leftoverConfirmBox").hidden = true;
+  $("#staleReloadBtn").hidden = true;
   $("#orderLeftover").hidden = false;
+}
+
+// شماره‌ای که سفارش معتبر دارد: پاک‌سازی ممکن نیست؛ فقط تازه‌سازی صفحه راه درست است
+function showStaleOrderNumber(orderId) {
+  leftoverOrderId = null;
+  $("#orderLeftoverText").textContent = `شماره‌ی ${orderId} قبلاً برای یک سفارش دیگر در این مرورگر استفاده شده است. عکس‌ها و سفارش شما هنوز ثبت نشده‌اند.`;
+  $("#leftoverReviewBtn").hidden = true;
+  $("#leftoverConfirmBox").hidden = true;
+  $("#staleReloadBtn").hidden = false;
+  $("#orderLeftover").hidden = false;
+}
+
+// تازه‌سازی فقط با تأیید کاربر؛ اگر عکس انتخاب‌شده دارد، صریح گفته می‌شود که پاک می‌شود
+function reloadForStaleOrderNumber() {
+  const n = orderPhotoDrafts.length;
+  if (n > 0 && !confirm(`با تازه‌سازی صفحه، ${toFaDigits(n)} عکس انتخاب‌شده‌ی این فرم پاک می‌شود. ادامه می‌دهید؟`)) return;
+  location.reload();
 }
 
 function hideLeftover() {
@@ -1707,7 +1733,8 @@ async function reviewLeftover() {
     const r = await OrderPhotos.inspectLeftover({ orderId: leftoverOrderId, PhotoStore, loadKnownIds: knownOrderIdsVerified });
     if (!r.ok) {
       setOrderPhotoMsg(r.message, true);
-      if (r.code === "order_exists" || r.code === "none") hideLeftover();
+      if (r.code === "order_exists") showStaleOrderNumber(leftoverOrderId);
+      else if (r.code === "none") hideLeftover();
       return;
     }
     $("#leftoverInfo").textContent = `${toFaDigits(r.count)} عکس با حجم ${formatSizeFa(r.bytes)} از ثبت قبلی برای شماره‌ی ${leftoverOrderId} مانده است. با تأیید، فقط همین عکس‌ها حذف می‌شوند؛ سفارش‌ها و عکس‌های دیگر تغییری نمی‌کنند.`;
@@ -1727,7 +1754,8 @@ async function confirmLeftoverCleanup() {
     const r = await OrderPhotos.clearLeftover({ orderId: id, PhotoStore, locks: navigator.locks, loadKnownIds: knownOrderIdsVerified });
     if (!r.ok) {
       setOrderPhotoMsg(r.message, true);
-      if (r.code === "order_exists" || r.code === "none") hideLeftover();
+      if (r.code === "order_exists") showStaleOrderNumber(id);
+      else if (r.code === "none") hideLeftover();
       else $("#leftoverConfirmBox").hidden = true;
       return;
     }
@@ -2096,6 +2124,7 @@ function bindEvents() {
   $("#leftoverReviewBtn").addEventListener("click", reviewLeftover);
   $("#leftoverDeleteBtn").addEventListener("click", confirmLeftoverCleanup);
   $("#leftoverCancelBtn").addEventListener("click", () => { $("#leftoverConfirmBox").hidden = true; });
+  $("#staleReloadBtn").addEventListener("click", reloadForStaleOrderNumber);
   $("#orderPhotoGrid").addEventListener("click", (e) => {
     const b = e.target.closest("[data-remove-photo]");
     if (b) removeOrderPhoto(b.dataset.removePhoto);

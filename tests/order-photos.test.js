@@ -309,3 +309,29 @@ test("بعد از پاک‌سازی موفق، ثبت سفارش با عکس ج�
 test("withLock بدون Web Locks همان تابع را بدون قفل اجرا می‌کند", async () => {
   assert.equal(await OP.withLock(undefined, () => "ok"), "ok");
 });
+
+/* ---------- توضیح توقف leftover: شماره‌ی سفارش معتبر یا عکس یتیم ---------- */
+test("explainLeftover: شماره‌ای که سفارش معتبر دارد، پیام تازه‌سازی می‌گیرد و پیام یتیم نمی‌گیرد", async () => {
+  const store = fakePhotoStore();
+  await store.putPhoto(ORDER, new Uint8Array([1]));
+  const ex = await OP.explainLeftover({ orderId: ORDER, PhotoStore: store, loadKnownIds: known(ORDER) });
+  assert.equal(ex.kind, "id_taken");
+  assert.match(ex.message, /صفحه را تازه کنید/);
+  assert.doesNotMatch(ex.message, /از ثبت قبلی عکس مانده/);
+  assert.equal(store.rows.size, 1, "عکس سفارش معتبر نباید تغییر کند");
+});
+
+test("explainLeftover: عکس واقعاً یتیم، پیام پاک‌سازی می‌گیرد", async () => {
+  const store = fakePhotoStore();
+  await store.putPhoto(ORDER, new Uint8Array([1]));
+  const ex = await OP.explainLeftover({ orderId: ORDER, PhotoStore: store, loadKnownIds: known("۱۴۰۵-۰۰۱") });
+  assert.equal(ex.kind, "orphan");
+  assert.match(ex.message, /از ثبت قبلی عکس مانده است/);
+});
+
+test("explainLeftover: state نامعتبر یعنی وضعیت نامشخص، نه شماره‌ی تکراری", async () => {
+  const store = fakePhotoStore();
+  await store.putPhoto(ORDER, new Uint8Array([1]));
+  const ex = await OP.explainLeftover({ orderId: ORDER, PhotoStore: store, loadKnownIds: async () => null });
+  assert.equal(ex.kind, "unknown");
+});
