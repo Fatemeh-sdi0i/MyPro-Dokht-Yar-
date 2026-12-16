@@ -247,10 +247,17 @@
     target = opts.target || null;
     seedFn = opts.seed;
     onError = opts.onError || (() => {});
-    booting = false;
-    const st = await initCore();
+    // از همین لحظه تا پایان قلاب آماده نیست: initCore پیش از پایان خواندن‌های IDB (نگهبان، رمزگشایی)
+    // status.ready را true می‌کند، پس نباید اجازه داد isReady() در آن فاصله true شود
+    booting = typeof opts.beforeReady === "function";
+    let st;
+    try {
+      st = await initCore();
+    } catch (err) {
+      booting = false;
+      throw err;
+    }
     if (typeof opts.beforeReady === "function" && st.ready && !st.locked) {
-      booting = true;
       try {
         await opts.beforeReady();
       } catch (err) {
@@ -258,6 +265,8 @@
       } finally {
         booting = false;
       }
+    } else {
+      booting = false;
     }
     return status;
   }
@@ -338,7 +347,9 @@
     } catch (err) {
       // مرورگر کلید را نگه نمی‌دارد: حالت فقط‌نشست با هشدار، به‌جای خطای تکراری در هر نوشتن.
       keyCache = null;
-      status = { ...status, persistent: false, sessionOnly: true, reason: "key_unpersistable" };
+      // نام و پیام خطای واقعی مرورگر برای تشخیص نگه‌داشته می‌شود؛ رفتار (فقط‌نشست) تغییری نمی‌کند
+      const keyError = { name: err && err.name || null, message: err && err.message || null, code: err && err.code || null };
+      status = { ...status, persistent: false, sessionOnly: true, reason: "key_unpersistable", keyError };
     }
     status.ready = true; // آمادگی پس از ساخت کلید: isReady() یعنی کلید هست یا حالت فقط‌نشست مشخص است
     return status;
@@ -737,7 +748,7 @@
 
   // برای نمایش در پنل بازیابی: داده‌ی فعلی و داده‌ی نسخه‌ی قدیمی، هر دو با شمارش
   function recoveryInfo() {
-    if (!status.ready || status.locked || !status.persistent || !target) return null;
+    if (!status.ready || status.locked || booting || !status.persistent || !target) return null;
     const v2 = storage.getItem(V2_KEY);
     const backupExists = storage.getItem(BACKUP_KEY) !== null;
     if (v2 === null && !backupExists) return null;
@@ -1059,7 +1070,7 @@
 
   function importLegacy() {
     return enqueue(async () => {
-      if (!status.ready || status.locked || !status.persistent) throw new Error("ورود داده‌ی قدیمی در این حالت ممکن نیست");
+      if (!status.ready || status.locked || booting || !status.persistent) throw new Error("ورود داده‌ی قدیمی در این حالت ممکن نیست");
       const v2 = storage.getItem(V2_KEY);
       if (v2 === null) throw new Error("نسخه‌ی ساده‌ی قدیمی‌ای برای ورود وجود ندارد");
       if (storage.getItem(BACKUP_KEY) !== null) throw new Error("یک پشتیبان قبلی هست؛ ابتدا آن را بررسی یا جابه‌جا کنید");
@@ -1135,7 +1146,7 @@
   // جابه‌جایی داده‌ی اصلی و پشتیبان؛ هیچ‌چیز حذف نمی‌شود و تکرار آن برگشت است
   function swapWithBackup() {
     return enqueue(async () => {
-      if (!status.ready || status.locked || !status.persistent || conflict) throw new Error("جابه‌جایی در این حالت ممکن نیست");
+      if (!status.ready || status.locked || booting || !status.persistent || conflict) throw new Error("جابه‌جایی در این حالت ممکن نیست");
       const bak = storage.getItem(BACKUP_KEY);
       if (bak === null) throw new Error("پشتیبانی برای جابه‌جایی وجود ندارد");
       const curText = await open(storage.getItem(V3_KEY));
