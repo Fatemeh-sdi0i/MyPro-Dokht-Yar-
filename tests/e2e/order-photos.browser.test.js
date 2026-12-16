@@ -7,6 +7,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const playwright = require("playwright");
+const { probeCapabilities, runGated } = require("./engine-capabilities.js");
 const ENGINE = process.env.BROWSER || "chromium"; // chromium | firefox | webkit (CI: browser-compat)
 
 const ROOT = process.env.DOKHTYAR_ROOT || path.resolve(__dirname, "../..");
@@ -29,6 +30,7 @@ before(async () => {
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   base = `http://127.0.0.1:${server.address().port}`;
   browser = await playwright[ENGINE].launch();
+  CAPS = await probeCapabilities(browser, base);
   // عکس‌های واقعی از canvas مرورگر ساخته و در پوشه‌ی موقت نوشته می‌شوند
   const pg = await (await browser.newContext()).newPage();
   const urls = await pg.evaluate(() => {
@@ -95,7 +97,13 @@ const msg = (page) => page.evaluate(() => document.getElementById("orderPhotoMsg
 const msgIsError = (page) => page.evaluate(() => document.getElementById("orderPhotoMsg").dataset.error === "true");
 const previewCount = (page) => page.evaluate(() => document.querySelectorAll("#orderPhotoGrid img").length);
 
-test("ثبت سفارش بدون عکس: رفتار قبلی حفظ می‌شود و بخش عکس پنهان می‌ماند", async () => {
+// قابلیت‌های موتور: اگر نباشد، آزمون انتظار امن را اجرا می‌کند (skip نمی‌شود)
+let CAPS = { cryptoKeyIdb: false, jpegCanvas: false };
+function photoGated(name, needs, durable) {
+  test(name, () => runGated(name, needs, durable, { caps: CAPS, browser, base }));
+}
+
+photoGated("ثبت سفارش بدون عکس: رفتار قبلی حفظ می‌شود و بخش عکس پنهان می‌ماند", ["key", "jpeg"], async () => {
   const { page, errors } = await openLocal();
   await openOrderForm(page);
   assert.equal(await page.evaluate(() => document.getElementById("orderPhotoGrid").hidden), true);
@@ -107,7 +115,7 @@ test("ثبت سفارش بدون عکس: رفتار قبلی حفظ می‌شو�
   assert.deepEqual(errors, []);
 });
 
-test("ثبت با دو عکس: پیش‌نمایش، ذخیره با مالک uid و ماندگاری پس از بارگذاری مجدد", async () => {
+photoGated("ثبت با دو عکس: پیش‌نمایش، ذخیره با مالک uid و ماندگاری پس از بارگذاری مجدد", ["key", "jpeg"], async () => {
   const { page, errors } = await openLocal();
   await openOrderForm(page);
   await page.setInputFiles("#orderPhotoInput", [JPG, PNG]);
@@ -127,7 +135,7 @@ test("ثبت با دو عکس: پیش‌نمایش، ذخیره با مالک ui
   assert.deepEqual(errors, []);
 });
 
-test("سقف ۵ عکس: بیش از ۵ عکس پذیرفته نمی‌شود و حذف پیش‌نمایش ظرفیت را برمی‌گرداند", async () => {
+photoGated("سقف ۵ عکس: بیش از ۵ عکس پذیرفته نمی‌شود و حذف پیش‌نمایش ظرفیت را برمی‌گرداند", ["key", "jpeg"], async () => {
   const { page } = await openLocal();
   await openOrderForm(page);
   await page.setInputFiles("#orderPhotoInput", [JPG, PNG, JPG, PNG, JPG, PNG]);
@@ -144,7 +152,7 @@ test("سقف ۵ عکس: بیش از ۵ عکس پذیرفته نمی‌شود و 
   assert.equal(await page.textContent("#orderPhotoRoom"), "ظرفیت باقی‌مانده: ۱");
 });
 
-test("فایل نامعتبر (متن با پسوند JPEG): پیام فارسی خطا و بدون پیش‌نمایش", async () => {
+photoGated("فایل نامعتبر (متن با پسوند JPEG): پیام فارسی خطا و بدون پیش‌نمایش", ["key", "jpeg"], async () => {
   const { page } = await openLocal();
   await openOrderForm(page);
   await page.setInputFiles("#orderPhotoInput", [path.join(TMP, "bad.jpg")]);
@@ -154,7 +162,7 @@ test("فایل نامعتبر (متن با پسوند JPEG): پیام فارسی
   assert.equal(await previewCount(page), 0);
 });
 
-test("شکست ذخیره‌ی سفارش: سفارش نوشته نمی‌شود، عکس‌های همین ثبت برمی‌گردند و ثبت دوباره کار می‌کند", async () => {
+photoGated("شکست ذخیره‌ی سفارش: سفارش نوشته نمی‌شود، عکس‌های همین ثبت برمی‌گردند و ثبت دوباره کار می‌کند", ["key", "jpeg"], async () => {
   const { page } = await openLocal();
   await openOrderForm(page);
   await page.setInputFiles("#orderPhotoInput", [JPG, PNG]);
@@ -179,7 +187,7 @@ test("شکست ذخیره‌ی سفارش: سفارش نوشته نمی‌شود
   assert.equal(await orderCount(page), before + 1);
 });
 
-test("شکست ذخیره‌ی یکی از عکس‌ها: عکس‌های قبلی همان ثبت حذف و سفارش نوشته نمی‌شود", async () => {
+photoGated("شکست ذخیره‌ی یکی از عکس‌ها: عکس‌های قبلی همان ثبت حذف و سفارش نوشته نمی‌شود", ["key", "jpeg"], async () => {
   const { page } = await openLocal();
   await openOrderForm(page);
   await page.setInputFiles("#orderPhotoInput", [JPG, PNG]);
@@ -198,7 +206,7 @@ test("شکست ذخیره‌ی یکی از عکس‌ها: عکس‌های قبل
   await page.evaluate(() => { PhotoStore.putOwnedPhoto = window.__origPut; });
 });
 
-test("ثبت نیمه‌کاره در دفتر: ثبت جدید متوقف می‌شود؛ پس از راه‌اندازی مجدد بازیابی و ثبت دوباره کار می‌کند", async () => {
+photoGated("ثبت نیمه‌کاره در دفتر: ثبت جدید متوقف می‌شود؛ پس از راه‌اندازی مجدد بازیابی و ثبت دوباره کار می‌کند", ["key", "jpeg"], async () => {
   const { page } = await openLocal();
   await page.evaluate(() => LocalStore.runExclusive(async (tx) => {
     const j = await tx.readJournal();
@@ -233,7 +241,7 @@ test("ثبت نیمه‌کاره در دفتر: ثبت جدید متوقف می�
   assert.equal(await photosOf(page, await uidOf(page, "نیمه‌کاره")), 1);
 });
 
-test("آزادسازی URLهای موقت: بستن فرم همه‌ی پیش‌نمایش‌ها را revoke می‌کند", async () => {
+photoGated("آزادسازی URLهای موقت: بستن فرم همه‌ی پیش‌نمایش‌ها را revoke می‌کند", ["key", "jpeg"], async () => {
   const { page } = await openLocal();
   await openOrderForm(page);
   await page.evaluate(() => { window.__revoked = 0; const o = URL.revokeObjectURL; URL.revokeObjectURL = (u) => { window.__revoked += 1; return o.call(URL, u); }; });
