@@ -1,5 +1,5 @@
 // تست مرورگری ماندگاری داده‌ی حالت محلی (navigator.storage.persist).
-// فقط Chromium در این فایل اجرا می‌شود؛ رفتار واقعی هر مرورگر در CI و دستگاه‌ها جدا بررسی می‌شود.
+// اجرا در همه‌ی موتورهای CI (BROWSER). رفتار درخواست ماندگاری در هر مرورگر متفاوت است؛ موارد مختلف هیچ‌کدام skip نمی‌شوند.
 // هیچ داده‌ی واقعی وارد نمی‌شود؛ کانتکست‌ها جدا و موقت هستند.
 const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
@@ -44,7 +44,7 @@ after(async () => {
 });
 
 // mode: "default" | "denied" | "unsupported" | "throws"
-async function openApp(mode) {
+async function openApp(mode, { waitText = true } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   contexts.push(ctx);
   if (mode !== "default") {
@@ -64,19 +64,25 @@ async function openApp(mode) {
   page.on("pageerror", (e) => pageErrors.push(String(e)));
   await page.goto(base + "/index.html");
   await page.waitForSelector("body[data-ready]", { timeout: 10000 });
-  await page.waitForFunction(() => (document.querySelector("#persistText")?.textContent || "").length > 0, null, { timeout: 8000 });
+  if (waitText) await page.waitForFunction(() => (document.querySelector("#persistText")?.textContent || "").length > 0, null, { timeout: 8000 });
   return page;
 }
 
 const text = (page) => page.evaluate(() => document.querySelector("#persistText").textContent);
 
-test("Chromium: یکی از سه پیام معتبر نمایش داده می‌شود و برنامه بالا می‌آید", async (t) => {
-  // در Firefox درخواست ماندگاری منتظر تصمیم کاربر می‌ماند و در آزمون خودکار پاسخی نیست؛ این آزمون فقط در Chromium معنا دارد.
-  // این مورد «گذشته» حساب نمی‌شود: در غیر Chromium به‌صورت skip گزارش می‌شود.
-  if (ENGINE !== "chromium") return t.skip("درخواست ماندگاری در " + ENGINE + " به تصمیم کاربر وابسته است؛ فقط در Chromium اجرا می‌شود");
-  const page = await openApp("default");
-  assert.ok(Object.values(MSG).includes(await text(page)), "پیام ماندگاری معتبر است");
-  assert.equal(await page.evaluate(() => document.querySelector("#persistText").hidden), false);
+test("یکی از سه پیام معتبر نمایش داده می‌شود و برنامه بالا می‌آید", async () => {
+  // Chromium: درخواست ماندگاری پاسخ می‌دهد و یکی از سه پیام معتبر نشان داده می‌شود.
+  // Firefox/WebKit: درخواست ممکن است منتظر تصمیم کاربر بماند؛ آن‌جا پیام خالی یعنی «هنوز تصمیمی نیست» و
+  // تنها حالت دیگر معتبر یکی از همان سه پیام است. این آزمون در هیچ مرورگری skip نمی‌شود.
+  const page = await openApp("default", { waitText: ENGINE === "chromium" });
+  assert.equal(await page.evaluate(() => document.body.dataset.ready), "true", "برنامه بالا آمده است");
+  const msg = await text(page);
+  if (ENGINE === "chromium") {
+    assert.ok(Object.values(MSG).includes(msg), "پیام ماندگاری معتبر است");
+    assert.equal(await page.evaluate(() => document.querySelector("#persistText").hidden), false);
+  } else {
+    assert.ok(msg === "" || Object.values(MSG).includes(msg), "پیام معتبر یا «هنوز تصمیمی نیست»: " + JSON.stringify(msg));
+  }
 });
 
 test("مرورگر اجازه نداد: پیام «اجازه داده نشد» نمایش داده می‌شود", async () => {
