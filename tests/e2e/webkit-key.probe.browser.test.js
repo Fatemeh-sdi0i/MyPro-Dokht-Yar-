@@ -81,6 +81,41 @@ const PROBE = async (phase) => {
   return out;
 };
 
+// تشخیص خط لوله‌ی تصویر: هر مرحله جدا، با خطای واقعی مرورگر (ImagePrep از همین مراحل استفاده می‌کند)
+const IMAGE_PROBE = async () => {
+  const err = (e) => ({ ok: false, name: e && e.name, message: String(e && e.message || e) });
+  const out = { offscreen: typeof self.OffscreenCanvas, createImageBitmap: typeof self.createImageBitmap };
+  const mk = (w, h) => {
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const x = c.getContext("2d"); x.fillStyle = "#c7a47d"; x.fillRect(0, 0, w, h); return c;
+  };
+  try {
+    const c = mk(300, 200);
+    out.pngBlob = await new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("toBlob png null"))), "image/png"));
+    out.pngBlobType = out.pngBlob.type;
+  } catch (e) { out.pngBlob = err(e); }
+  if (out.pngBlob && out.pngBlob.size) {
+    try { const bmp = await createImageBitmap(out.pngBlob); out.decode = { ok: true, w: bmp.width, h: bmp.height }; bmp.close(); }
+    catch (e) { out.decode = err(e); }
+  }
+  try {
+    const c = mk(150, 100);
+    const b = await new Promise((res) => c.toBlob(res, "image/jpeg", 0.85));
+    const head = b ? Array.from(new Uint8Array(await b.slice(0, 3).arrayBuffer())) : null;
+    out.canvasJpeg = { ok: !!b && b.size > 0, type: b && b.type, size: b && b.size, head };
+  } catch (e) { out.canvasJpeg = err(e); }
+  try {
+    if (typeof OffscreenCanvas === "function") {
+      const oc = new OffscreenCanvas(150, 100);
+      const ctx = oc.getContext("2d");
+      ctx.fillRect(0, 0, 10, 10);
+      const b = await oc.convertToBlob({ type: "image/jpeg", quality: 0.85 });
+      out.offscreenJpeg = { ok: b.size > 0, type: b.type, size: b.size };
+    } else out.offscreenJpeg = { ok: false, reason: "no OffscreenCanvas" };
+  } catch (e) { out.offscreenJpeg = err(e); }
+  return out;
+};
+
 test("تشخیص: CryptoKey در IndexedDB روی این مرورگر", { timeout: 120000 }, async () => {
   const page = await ctx.newPage();
   await page.goto(base + "/css/styles.css"); // صفحه‌ی مبدأ بدون اسکریپت برنامه
@@ -88,6 +123,7 @@ test("تشخیص: CryptoKey در IndexedDB روی این مرورگر", { timeou
   const w = await page.evaluate(PROBE, "write");
   await page.reload().catch(() => {});
   const r = await page.evaluate(PROBE, "read").catch((e) => ({ readPhaseError: String(e) }));
-  fs.writeFileSync(process.env.PROBE_OUT || path.join(__dirname, "probe-result.json"), JSON.stringify({ engine: ENGINE, write: w, read: r }, null, 2));
+  const img = await page.evaluate(IMAGE_PROBE);
+  fs.writeFileSync(process.env.PROBE_OUT || path.join(__dirname, "probe-result.json"), JSON.stringify({ engine: ENGINE, write: w, read: r, image: img }, null, 2));
   await page.close();
 });
