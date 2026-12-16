@@ -296,29 +296,42 @@
     return o && o.state === "ok" ? o.count : null;
   }
 
-  // پنل بررسی (R4): طبقه‌بندی کامل به‌همراه revision دفتر refs برای CAS اقدام‌ها (تب‌های دیگر)
+  // ارجاع‌ها بدون عکس‌های حذف‌شده؛ سفارشی که فهرست عکسش خالی شود، ورودی‌اش هم حذف می‌شود (ورودی خالی نمی‌ماند)
+  function entriesWithout(refs, shouldDrop) {
+    const entries = {};
+    for (const uid of Object.keys(refs.entries)) {
+      const photos = refs.entries[uid].photos.filter((p) => !shouldDrop(uid, p));
+      if (photos.length > 0) entries[uid] = { photos };
+    }
+    return entries;
+  }
+
+  // کلید حذف یک ردیف از روی ردیف واقعی آن (مالک واقعی، نه مالک ادعایی ارجاع)
+  function rowKey(row) {
+    return row.v === 2 ? { id: row.id, ownerUid: row.ownerUid } : { id: row.id, legacy: true, orderId: row.orderId };
+  }
+
+  // پنل بررسی (R4): طبقه‌بندی کامل به‌همراه revision دفتر refs برای CAS اقدام‌ها (تب‌های دیگر).
+  // counts: شمارش ارجاع‌ها به تفکیک کلاس (هر ارجاع یک کلاس)؛ orphans: ردیف‌های بدون ارجاع (F)؛
+  // rows: تعداد ردیف‌های واقعی در پایگاه = ارجاع‌های دارای ردیف + یتیم‌ها (ارجاع D ردیف ندارد).
   async function classify({ LocalStore, PhotoStore }) {
     try {
       return await LocalStore.runExclusive(async (tx) => {
         const s = await scanLocked(tx, PhotoStore);
         const counts = { A: 0, B: 0, C: 0, D: 0, E: 0, F: s.orphans.length };
         for (const i of s.items) counts[i.class] += 1;
+        const rows = s.items.filter((i) => i.status !== "row_missing").length + s.orphans.length;
         const journal = await LocalStore.photoJournalState();
-        return { ok: true, refsRev: s.refs.refsRev, counts, items: s.items, orphans: s.orphans, journal };
+        return { ok: true, refsRev: s.refs.refsRev, counts, rows, items: s.items, orphans: s.orphans, journal };
       });
     } catch (err) {
-      return { ok: false, code: err && err.code ? err.code : "storage_error", counts: {}, items: [], orphans: [], journal: null };
+      return { ok: false, code: err && err.code ? err.code : "storage_error", counts: {}, rows: 0, items: [], orphans: [], journal: null };
     }
   }
 
-  // کد اقدام‌ها: فقط این سه نوع. تأیید صریح (confirmed === true) و rev دیده‌شده (expectedRefsRev) الزامی است.
-  function actionFail(code) {
-    const e = new Error(MESSAGES[code] || MESSAGES.default);
-    e.code = code;
-    return e;
-  }
-
   // حذف یک عکس با تأیید: کلاس‌های B، D، E، F. A و C هرگز حذف نمی‌شوند.
+  // ترتیب: ارجاع (CAS) سپس ردیف. اگر حذف ردیف شکست بخورد، ارجاع رفته و ردیف یتیم (F) می‌ماند و گزارش می‌شود.
+  // فقط همان یک شناسه تغییر می‌کند؛ ارجاع‌های دیگر سفارش‌ها دست‌نخورده‌اند.
   async function deleteItem({ LocalStore, PhotoStore, id, expectedRefsRev, confirmed }) {
     if (confirmed !== true) return { ok: false, code: "confirm_required" };
     try {
@@ -331,17 +344,17 @@
         if (!target) return { ok: false, code: "not_found" };
         if (target.class === "A" || target.class === "C") return { ok: false, code: "not_deletable" };
         if (item) {
-          const entries = {};
-          for (const uid of Object.keys(s.refs.entries)) {
-            entries[uid] = { photos: s.refs.entries[uid].photos.filter((p) => !(p.id === id && uid === item.uid)) };
-          }
-          await tx.writeRefs({ entries }, s.refs.refsRev);
+          await tx.writeRefs({ entries: entriesWithout(s.refs, (uid, p) => p.id === id && uid === item.uid) }, s.refs.refsRev);
         }
         if (target.class !== "D") {
-          const it = orphan
-            ? (orphan.legacy ? { id, legacy: true, orderId: orphan.orderId } : { id, ownerUid: orphan.ownerUid })
-            : (item.class === "B" || item.class === "E" ? { id, ownerUid: item.ownerUid } : null);
-          if (it) await PhotoStore.deleteRows([it]);
+          const row = await PhotoStore.getRow(id);
+          if (row) {
+            try {
+              await PhotoStore.deleteRows([rowKey(row)]);
+            } catch (err) {
+              return { ok: false, code: "cleanup_failed", partial: item !== null, id };
+            }
+          }
         }
         return { ok: true, deleted: id, class: target.class };
       });
@@ -350,11 +363,30 @@
     }
   }
 
-  // وصل یک عکس (کلاس B یا F) به یک سفارش تثبیت‌شده، با تأیید. عکس دوباره با AAD مالک جدید رمزنگاری می‌شود.
-  // ترتیب: ردیف جدید → refs (یک نوشتن CAS که ارجاع قدیم را برمی‌دارد و ارجاع جدید را اضافه می‌کند) → حذف ردیف قدیم.
-  async function attachItem({ LocalStore, PhotoStore, id, toUid, expectedRefsRev, confirmed }) {
+  // uid تازه برای سفارش قدیمی (بدون uid): تصادفی ۱۲۸ بیتی؛ بدون جایگزین (مثل newOrderUid)
+  function newUid() {
+    const b = new Uint8Array(16);
+    globalThis.crypto.getRandomValues(b);
+    return "u" + Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+  }
+
+  function actionError(code) {
+    const e = new Error(MESSAGES[code] || MESSAGES.default);
+    e.code = code;
+    return e;
+  }
+
+  // وصل یک عکس (کلاس B یا F) به یک سفارش، با تأیید. عکس دوباره با AAD مالک جدید رمزنگاری می‌شود.
+  // هدف: toUid (سفارش دارای uid) یا toLegacyId (سفارش قدیمی بدون uid؛ uid تازه با assignUid(tx, legacyId, uid) داده می‌شود).
+  // assignUid باید داخل همان قفل، uid را روی سفارش بگذارد و state را تثبیت کند؛ اگر ناموفق باشد خطا یا {ok:false} برمی‌گرداند.
+  // ترتیب: ردیف جدید → uid سفارش قدیمی (تثبیت state) → refs (CAS) → حذف ردیف قدیم.
+  // شکست پیش از refs، ردیف جدید را حذف می‌کند. اگر فقط refs شکست بخورد، سفارش قدیمی uid می‌ماند (بدون عکس؛ بی‌ضرر).
+  async function attachItem({ LocalStore, PhotoStore, id, toUid, toLegacyId, assignUid, expectedRefsRev, confirmed }) {
     if (confirmed !== true) return { ok: false, code: "confirm_required" };
-    if (!isUid(toUid)) return { ok: false, code: "bad_input" };
+    const legacy = toLegacyId !== undefined && toLegacyId !== null;
+    if (legacy ? (typeof toLegacyId !== "string" || !toLegacyId || typeof assignUid !== "function") : !isUid(toUid)) {
+      return { ok: false, code: "bad_input" };
+    }
     try {
       return await LocalStore.runExclusive(async (tx) => {
         const s = await scanLocked(tx, PhotoStore);
@@ -364,35 +396,33 @@
         const target = item || orphan;
         if (!target) return { ok: false, code: "not_found" };
         if (target.class !== "B" && target.class !== "F") return { ok: false, code: "not_attachable" };
-        if (!s.committed.has(toUid)) return { ok: false, code: "target_missing" };
-        const cur = s.refs.entries[toUid] ? s.refs.entries[toUid].photos.length : 0;
-        if (cur >= LIMIT) return { ok: false, code: "too_many" };
+        if (!legacy && !s.committed.has(toUid)) return { ok: false, code: "target_missing" };
+        const targetUid = legacy ? newUid() : toUid;
+        if (!legacy && (s.refs.entries[toUid] ? s.refs.entries[toUid].photos.length : 0) >= LIMIT) return { ok: false, code: "too_many" };
         const row = await PhotoStore.getRow(id);
         if (!row) return { ok: false, code: "not_found" };
         const bytes = await PhotoStore.decryptRow(row);
         const newId = PhotoStore.newPhotoId();
-        await PhotoStore.putOwnedPhoto({ id: newId, ownerUid: toUid, bytes });
+        await PhotoStore.putOwnedPhoto({ id: newId, ownerUid: targetUid, bytes });
         try {
-          const entries = {};
-          for (const uid of Object.keys(s.refs.entries)) {
-            entries[uid] = { photos: s.refs.entries[uid].photos.filter((p) => !(p.id === id && uid === item?.uid)) };
+          if (legacy) {
+            const got = await assignUid(tx, toLegacyId, targetUid);
+            if (!got || got.ok !== true) throw actionError((got && got.code) || "target_missing");
           }
-          entries[toUid] = { photos: [...(entries[toUid] ? entries[toUid].photos : []), { id: newId, attempt: null }] };
+          const entries = entriesWithout(s.refs, (uid, p) => p.id === id && item !== null && uid === item.uid);
+          entries[targetUid] = { photos: [...(entries[targetUid] ? entries[targetUid].photos : []), { id: newId, attempt: null }] };
           await tx.writeRefs({ entries }, s.refs.refsRev);
         } catch (err) {
-          await PhotoStore.deleteRows([{ id: newId, ownerUid: toUid }]);
+          await PhotoStore.deleteRows([{ id: newId, ownerUid: targetUid }]);
           throw err;
         }
         let cleanup = "done";
         try {
-          const old = orphan
-            ? (orphan.legacy ? { id, legacy: true, orderId: orphan.orderId } : { id, ownerUid: orphan.ownerUid })
-            : { id, ownerUid: item.ownerUid };
-          await PhotoStore.deleteRows([old]);
+          await PhotoStore.deleteRows([rowKey(row)]);
         } catch (err) {
           cleanup = "old_row_kept";
         }
-        return { ok: true, attached: id, newId, toUid, cleanup };
+        return { ok: true, attached: id, newId, toUid: targetUid, legacy, cleanup };
       });
     } catch (err) {
       return { ok: false, code: err && err.code ? err.code : "storage_error" };
@@ -410,7 +440,7 @@
   }
 
   root.OrderPhotos = {
-    saveOrderPhotos, recoverPending, readModel, photoCount, classify, deleteItem, attachItem, archiveJournal, messageFor, capacity, isUid,
+    saveOrderPhotos, recoverPending, readModel, photoCount, classify, deleteItem, attachItem, archiveJournal, messageFor, capacity, isUid, newUid,
     LIMIT, MESSAGES,
   };
 })(typeof window !== "undefined" ? window : globalThis);

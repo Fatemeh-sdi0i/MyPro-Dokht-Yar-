@@ -1733,7 +1733,10 @@ async function renderPhotoCheck() {
   card.hidden = c.B + c.C + c.D + c.E + c.F === 0 && r.journal !== "unreadable";
   sum.textContent = `سالم: ${toFaDigits(c.A)} · نیاز به بررسی: ${toFaDigits(c.B + c.D + c.E + c.F)} · در انتظار بازیابی: ${toFaDigits(c.C)}`;
   const orderNo = new Map(state.orders.filter((o) => OrderPhotos.isUid(o.orderUid)).map((o) => [o.orderUid, o.id]));
-  const options = state.orders.filter((o) => OrderPhotos.isUid(o.orderUid)).map((o) => `<option value="${o.orderUid}">${esc(o.id)}</option>`).join("");
+  // مقصد وصل: سفارش‌های زنده‌ی دارای uid، و سفارش‌های قدیمی زنده‌ی بدون uid (هنگام وصل uid تازه می‌گیرند)
+  const live = state.orders.filter((o) => !o.deletedAt);
+  const options = live.filter((o) => OrderPhotos.isUid(o.orderUid)).map((o) => `<option value="${o.orderUid}">${esc(o.id)}</option>`).join("")
+    + live.filter((o) => !o.orderUid).map((o) => `<option value="L:${esc(o.id)}">${esc(o.id)} (قدیمی)</option>`).join("");
   const rows = [...r.items.filter((i) => i.class !== "A"), ...r.orphans];
   if (photoPending && photoPending.kind !== "archive" && !rows.some((i) => i.id === photoPending.id)) photoPending = null; // ردیف دیگر نیست
   list.innerHTML = rows.length
@@ -1749,6 +1752,22 @@ async function renderPhotoCheck() {
     jbox.hidden = true;
     jbox.innerHTML = "";
   }
+}
+
+// سفارش قدیمی بدون uid: uid تازه را می‌گیرد و state را همان‌جا تثبیت می‌کند (داخل قفل مشترک وصل عکس).
+// شناسه‌ی سفارش باید دقیقاً یک سفارش زنده و بدون uid باشد؛ در غیر این صورت هیچ‌چیز تغییر نمی‌کند.
+async function assignLegacyOrderUid(tx, legacyId, uid) {
+  const matches = state.orders.filter((o) => o.id === legacyId && !o.deletedAt);
+  if (matches.length !== 1 || matches[0].orderUid) return { ok: false, code: "target_missing" };
+  const o = matches[0];
+  o.orderUid = uid;
+  try {
+    await tx.commit(state);
+  } catch (err) {
+    delete o.orderUid;
+    throw err;
+  }
+  return { ok: true };
 }
 
 async function finishPhotoAction(r, okMsg) {
@@ -1774,7 +1793,9 @@ async function onPhotoCheckClick(e) {
     await finishPhotoAction(r, "عکس حذف شد.");
   } else if (act === "confirm-attach") {
     const sel = b.closest("li").querySelector("select[data-target]");
-    const r = await OrderPhotos.attachItem({ LocalStore, PhotoStore, id, toUid: sel ? sel.value : "", expectedRefsRev: photoCheck.refsRev, confirmed: true });
+    const v = sel ? sel.value : "";
+    const target = v.startsWith("L:") ? { toLegacyId: v.slice(2), assignUid: assignLegacyOrderUid } : { toUid: v };
+    const r = await OrderPhotos.attachItem({ LocalStore, PhotoStore, id, ...target, expectedRefsRev: photoCheck.refsRev, confirmed: true });
     await finishPhotoAction(r, "عکس به سفارش وصل شد.");
   } else if (act === "confirm-archive") {
     const r = await OrderPhotos.archiveJournal({ LocalStore, confirmed: true });

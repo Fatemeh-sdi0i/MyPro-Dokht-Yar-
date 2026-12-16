@@ -337,3 +337,212 @@ test("بدون Web Locks: هیچ طبقه‌بندی یا اقدامی انجا�
   const r = await OP.deleteItem({ LocalStore: LS, PhotoStore: PS, id: PS.newPhotoId(), expectedRefsRev: 0, confirmed: true });
   assert.equal(r.ok, false);
 });
+
+// ---- ممیزی R4 (ریسک‌های A–F): هم‌پوشانی، شمارش یکتا، محدوده‌ی تغییر، و مسیر خطای حذف ردیف ----
+
+const refsSnapshot = async () => JSON.parse(JSON.stringify((await refsNow()) || { entries: {} }));
+async function refsNow() {
+  const env = storage.getItem(LS.REFS_KEY);
+  if (env === null) return null;
+  return JSON.parse(await LS.testing.openAny(env, LS.REFS_AAD));
+}
+
+test("ممیزی: ردیف با مالک واقعی دیگر (E) حذف می‌شود؛ ردیف مالک واقعی و سفارش‌های دیگر دست‌نخورده‌اند", async () => {
+  await commitOrder(UID, "1405-020");
+  const [keep] = await saveOrder(UID2, 1, "1405-021");
+  const wrongOwner = PS.newPhotoId();
+  await PS.putOwnedPhoto({ id: wrongOwner, ownerUid: UID3, bytes: bytesOf(2) });
+  // ارجاع UID به ردیفی که مالک واقعی‌اش UID3 است → E (owner_mismatch)
+  await setRefs({ [UID]: { photos: [{ id: wrongOwner, attempt: null }] }, [UID2]: { photos: (await refsNow()).entries[UID2].photos } });
+  const c = await classify();
+  assert.equal(c.items.find((i) => i.id === wrongOwner).class, "E");
+  const before = await refsSnapshot();
+  const r = await OP.deleteItem({ LocalStore: LS, PhotoStore: PS, id: wrongOwner, expectedRefsRev: c.refsRev, confirmed: true });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(await PS.getRow(wrongOwner), null, "ردیف با مالک واقعی‌اش حذف شد");
+  const after = await refsSnapshot();
+  assert.equal(after.entries[UID], undefined, "ورودی خالی سفارش UID نمی‌ماند");
+  assert.deepEqual(after.entries[UID2], before.entries[UID2], "ارجاع‌های سفارش دیگر دست‌نخورده‌اند");
+  assert.ok(await PS.getRow(keep));
+});
+
+test("ممیزی: حذف آخرین عکس سفارش حذف‌شده، ورودی آن را از refs برمی‌دارد (ورودی شبح نمی‌ماند)", async () => {
+  const id = PS.newPhotoId();
+  await PS.putOwnedPhoto({ id, ownerUid: UID2, bytes: bytesOf(2) });
+  await setRefs({ [UID2]: { photos: [{ id, attempt: null }] } });
+  const c = await classify();
+  assert.equal((await OP.deleteItem({ LocalStore: LS, PhotoStore: PS, id, expectedRefsRev: c.refsRev, confirmed: true })).ok, true);
+  assert.equal((await refsSnapshot()).entries[UID2], undefined);
+  const m = await OP.readModel({ LocalStore: LS, PhotoStore: PS });
+  assert.deepEqual(m.orders, {}, "سفارش شبح در مدل نیست");
+});
+
+test("ممیزی: شمارش یکتا؛ ردیف‌های واقعی = ارجاع‌های دارای ردیف + یتیم‌ها، و D در شمارش ردیف نمی‌آید", async () => {
+  await saveOrder(UID, 2, "1405-022");
+  const ghost = PS.newPhotoId();
+  const wrong = PS.newPhotoId();
+  await PS.putOwnedPhoto({ id: wrong, ownerUid: UID3, bytes: bytesOf(2) });
+  const orphan = PS.newPhotoId();
+  await PS.putOwnedPhoto({ id: orphan, ownerUid: UID3, bytes: bytesOf(2) });
+  const pending = PS.newPhotoId();
+  await PS.putOwnedPhoto({ id: pending, ownerUid: UID2, bytes: bytesOf(2) });
+  const good = (await refsNow()).entries[UID].photos;
+  await setRefs({
+    [UID]: { photos: [...good, { id: ghost, attempt: null }] },
+    [UID3]: { photos: [{ id: wrong, attempt: null }] },
+    [UID2]: { photos: [{ id: pending, attempt: ATT }] },
+  });
+  const c = await classify();
+  assert.equal(c.counts.A, 2);
+  assert.equal(c.counts.D, 1);
+  assert.equal(c.counts.B, 1, "UID3 در state نیست");
+  assert.equal(c.counts.C, 1);
+  assert.equal(c.counts.F, 1);
+  // ردیف‌های واقعی در پایگاه: ۲ سالم + ۱ مالک نادرست (B) + ۱ معلق (C) + ۱ یتیم = ۵ (ghost ردیف ندارد)
+  assert.equal(c.rows, 5);
+  assert.equal(c.rows, (await PS.scanRows()).length, "شمارش ردیف‌ها با پایگاه یکی است");
+  // هیچ شناسه‌ای دو بار شمرده نمی‌شود
+  const ids = [...c.items.map((i) => i.id), ...c.orphans.map((o) => o.id)];
+  assert.equal(new Set(ids).size, ids.length);
+});
+
+test("ممیزی: حذف یک ارجاع فقط همان ارجاع را تغییر می‌دهد؛ سفارش‌های دیگر و عکس‌های سالم دست‌نخورده", async () => {
+  const [a, b] = await saveOrder(UID, 2, "1405-023");
+  await commitOrder(UID2, "1405-024");
+  const other = PS.newPhotoId();
+  await PS.putOwnedPhoto({ id: other, ownerUid: UID2, bytes: bytesOf(2) });
+  const ghost = PS.newPhotoId(); // ارجاع بی‌ردیف (D) در همان سفارش UID
+  await setRefs({
+    [UID]: { photos: [{ id: a, attempt: null }, { id: b, attempt: null }, { id: ghost, attempt: null }] },
+    [UID2]: { photos: [{ id: other, attempt: null }] },
+  });
+  const before = await refsSnapshot();
+  const c = await classify();
+  assert.equal(c.items.find((i) => i.id === ghost).class, "D");
+  const rowsBefore = (await PS.scanRows()).length;
+  const r = await OP.deleteItem({ LocalStore: LS, PhotoStore: PS, id: ghost, expectedRefsRev: c.refsRev, confirmed: true });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const after = await refsSnapshot();
+  assert.deepEqual(after.entries[UID2], before.entries[UID2], "سفارش دیگر ارجاعش دست‌نخورده");
+  assert.deepEqual(after.entries[UID].photos, before.entries[UID].photos.filter((p) => p.id !== ghost), "فقط ارجاع ghost رفت");
+  assert.equal((await PS.scanRows()).length, rowsBefore, "هیچ ردیفی حذف نشد");
+  assert.ok(await PS.getRow(a));
+  assert.ok(await PS.getRow(other));
+  // عکس سالم را نمی‌شود حذف کرد، حتی با فهرست تازه
+  const fresh = await classify();
+  assert.equal((await OP.deleteItem({ LocalStore: LS, PhotoStore: PS, id: a, expectedRefsRev: fresh.refsRev, confirmed: true })).code, "not_deletable");
+});
+
+test("ممیزی: شکست حذف ردیف پس از تغییر ارجاع، cleanup_failed با partial و ردیف یتیم گزارش می‌شود", async () => {
+  const id = PS.newPhotoId();
+  await PS.putOwnedPhoto({ id, ownerUid: UID2, bytes: bytesOf(2) });
+  await setRefs({ [UID2]: { photos: [{ id, attempt: null }] } });
+  const c = await classify();
+  const original = PS.deleteRows;
+  PS.deleteRows = async () => { throw Object.assign(new Error("آزمون"), { code: "storage_error" }); };
+  let r;
+  try {
+    r = await OP.deleteItem({ LocalStore: LS, PhotoStore: PS, id, expectedRefsRev: c.refsRev, confirmed: true });
+  } finally {
+    PS.deleteRows = original;
+  }
+  assert.equal(r.ok, false);
+  assert.equal(r.code, "cleanup_failed");
+  assert.equal(r.partial, true, "ارجاع رفته است");
+  assert.ok(await PS.getRow(id), "ردیف مانده و یتیم است");
+  const after = await classify();
+  assert.equal(after.counts.F, 1, "در پنل به‌صورت یتیم دیده می‌شود");
+});
+
+test("ممیزی: وصل از B، ورودی سفارش حذف‌شده را پاک می‌کند و مقصد را به‌روز می‌کند", async () => {
+  await commitOrder(UID2, "1405-025");
+  const id = PS.newPhotoId();
+  await PS.putOwnedPhoto({ id, ownerUid: UID3, bytes: bytesOf(3, 5) });
+  await setRefs({ [UID3]: { photos: [{ id, attempt: null }] } });
+  const c = await classify();
+  const r = await OP.attachItem({ LocalStore: LS, PhotoStore: PS, id, toUid: UID2, expectedRefsRev: c.refsRev, confirmed: true });
+  assert.equal(r.ok, true);
+  const snap = await refsSnapshot();
+  assert.equal(snap.entries[UID3], undefined);
+  assert.deepEqual(snap.entries[UID2].photos.map((p) => p.attempt), [null]);
+});
+
+// ---- وصل به سفارش قدیمی (بدون uid): uid تازه، تثبیت state، و مسیرهای شکست ----
+
+// شبیه‌سازی app.js: uid را روی سفارش قدیمی می‌گذارد و state را داخل همان قفل تثبیت می‌کند
+function legacyAssign(legacyId) {
+  return async (tx, id, uid) => {
+    const matches = state.orders.filter((o) => o.id === id && !o.deletedAt);
+    if (matches.length !== 1 || matches[0].orderUid) return { ok: false, code: "target_missing" };
+    matches[0].orderUid = uid;
+    try { await tx.commit(state); } catch (err) { delete matches[0].orderUid; throw err; }
+    return { ok: true };
+  };
+}
+
+test("وصل به سفارش قدیمی: uid تازه روی سفارش می‌نشیند، عکس با همان مالک و بایت‌های یکسان", async () => {
+  const LEG = "1405-900";
+  state.orders.unshift({ id: LEG, customer: "قدیمی", type: "sewing", desc: "د", status: "new", price: 1, created: "۱۴۰۴/۰۱/۰۱", due: "۱۴۰۴/۰۱/۰۲", customerId: "c1" });
+  await LS.runExclusive(async (tx) => tx.commit(state));
+  const legacy = await PS.testing.putLegacy(LEG, bytesOf(9, 4));
+  const c = await classify();
+  assert.equal(c.orphans[0].id, legacy);
+  const r = await OP.attachItem({ LocalStore: LS, PhotoStore: PS, id: legacy, toLegacyId: LEG, assignUid: legacyAssign(LEG), expectedRefsRev: c.refsRev, confirmed: true });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const order = state.orders.find((o) => o.id === LEG);
+  assert.ok(OP.isUid(order.orderUid), "سفارش قدیمی uid گرفت");
+  assert.equal(r.toUid, order.orderUid);
+  assert.equal(await PS.getRow(legacy), null);
+  assert.deepEqual(new Uint8Array(await PS.decryptRow(await PS.getRow(r.newId))), bytesOf(9, 4));
+  const m = await OP.readModel({ LocalStore: LS, PhotoStore: PS });
+  assert.equal(OP.photoCount(m, order.orderUid), 1);
+});
+
+test("وصل به سفارش قدیمی: اگر سفارش هدف نامعتبر باشد، هیچ ردیف یا ارجاعی تغییر نمی‌کند", async () => {
+  const LEG = "1405-901";
+  state.orders.unshift({ id: LEG, customer: "قدیمی", type: "sewing", desc: "د", status: "new", price: 1, created: "۱۴۰۴/۰۱/۰۱", due: "۱۴۰۴/۰۱/۰۲", customerId: "c1" });
+  await LS.runExclusive(async (tx) => tx.commit(state));
+  const legacy = await PS.testing.putLegacy(LEG, bytesOf(3));
+  const c = await classify();
+  const refsBefore = storage.getItem(LS.REFS_KEY);
+  const rowsBefore = (await PS.scanRows()).length;
+  const r = await OP.attachItem({ LocalStore: LS, PhotoStore: PS, id: legacy, toLegacyId: "شماره-نامعلوم", assignUid: legacyAssign("شماره-نامعلوم"), expectedRefsRev: c.refsRev, confirmed: true });
+  assert.equal(r.code, "target_missing");
+  assert.equal((await PS.scanRows()).length, rowsBefore, "ردیف جدیدی نماند");
+  assert.ok(await PS.getRow(legacy), "ردیف قدیمی دست‌نخورده");
+  assert.equal(storage.getItem(LS.REFS_KEY), refsBefore);
+  assert.equal(state.orders.find((o) => o.id === LEG).orderUid, undefined);
+});
+
+test("وصل به سفارش قدیمی: اگر تثبیت uid خطا بدهد، ردیف جدید حذف و سفارش بدون uid می‌ماند", async () => {
+  const LEG = "1405-902";
+  state.orders.unshift({ id: LEG, customer: "قدیمی", type: "sewing", desc: "د", status: "new", price: 1, created: "۱۴۰۴/۰۱/۰۱", due: "۱۴۰۴/۰۱/۰۲", customerId: "c1" });
+  await LS.runExclusive(async (tx) => tx.commit(state));
+  const legacy = await PS.testing.putLegacy(LEG, bytesOf(3));
+  const c = await classify();
+  storage.hooks.fail = (k) => k === "dokhtyar.v3";
+  const r = await OP.attachItem({ LocalStore: LS, PhotoStore: PS, id: legacy, toLegacyId: LEG, assignUid: legacyAssign(LEG), expectedRefsRev: c.refsRev, confirmed: true });
+  storage.hooks.fail = null;
+  assert.equal(r.ok, false);
+  assert.equal(state.orders.find((o) => o.id === LEG).orderUid, undefined, "uid برگشت");
+  assert.equal((await PS.scanRows()).filter((x) => x.v === 2).length, 0, "ردیف جدیدی نماند");
+  assert.ok(await PS.getRow(legacy));
+});
+
+test("وصل به سفارش قدیمی: اگر refs شکست بخورد، ردیف جدید حذف می‌شود، ردیف قدیم می‌ماند و uid بی‌ضرر است", async () => {
+  const LEG = "1405-903";
+  state.orders.unshift({ id: LEG, customer: "قدیمی", type: "sewing", desc: "د", status: "new", price: 1, created: "۱۴۰۴/۰۱/۰۱", due: "۱۴۰۴/۰۱/۰۲", customerId: "c1" });
+  await LS.runExclusive(async (tx) => tx.commit(state));
+  const legacy = await PS.testing.putLegacy(LEG, bytesOf(3));
+  const c = await classify();
+  storage.hooks.fail = (k) => k === LS.REFS_KEY;
+  const r = await OP.attachItem({ LocalStore: LS, PhotoStore: PS, id: legacy, toLegacyId: LEG, assignUid: legacyAssign(LEG), expectedRefsRev: c.refsRev, confirmed: true });
+  storage.hooks.fail = null;
+  assert.equal(r.ok, false);
+  assert.ok(await PS.getRow(legacy), "ردیف قدیم مانده");
+  assert.equal((await PS.scanRows()).filter((x) => x.v === 2).length, 0, "ردیف جدید برگشت");
+  const order = state.orders.find((o) => o.id === LEG);
+  assert.ok(OP.isUid(order.orderUid), "uid ماند؛ بدون عکس و بی‌ضرر");
+  const m = await OP.readModel({ LocalStore: LS, PhotoStore: PS });
+  assert.equal(OP.photoCount(m, order.orderUid), null, "هیچ عکسی به این سفارش وصل نشده است");
+});
