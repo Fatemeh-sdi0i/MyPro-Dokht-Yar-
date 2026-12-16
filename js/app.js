@@ -1689,7 +1689,8 @@ async function submitOrderWithPhotos(order) {
 
 // بازیابی ثبت‌های نیمه‌کاره‌ی عکس در راه‌اندازی؛ فقط ثبت‌های همین برنامه که در دفتر بوده‌اند
 async function recoverPhotosOnBoot() {
-  if (!orderPhotosEnabled() || !LocalStore.isReady()) return;
+  // همین تابع داخل LocalStore.init (beforeReady) اجرا می‌شود؛ در این مرحله isReady() هنوز false است
+  if (!orderPhotosEnabled() || !LocalStore.getStatus().persistent) return;
   const r = await OrderPhotos.recoverPending({ LocalStore, PhotoStore });
   if (!r.ok) {
     toast("بازیابی ثبت عکس‌ها کامل نشد. تا بررسی بعدی، ثبت سفارش با عکس و بازگردانی پشتیبان متوقف است؛ چیزی حذف نشد.");
@@ -2107,8 +2108,9 @@ async function bootLocal() {
     target: state,
     seed: cloneSeed,
     onError: () => toast(STORE_ERROR_MSG),
+    // پیش از آماده‌شدن: ثبت‌های نیمه‌کاره‌ی عکس بررسی می‌شوند و تا پایان آن هیچ نوشتنی پذیرفته نمی‌شود
+    beforeReady: recoverPhotosOnBoot,
   });
-  await recoverPhotosOnBoot(); // پیش از آماده‌شدن صفحه: ثبت‌های نیمه‌کاره‌ی عکس بررسی می‌شوند
   bindEvents();
   document.body.dataset.ready = "true"; // رویدادها فعال شده‌اند؛ پیش از این کلیک‌ها نادیده گرفته می‌شوند
   // اگر نوشتنی هنوز به localStorage نرسیده، یا تغییری فقط در حالت فقط‌نشست مانده، بستن صفحه از بین می‌رود؛ مرورگر تأیید می‌خواهد

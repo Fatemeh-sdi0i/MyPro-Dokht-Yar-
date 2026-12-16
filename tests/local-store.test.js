@@ -718,3 +718,60 @@ for (const failAll of [false, true]) {
     }
   });
 }
+
+// R3a/R4: قلاب beforeReady — تا پایان بازیابی راه‌اندازی، isReady() و نوشتن عمومی و بازگردانی بسته‌اند
+test('beforeReady: داخل قلاب isReady و save و بازگردانی بسته‌اند؛ بیرون از آن باز', async () => {
+  const storage = fakeStorage();
+  const target = {};
+  let inside = null;
+  const st = await LS.init({
+    storage,
+    target,
+    seed,
+    beforeReady: async () => {
+      inside = {
+        ready: LS.isReady(),
+        booting: LS.getStatus().booting,
+        save: LS.save({ ...seed(), customers: [{ name: 'وسط-بازیابی', phone: '', note: '' }] }),
+        restore: await LS.restoreGate(),
+        // بازیابی باید از قفل مشترک بگذرد (runExclusive فقط status.ready لازم دارد)
+        exclusive: await LS.runExclusive(async (tx) => tx.rev()).then(() => 'ok', () => 'failed'),
+      };
+    },
+  });
+  assert.equal(inside.ready, false);
+  assert.equal(inside.booting, true);
+  assert.equal(inside.save, false, 'نوشتن عمومی در بازیابی پذیرفته نمی‌شود');
+  assert.notEqual(inside.restore, null, 'بازگردانی در بازیابی مسدود است');
+  assert.equal(inside.exclusive, 'ok', 'بازیابی داخل قفل مشترک کار می‌کند');
+  assert.equal(st.ready, true);
+  assert.equal(LS.isReady(), true, 'پس از قلاب آماده است');
+  assert.equal(LS.getStatus().booting, false);
+  assert.equal(LS.save(target), true, 'پس از بازیابی نوشتن پذیرفته می‌شود');
+  await LS.flush();
+  assert.equal(target.customers[0].name, 'نمونه', 'نوشتن داخل بازیابی هیچ اثری نداشت');
+});
+
+test('beforeReady: خطا گزارش می‌شود، ولی راه‌اندازی کامل و آماده می‌شود', async () => {
+  const storage = fakeStorage();
+  const errors = [];
+  const st = await LS.init({
+    storage,
+    target: {},
+    seed,
+    onError: (e) => errors.push(e),
+    beforeReady: async () => { throw new Error('بازیابی آزمون'); },
+  });
+  assert.equal(st.ready, true);
+  assert.equal(LS.isReady(), true);
+  assert.equal(errors.length, 1);
+  assert.equal(LS.getStatus().booting, false);
+});
+
+test('beforeReady: در حالت قفل‌شده اجرا نمی‌شود', async () => {
+  const storage = fakeStorage({ [V3_KEY]: 'این پاکت معتبر نیست' });
+  let called = false;
+  const st = await LS.init({ storage, target: {}, seed, beforeReady: async () => { called = true; } });
+  assert.equal(st.locked, true);
+  assert.equal(called, false);
+});

@@ -6,7 +6,8 @@ const http = require("http");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { chromium } = require("playwright");
+const playwright = require("playwright");
+const ENGINE = process.env.BROWSER || "chromium"; // chromium | firefox | webkit (CI: browser-compat)
 
 const ROOT = process.env.DOKHTYAR_ROOT || path.resolve(__dirname, "../..");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".json": "application/json" };
@@ -27,7 +28,7 @@ before(async () => {
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   base = `http://127.0.0.1:${server.address().port}`;
-  browser = await chromium.launch();
+  browser = await playwright[ENGINE].launch();
   // عکس‌های واقعی از canvas مرورگر ساخته و در پوشه‌ی موقت نوشته می‌شوند
   const pg = await (await browser.newContext()).newPage();
   const urls = await pg.evaluate(() => {
@@ -215,7 +216,8 @@ test("ثبت نیمه‌کاره در دفتر: ثبت جدید متوقف می�
   // راه‌اندازی مجدد: بازیابی ثبت ناتمام (سفارشی برای این uid نیست)، سپس ثبت دوباره
   await page.reload();
   await waitFor(() => page.evaluate(() => Boolean(window.LocalStore && LocalStore.isReady())), "بارگذاری مجدد");
-  assert.equal(await page.evaluate(async () => (await LocalStore.photoJournalState())), "none");
+  // isReady() تنها پس از پایان بازیابی عکس‌ها true می‌شود (قلاب beforeReady)، پس دفتر باید خالی باشد
+  assert.equal(await page.evaluate(async () => LocalStore.photoJournalState()), "none");
   await openOrderForm(page);
   await page.setInputFiles("#orderPhotoInput", [JPG]);
   await waitFor(async () => (await previewCount(page)) === 1, "پیش‌نمایش پس از بارگذاری");
