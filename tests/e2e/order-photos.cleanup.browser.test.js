@@ -7,6 +7,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const playwright = require("playwright");
+const { probeCapabilities, runGated } = require("./engine-capabilities.js");
 const ENGINE = process.env.BROWSER || "chromium"; // chromium | firefox | webkit (CI: browser-compat)
 
 const ROOT = process.env.DOKHTYAR_ROOT || path.resolve(__dirname, "../..");
@@ -31,6 +32,7 @@ before(async () => {
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   base = `http://127.0.0.1:${server.address().port}`;
   browser = await playwright[ENGINE].launch();
+  CAPS = await probeCapabilities(browser, base);
 });
 
 after(async () => {
@@ -77,7 +79,13 @@ async function seedInterrupted(page) {
   return ids;
 }
 
-test("راه‌اندازی مجدد: ثبت نیمه‌کاره‌ی سفارش تثبیت‌نشده برمی‌گردد؛ عکس مالک دیگر می‌ماند", async () => {
+// قابلیت‌های موتور: اگر نباشد، آزمون انتظار امن را اجرا می‌کند (skip نمی‌شود)
+let CAPS = { cryptoKeyIdb: false, jpegCanvas: false };
+function photoGated(name, needs, durable) {
+  test(name, () => runGated(name, needs, durable, { caps: CAPS, browser, base }));
+}
+
+photoGated("راه‌اندازی مجدد: ثبت نیمه‌کاره‌ی سفارش تثبیت‌نشده برمی‌گردد؛ عکس مالک دیگر می‌ماند", ["key"], async () => {
   const { ctx, page } = await openLocal();
   await seedInterrupted(page);
   await page.evaluate(async (other) => PhotoStore.putOwnedPhoto({ id: PhotoStore.newPhotoId(), ownerUid: other, bytes: new Uint8Array([9]) }), OTHER);
@@ -90,7 +98,7 @@ test("راه‌اندازی مجدد: ثبت نیمه‌کاره‌ی سفارش
   await ctx.close();
 });
 
-test("راه‌اندازی مجدد: سفارشی که تثبیت شده ولی نهایی نشده، فقط نهایی می‌شود و عکس‌هایش می‌مانند", async () => {
+photoGated("راه‌اندازی مجدد: سفارشی که تثبیت شده ولی نهایی نشده، فقط نهایی می‌شود و عکس‌هایش می‌مانند", ["key"], async () => {
   const { ctx, page } = await openLocal();
   const ids = await seedInterrupted(page);
   // سفارش با همان uid در state تثبیت می‌شود و refs هم با attempt نوشته می‌شود (نهایی‌سازی انجام نشده)
@@ -110,7 +118,7 @@ test("راه‌اندازی مجدد: سفارشی که تثبیت شده ولی
   await ctx.close();
 });
 
-test("دفتر ثبت غیرقابل‌خواندن: ثبت عکس و بازگردانی متوقف می‌شود و چیزی حذف نمی‌شود", async () => {
+photoGated("دفتر ثبت غیرقابل‌خواندن: ثبت عکس و بازگردانی متوقف می‌شود و چیزی حذف نمی‌شود", ["key"], async () => {
   const { ctx, page } = await openLocal();
   await seedInterrupted(page);
   await page.evaluate(() => localStorage.setItem("dokhtyar.photoJournal.v1", JSON.stringify({ v: 3, iv: "AAAA", ct: "AAAA" })));
@@ -128,7 +136,7 @@ test("دفتر ثبت غیرقابل‌خواندن: ثبت عکس و بازگر
   await ctx.close();
 });
 
-test("بدون Web Locks: ثبت عکس انجام نمی‌شود و هیچ ردیفی نوشته نمی‌شود", async () => {
+photoGated("بدون Web Locks: ثبت عکس انجام نمی‌شود و هیچ ردیفی نوشته نمی‌شود", ["key"], async () => {
   // ابتدا با قفل عادی داده ذخیره می‌شود؛ سپس صفحه بدون Web Locks باز می‌شود
   const { ctx, page } = await openLocal();
   await ctx.addInitScript(() => { Object.defineProperty(navigator, "locks", { value: undefined, configurable: true }); });

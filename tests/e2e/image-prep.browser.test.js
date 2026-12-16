@@ -6,10 +6,17 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const playwright = require("playwright");
+const { probeCapabilities, runGated } = require("./engine-capabilities.js");
 const ENGINE = process.env.BROWSER || "chromium"; // chromium | firefox | webkit (CI: browser-compat)
 
 const ROOT = process.env.DOKHTYAR_ROOT || path.resolve(__dirname, "../..");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".json": "application/json" };
+
+// قابلیت‌های موتور: اگر نباشد، آزمون انتظار امن را اجرا می‌کند (skip نمی‌شود)
+let CAPS = { cryptoKeyIdb: false, jpegCanvas: false };
+function photoGated(name, needs, durable) {
+  test(name, () => runGated(name, needs, durable, { caps: CAPS, browser, base }));
+}
 
 let server, base, browser;
 const contexts = [];
@@ -27,6 +34,7 @@ before(async () => {
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   base = `http://127.0.0.1:${server.address().port}`;
   browser = await playwright[ENGINE].launch();
+  CAPS = await probeCapabilities(browser, base);
 });
 
 after(async () => {
@@ -90,7 +98,7 @@ const MAKE_INPUTS = `
   };
 `;
 
-test("عکس کوچک بدون تغییر اندازه و خروجی JPEG واقعی", async () => {
+photoGated("عکس کوچک بدون تغییر اندازه و خروجی JPEG واقعی", ["jpeg"], async () => {
   const { page, errors } = await openPage();
   await page.evaluate(MAKE_INPUTS);
   const r = await page.evaluate(async () => {
@@ -105,7 +113,7 @@ test("عکس کوچک بدون تغییر اندازه و خروجی JPEG واق
   assert.deepEqual(errors, []);
 });
 
-test("عکس بزرگ (2600×1300) به ۱۲۸۰×۶۴۰ کوچک می‌شود و نسبت حفظ می‌شود", async () => {
+photoGated("عکس بزرگ (2600×1300) به ۱۲۸۰×۶۴۰ کوچک می‌شود و نسبت حفظ می‌شود", ["jpeg"], async () => {
   const { page } = await openPage();
   await page.evaluate(MAKE_INPUTS);
   const r = await page.evaluate(async () => {
@@ -117,7 +125,7 @@ test("عکس بزرگ (2600×1300) به ۱۲۸۰×۶۴۰ کوچک می‌شود 
   assert.equal(r.decoded, 1280);
 });
 
-test("PNG شفاف: پس‌زمینه‌ی خروجی سفید است (JPEG آلفا ندارد)", async () => {
+photoGated("PNG شفاف: پس‌زمینه‌ی خروجی سفید است (JPEG آلفا ندارد)", ["jpeg"], async () => {
   const { page } = await openPage();
   await page.evaluate(MAKE_INPUTS);
   const corner = await page.evaluate(async () => {
@@ -132,7 +140,7 @@ test("PNG شفاف: پس‌زمینه‌ی خروجی سفید است (JPEG آل
   assert.ok(corner.every((v) => v > 230), "گوشه‌ی خروجی: " + corner.join(","));
 });
 
-test("حذف EXIF و GPS: قطعه‌های APP1 و COM و متن موقعیت از خروجی حذف می‌شوند", async () => {
+photoGated("حذف EXIF و GPS: قطعه‌های APP1 و COM و متن موقعیت از خروجی حذف می‌شوند", ["jpeg"], async () => {
   const { page } = await openPage();
   await page.evaluate(MAKE_INPUTS);
   const r = await page.evaluate(async () => {
@@ -159,7 +167,7 @@ test("حذف EXIF و GPS: قطعه‌های APP1 و COM و متن موقعیت �
   assert.equal(r.outInfo.hasGpsText, false);
 });
 
-test("جهت EXIF (Orientation=6) اعمال می‌شود: عکس ۳۰۰×۲۰۰ راست‌چین به ۲۰۰×۳۰۰ تبدیل می‌شود", async () => {
+photoGated("جهت EXIF (Orientation=6) اعمال می‌شود: عکس ۳۰۰×۲۰۰ راست‌چین به ۲۰۰×۳۰۰ تبدیل می‌شود", ["jpeg"], async () => {
   const { page } = await openPage();
   await page.evaluate(MAKE_INPUTS);
   const r = await page.evaluate(async () => {
@@ -205,7 +213,7 @@ test("فایل بزرگ‌تر از ۵ مگابایت: too_large", async () => {
   assert.equal(code, "too_large");
 });
 
-test("سازگاری با PhotoStore (R3a): خروجی پردازش روی IndexedDB ذخیره و بی‌کم‌وکاست خوانده می‌شود", async () => {
+photoGated("سازگاری با PhotoStore (R3a): خروجی پردازش روی IndexedDB ذخیره و بی‌کم‌وکاست خوانده می‌شود", ["key", "jpeg"], async () => {
   const { page, errors } = await openPage({ withStore: true });
   await page.evaluate(MAKE_INPUTS);
   const r = await page.evaluate(async () => {
