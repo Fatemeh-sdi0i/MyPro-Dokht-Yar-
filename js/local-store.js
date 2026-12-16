@@ -318,7 +318,9 @@
     } catch (err) {
       // مرورگر کلید را نگه نمی‌دارد: حالت فقط‌نشست با هشدار، به‌جای خطای تکراری در هر نوشتن.
       keyCache = null;
-      status = { ...status, persistent: false, sessionOnly: true, reason: "key_unpersistable" };
+      // نام و پیام خطای واقعی مرورگر برای تشخیص نگه‌داشته می‌شود؛ رفتار (فقط‌نشست) تغییری نمی‌کند
+      const keyError = { name: err && err.name || null, message: err && err.message || null, code: err && err.code || null };
+      status = { ...status, persistent: false, sessionOnly: true, reason: "key_unpersistable", keyError };
     }
     status.ready = true; // آمادگی پس از ساخت کلید: isReady() یعنی کلید هست یا حالت فقط‌نشست مشخص است
     return status;

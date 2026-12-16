@@ -3,13 +3,19 @@ name: Backend CI
 
 on:
   push:
-    branches: [phase-4-backend, api-connection]
+    # feat/** هم: اگر رویداد pull_request برای یک head ساخته نشود، هر push روی زنجیره‌ی R1..R4 اجرا می‌شود
+    branches: [phase-4-backend, api-connection, "feat/**"]
   pull_request:
     # feat/** برای زنجیره‌ی PRهایی است که پایه‌ی آن‌ها شاخه‌ی feat است (R2 به بعد)؛ با main هم کار می‌کند
     branches: [main, "feat/**"]
 
 permissions:
   contents: read
+
+# اجرای قدیمی همان شاخه با push تازه لغو می‌شود تا هزینه‌ی CI روی زنجیره‌ی PRها تکرار نشود
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   db-schema:
@@ -315,3 +321,13 @@ jobs:
         env:
           BROWSER: ${{ matrix.browser }}
         run: npm run test:compat-local
+
+      - name: Diagnose CryptoKey storage in IndexedDB (WebKit only, informational)
+        if: matrix.browser == 'webkit'
+        working-directory: tests/e2e
+        env:
+          BROWSER: ${{ matrix.browser }}
+          PROBE_OUT: ${{ runner.temp }}/key-probe.json
+        run: |
+          node --test webkit-key.probe.browser.test.js || true
+          cat "$PROBE_OUT" || true
