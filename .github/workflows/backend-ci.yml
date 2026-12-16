@@ -323,7 +323,7 @@ jobs:
         run: npm run test:compat-local
 
       - name: Diagnose CryptoKey storage in IndexedDB (WebKit only, informational)
-        if: matrix.browser == 'webkit'
+        if: always() && matrix.browser == 'webkit'
         working-directory: tests/e2e
         env:
           BROWSER: ${{ matrix.browser }}
