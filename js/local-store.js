@@ -1210,6 +1210,8 @@
       refs_conflict: "دفتر عکس‌ها در تب دیگری تغییر کرده است؛ صفحه را تازه کنید.",
       not_persistent: "ذخیره‌ی دائمی فعال نیست؛ عملیات عکس انجام نشد.",
       no_locks: "این مرورگر قفل مشترک ندارد؛ عملیات عکس انجام نشد.",
+      confirm_required: "برای این کار تأیید صریح لازم است؛ چیزی تغییر نکرد.",
+      journal_not_unreadable: "دفتر ثبت خراب نیست؛ بایگانی انجام نشد.",
     };
     const e = new Error(messages[code] || "خطای دفتر عکس");
     e.code = code;
@@ -1325,6 +1327,23 @@
     }
   }
 
+  // R4 (A4): دفتر ثبت خراب را بایگانی می‌کند؛ هرگز بازنویسی نمی‌کند و فقط با تأیید صریح انجام می‌شود.
+  // فقط وقتی دفتر «unreadable» است؛ دفتر قابل‌خواندن با attempt معلق بایگانی نمی‌شود (بازیابی باید آن را نهایی یا برگرداند).
+  async function archiveJournalLocked(confirmed) {
+    if (confirmed !== true) throw auxError("confirm_required");
+    const state = await photoJournalState();
+    if (state === "none") return { archived: false, reason: "none" };
+    if (state !== "unreadable") throw auxError("journal_not_unreadable");
+    const raw = storage.getItem(JOURNAL_KEY);
+    let key = JOURNAL_KEY + ".archive." + Date.now();
+    while (storage.getItem(key) !== null) key += "x";
+    storage.setItem(key, raw);
+    if (storage.getItem(key) !== raw) throw auxError("aux_write_failed");
+    storage.removeItem(JOURNAL_KEY);
+    if (storage.getItem(JOURNAL_KEY) !== null) throw auxError("aux_write_failed");
+    return { archived: true, key };
+  }
+
   // مجموعه‌ی uid سفارش‌های تثبیت‌شده (از V3)؛ بدون V3 یعنی مجموعه‌ی خالی
   async function committedUidSet() {
     const s = await storedState();
@@ -1354,6 +1373,7 @@
       writeRefs: writeRefsLocked,
       readJournal: readJournalLocked,
       writeJournal: writeJournalLocked,
+      archiveJournal: archiveJournalLocked,
       async commit(obj) {
         try {
           const rev = await commitLocked(obj);

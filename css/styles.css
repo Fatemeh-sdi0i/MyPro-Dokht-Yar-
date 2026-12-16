@@ -254,12 +254,18 @@ tr.urg-today td:first-child,tr.urg-near td:first-child{box-shadow:inset 3px 0 0 
 .photo-msg{margin:0;font-size:11px;color:#6d6a72}
 .photo-msg:empty{display:none}
 .photo-msg[data-error="true"]{color:#9a3b3b}
-.leftover{display:grid;gap:8px;padding:10px 12px;border:1px solid #e8c4c4;border-radius:12px;background:#fff}
-.leftover[hidden],.leftover-confirm[hidden],.leftover button[hidden]{display:none}
-.leftover-text{margin:0;font-size:11px;line-height:1.7;color:#4d4650}
-.leftover .secondary-btn{width:auto;margin-top:0}
-.leftover-actions{display:flex;gap:8px;flex-wrap:wrap}
-.leftover-confirm{display:grid;gap:8px}
+.photo-summary{margin:0 0 10px;font-size:12px;color:#4d4650}
+.photo-check-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.photo-check-list li{display:grid;gap:6px;padding:10px 12px;border:1px solid #ead8c8;border-radius:12px;background:#fff;min-width:0}
+.photo-check-list small{font-size:11px;color:#6b6470;line-height:1.6}
+.photo-check-list .photo-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.photo-check-list .photo-actions button{width:auto;margin-top:0}
+.photo-check-list select{min-width:0;max-width:100%}
+.photo-journal{display:grid;gap:8px;margin-top:10px;padding:10px 12px;border:1px solid #e8c4c4;border-radius:12px;background:#fff}
+.photo-journal[hidden]{display:none}
+.photo-journal p{margin:0;font-size:11px;line-height:1.7;color:#4d4650}
+.photo-journal .photo-actions{display:flex;gap:8px;flex-wrap:wrap}
+.photo-journal .photo-actions button{width:auto;margin-top:0}
 
 /* بنر به‌روزرسانی سرویس‌ورکر: تا تأیید کاربر می‌ماند */
 .update-banner{position:fixed;top:12px;left:12px;right:12px;max-width:560px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#15213e;color:#fff;padding:10px 14px;border-radius:16px;box-shadow:var(--shadow);z-index:45;font:12px Vazirmatn}

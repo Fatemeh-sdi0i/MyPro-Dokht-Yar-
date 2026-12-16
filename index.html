@@ -301,6 +301,20 @@
           </div>
         </section>
 
+        <section class="set-card set-photos" id="photoCheckCard" aria-labelledby="photoCheckTitle" hidden>
+          <header class="set-card-head">
+            <span class="set-card-icon" aria-hidden="true">◎</span>
+            <div><h2 class="set-card-title" id="photoCheckTitle">بررسی عکس‌های سفارش‌ها</h2>
+            <p class="set-card-sub">عکس‌ها هرگز خودکار حذف یا به سفارش دیگری وصل نمی‌شوند. هر تغییر فقط با تأیید شما انجام می‌شود.</p></div>
+          </header>
+          <p class="photo-summary" id="photoCheckSummary" role="status" aria-live="polite"></p>
+          <ul class="photo-check-list" id="photoCheckList"></ul>
+          <div class="photo-journal" id="photoJournalBox" hidden></div>
+          <div class="set-actions">
+            <button class="secondary-btn" id="photoCheckRefresh" type="button">بررسی دوباره</button>
+          </div>
+        </section>
+
         <section class="set-card set-security backup-crypto" aria-labelledby="setSecTitle">
           <header class="set-card-head">
             <span class="set-card-icon" aria-hidden="true">✦</span>
@@ -376,18 +390,6 @@
       <p class="photo-hint">JPEG، PNG یا WebP تا ۵ مگابایت. عکس‌ها با ثبت سفارش ذخیره می‌شوند.</p>
       <ul class="photo-grid" id="orderPhotoGrid" hidden></ul>
       <p class="photo-msg" id="orderPhotoMsg" role="status" aria-live="polite" data-error="false"></p>
-      <div class="leftover" id="orderLeftover" hidden>
-        <p class="leftover-text" id="orderLeftoverText"></p>
-        <button class="secondary-btn" type="button" id="leftoverReviewBtn">بررسی عکس‌های باقی‌مانده</button>
-        <button class="secondary-btn" type="button" id="staleReloadBtn" hidden>تازه‌سازی صفحه</button>
-        <div class="leftover-confirm" id="leftoverConfirmBox" hidden>
-          <p class="leftover-text" id="leftoverInfo"></p>
-          <div class="leftover-actions">
-            <button class="secondary-btn danger" type="button" id="leftoverDeleteBtn">تأیید و حذف این عکس‌ها</button>
-            <button class="secondary-btn" type="button" id="leftoverCancelBtn">انصراف</button>
-          </div>
-        </div>
-      </div>
     </section>
     <button class="primary-btn full" type="submit">ثبت سفارش</button>
   </form>

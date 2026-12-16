@@ -215,7 +215,8 @@ test("ثبت نیمه‌کاره در دفتر: ثبت جدید متوقف می�
   // راه‌اندازی مجدد: بازیابی ثبت ناتمام (سفارشی برای این uid نیست)، سپس ثبت دوباره
   await page.reload();
   await waitFor(() => page.evaluate(() => Boolean(window.LocalStore && LocalStore.isReady())), "بارگذاری مجدد");
-  assert.equal(await page.evaluate(async () => (await LocalStore.photoJournalState())), "none");
+  // بازیابی راه‌اندازی ناهمگام است؛ تا پایان آن منتظر می‌مانیم (پیش از آن ثبت عکس با journal_pending رد می‌شود)
+  await waitFor(async () => (await page.evaluate(async () => LocalStore.photoJournalState())) === "none", "پایان بازیابی دفتر");
   await openOrderForm(page);
   await page.setInputFiles("#orderPhotoInput", [JPG]);
   await waitFor(async () => (await previewCount(page)) === 1, "پیش‌نمایش پس از بارگذاری");

@@ -61,7 +61,7 @@ function renderPage(page) {
     coworkers: renderStaff,
     finance: renderFinance,
     reports: renderReports,
-    settings: renderSettings,
+    settings: () => { renderSettings(); renderPhotoCheck(); },
   };
   renderers[page]?.();
 }
@@ -1551,7 +1551,6 @@ function clearOrderPhotoDrafts() {
   orderPhotoDrafts = [];
   orderPhotoBusy = 0;
   setOrderPhotoMsg("");
-  hideLeftover();
   renderOrderPhotos();
 }
 
@@ -1677,13 +1676,109 @@ async function submitOrderWithPhotos(order) {
       toast(res.message);
       return;
     }
-    hideLeftover();
-    closeModal();
+      closeModal();
     go("orders");
     renderDashboard();
     toast(`سفارش جدید با ${toFaDigits(count)} عکس ثبت شد.`);
   } finally {
     orderSubmitting = false;
+  }
+}
+
+// ── بررسی عکس‌ها (R4): طبقه‌بندی و اقدام‌های تأییدشده. هیچ عکسی خودکار حذف یا وصل نمی‌شود ──
+const PHOTO_CLASS_LABEL = {
+  B: "سفارش این عکس در فهرست نیست (سفارش حذف یا ناقص شده)",
+  C: "ثبت ناتمام؛ منتظر بازیابی در راه‌اندازی بعدی (اقدامی لازم نیست)",
+  D: "ارجاع بی‌عکس: عکسی که این سفارش به آن اشاره می‌کند وجود ندارد",
+  E: "عکس آسیب‌دیده یا مالک نادرست؛ فقط حذف ممکن است",
+  F: "عکس بدون سفارش",
+};
+let photoCheck = null;      // آخرین طبقه‌بندی؛ revision آن برای CAS اقدام‌ها استفاده می‌شود
+let photoPending = null;    // اقدامی که منتظر تأیید است: { kind, id }
+
+function photoItemHtml(i, n, orderNo, options) {
+  const where = i.uid ? (orderNo.get(i.uid) ? "سفارش " + esc(orderNo.get(i.uid)) : "سفارش نامعلوم") : (i.legacy ? "نسخه‌ی قدیمی" : "بدون سفارش");
+  const name = "عکس " + toFaDigits(String(n + 1));
+  const pend = photoPending && photoPending.id === i.id ? photoPending.kind : null;
+  let actions = "";
+  if (pend === "delete") {
+    actions = `<button class="secondary-btn danger" type="button" data-act="confirm-delete" data-id="${i.id}">تأیید حذف دائمی</button><button class="secondary-btn" type="button" data-act="cancel">انصراف</button>`;
+  } else if (pend === "attach") {
+    actions = `<label>سفارش مقصد <select data-target>${options}</select></label><button class="secondary-btn" type="button" data-act="confirm-attach" data-id="${i.id}">تأیید وصل</button><button class="secondary-btn" type="button" data-act="cancel">انصراف</button>`;
+  } else {
+    if (["B", "F"].includes(i.class)) actions += `<button class="secondary-btn" type="button" data-act="attach" data-id="${i.id}">وصل به سفارش…</button>`;
+    if (["B", "D", "E", "F"].includes(i.class)) actions += `<button class="secondary-btn danger" type="button" data-act="delete" data-id="${i.id}">حذف</button>`;
+  }
+  return `<li><strong>${esc(name)} · ${where}</strong><small>${esc(PHOTO_CLASS_LABEL[i.class] || "")}</small>${actions ? `<div class="photo-actions">${actions}</div>` : ""}</li>`;
+}
+
+async function renderPhotoCheck() {
+  const card = $("#photoCheckCard");
+  if (!card) return;
+  // کارت فقط وقتی دیده می‌شود که چیزی برای بررسی باشد؛ در وضعیت سالم، چیدمان چهار کارت تنظیمات حفظ می‌شود
+  if (!orderPhotosEnabled()) { card.hidden = true; return; }
+  const r = await OrderPhotos.classify({ LocalStore, PhotoStore });
+  photoCheck = r.ok ? r : null;
+  const sum = $("#photoCheckSummary");
+  const list = $("#photoCheckList");
+  const jbox = $("#photoJournalBox");
+  if (!r.ok) {
+    card.hidden = false;
+    sum.textContent = OrderPhotos.messageFor(r.code);
+    list.innerHTML = "";
+    jbox.hidden = true;
+    return;
+  }
+  const c = r.counts;
+  card.hidden = c.B + c.C + c.D + c.E + c.F === 0 && r.journal !== "unreadable";
+  sum.textContent = `سالم: ${toFaDigits(c.A)} · نیاز به بررسی: ${toFaDigits(c.B + c.D + c.E + c.F)} · در انتظار بازیابی: ${toFaDigits(c.C)}`;
+  const orderNo = new Map(state.orders.filter((o) => OrderPhotos.isUid(o.orderUid)).map((o) => [o.orderUid, o.id]));
+  const options = state.orders.filter((o) => OrderPhotos.isUid(o.orderUid)).map((o) => `<option value="${o.orderUid}">${esc(o.id)}</option>`).join("");
+  const rows = [...r.items.filter((i) => i.class !== "A"), ...r.orphans];
+  if (photoPending && photoPending.kind !== "archive" && !rows.some((i) => i.id === photoPending.id)) photoPending = null; // ردیف دیگر نیست
+  list.innerHTML = rows.length
+    ? rows.map((i, n) => photoItemHtml(i, n, orderNo, options)).join("")
+    : '<li class="muted">همه‌ی عکس‌های ثبت‌شده سالم‌اند.</li>';
+  if (r.journal === "unreadable") {
+    const pend = photoPending && photoPending.kind === "archive";
+    jbox.hidden = false;
+    jbox.innerHTML = `<p>دفتر ثبت عکس‌ها خراب است و بازیابی خودکار انجام نمی‌شود. با بایگانی، دفتر خراب کپی‌برداری و از مسیر اصلی برداشته می‌شود؛ چیزی حذف یا بازنویسی نمی‌شود.</p><div class="photo-actions">${pend
+      ? '<button class="secondary-btn danger" type="button" data-act="confirm-archive">تأیید بایگانی دفتر</button><button class="secondary-btn" type="button" data-act="cancel">انصراف</button>'
+      : '<button class="secondary-btn" type="button" data-act="archive">بایگانی دفتر خراب…</button>'}</div>`;
+  } else {
+    jbox.hidden = true;
+    jbox.innerHTML = "";
+  }
+}
+
+async function finishPhotoAction(r, okMsg) {
+  photoPending = null;
+  if (!r.ok) toast(OrderPhotos.messageFor(r.code));
+  else if (r.archived === false) toast("دفتری برای بایگانی نیست.");
+  else if (r.cleanup === "old_row_kept") toast(okMsg + " ردیف قدیمی پاک نشد؛ در بررسی بعدی دیده می‌شود.");
+  else toast(okMsg);
+  await renderPhotoCheck();
+}
+
+async function onPhotoCheckClick(e) {
+  const b = e.target.closest("[data-act]");
+  if (!b) return;
+  const act = b.dataset.act;
+  const id = b.dataset.id;
+  if (act === "cancel") { photoPending = null; await renderPhotoCheck(); return; }
+  if (act === "delete" || act === "attach") { photoPending = { kind: act, id }; await renderPhotoCheck(); return; }
+  if (act === "archive") { photoPending = { kind: "archive" }; await renderPhotoCheck(); return; }
+  if (!photoCheck) { await renderPhotoCheck(); return; }
+  if (act === "confirm-delete") {
+    const r = await OrderPhotos.deleteItem({ LocalStore, PhotoStore, id, expectedRefsRev: photoCheck.refsRev, confirmed: true });
+    await finishPhotoAction(r, "عکس حذف شد.");
+  } else if (act === "confirm-attach") {
+    const sel = b.closest("li").querySelector("select[data-target]");
+    const r = await OrderPhotos.attachItem({ LocalStore, PhotoStore, id, toUid: sel ? sel.value : "", expectedRefsRev: photoCheck.refsRev, confirmed: true });
+    await finishPhotoAction(r, "عکس به سفارش وصل شد.");
+  } else if (act === "confirm-archive") {
+    const r = await OrderPhotos.archiveJournal({ LocalStore, confirmed: true });
+    await finishPhotoAction(r, "دفتر خراب بایگانی شد.");
   }
 }
 
@@ -1696,14 +1791,6 @@ async function recoverPhotosOnBoot() {
   } else if (r.rolledBack > 0) {
     toast("یک ثبت ناتمام عکس برگردانده شد؛ فقط عکس‌های همان ثبت که در دفتر ثبت بودند حذف شدند.");
   }
-}
-
-// پیام‌های باقی‌مانده‌ی بخش عکس باقی‌مانده: در R3a شماره‌ی سفارش مالک عکس نیست، پس این بخش فقط پنهان می‌ماند (R4)
-function hideLeftover() {
-  const box = $("#orderLeftover");
-  if (box) box.hidden = true;
-  const confirmBox = $("#leftoverConfirmBox");
-  if (confirmBox) confirmBox.hidden = true;
 }
 
 async function submitCustomer(e) {
@@ -2067,6 +2154,9 @@ function bindEvents() {
     if (b) removeOrderPhoto(b.dataset.removePhoto);
   });
   $("#orderPhotoField").hidden = !orderPhotosEnabled(); // در حالت سرور بخش عکس اصلاً نمایش داده نمی‌شود
+  $("#photoCheckList").addEventListener("click", onPhotoCheckClick);
+  $("#photoJournalBox").addEventListener("click", onPhotoCheckClick);
+  $("#photoCheckRefresh").addEventListener("click", () => renderPhotoCheck());
   renderOrderPhotos();
   $("#customerForm").addEventListener("submit", submitCustomer);
   $("#staffForm").addEventListener("submit", submitStaff);
