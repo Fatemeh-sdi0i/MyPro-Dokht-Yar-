@@ -217,7 +217,13 @@ test("ثبت نیمه‌کاره در دفتر: ثبت جدید متوقف می�
   await page.reload();
   await waitFor(() => page.evaluate(() => Boolean(window.LocalStore && LocalStore.isReady())), "بارگذاری مجدد");
   // isReady() تنها پس از پایان بازیابی عکس‌ها true می‌شود (قلاب beforeReady)، پس دفتر باید خالی باشد
-  assert.equal(await page.evaluate(async () => LocalStore.photoJournalState()), "none");
+  const diag = await page.evaluate(async () => ({
+    journal: await LocalStore.photoJournalState(),
+    booting: LocalStore.getStatus().booting,
+    ready: LocalStore.isReady(),
+    toast: document.querySelector("#toast")?.textContent || "",
+  }));
+  assert.equal(diag.journal, "none", "تشخیص: " + JSON.stringify(diag));
   await openOrderForm(page);
   await page.setInputFiles("#orderPhotoInput", [JPG]);
   await waitFor(async () => (await previewCount(page)) === 1, "پیش‌نمایش پس از بارگذاری");
