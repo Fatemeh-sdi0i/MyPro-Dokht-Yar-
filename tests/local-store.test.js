@@ -752,6 +752,35 @@ test('beforeReady: داخل قلاب isReady و save و بازگردانی بس�
   assert.equal(target.customers[0].name, 'نمونه', 'نوشتن داخل بازیابی هیچ اثری نداشت');
 });
 
+// R3a: پیش از پایان قلاب، isReady() هیچ‌گاه true گزارش نمی‌شود — حتی در فاصله‌ی خواندن‌های IDB
+// که پس از ready داخلی و پیش از اجرای قلاب رخ می‌دهد (علت race بازیابی Journal در Firefox)
+test('isReady: در تمام خواندن‌های راه‌اندازی (داده‌ی رمزشده‌ی موجود) false است، پیش از قلاب', async () => {
+  const base = fakeStorage();
+  await LS.init({ storage: base, target: {}, seed });
+  LS.save({ ...seed(), customers: [{ name: 'ذخیره‌ی پیشین', phone: '', note: '' }] });
+  await LS.flush();
+  let during = false;
+  const seenReady = [];
+  const spy = {
+    getItem: (k) => { if (during) seenReady.push(LS.isReady()); return base.getItem(k); },
+    setItem: (k, v) => base.setItem(k, v),
+    removeItem: (k) => base.removeItem(k),
+  };
+  let hookReady = null;
+  during = true;
+  await LS.init({
+    storage: spy,
+    target: {},
+    seed,
+    beforeReady: async () => { hookReady = LS.isReady(); },
+  });
+  during = false;
+  assert.equal(hookReady, false, 'داخل قلاب آماده نیست');
+  assert.ok(seenReady.length > 0, 'خواندن‌های راه‌اندازی باید دیده شوند');
+  assert.ok(seenReady.every((v) => v === false), 'هیچ خواندنی پیش از پایان قلاب آماده گزارش نمی‌شود: ' + JSON.stringify(seenReady));
+  assert.equal(LS.isReady(), true, 'پس از قلاب آماده است');
+});
+
 test('beforeReady: خطا گزارش می‌شود، ولی راه‌اندازی کامل و آماده می‌شود', async () => {
   const storage = fakeStorage();
   const errors = [];
