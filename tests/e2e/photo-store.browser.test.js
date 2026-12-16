@@ -1,6 +1,6 @@
-// تست مرورگری لایه‌ی ذخیره‌ی عکس (PR A): IndexedDB واقعی، رمزنگاری با کلید Vault،
-// ماندگاری پس از بارگذاری مجدد، سقف‌ها، و اینکه دادهٔ سفارش‌ها (localStorage) دست‌نخورده می‌ماند.
-// این PR رابط کاربری ندارد؛ photo-store.js فقط برای این آزمون در صفحه بارگذاری می‌شود.
+// تست مرورگری لایه‌ی ذخیره‌ی عکس (R3a): IndexedDB واقعی، ردیف‌های نسخه‌ی ۲ با مالک uid، ارتقای پایگاه نسخه‌ی ۱،
+// حذف با شرط مالک، سقف‌ها، ماندگاری پس از بارگذاری مجدد، و دست‌نخوردگی داده‌ی سفارش‌ها (localStorage).
+// داده‌ها نمونه‌اند و هیچ عکس واقعی در کار نیست.
 const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const http = require("http");
@@ -55,7 +55,27 @@ async function boot(page) {
   await page.addScriptTag({ path: path.join(ROOT, "js/photo-store.js") });
 }
 
-test("عکس در IndexedDB رمزشده ذخیره می‌شود، پس از بارگذاری مجدد می‌ماند و سفارش‌ها دست‌نخورده‌اند", async () => {
+const U1 = "u" + "1".repeat(32);
+const U2 = "u" + "2".repeat(32);
+
+async function rawRow(page, id) {
+  return page.evaluate((photoId) => new Promise((resolve, reject) => {
+    const req = indexedDB.open("dokhtyar-photos");
+    req.onsuccess = () => {
+      const db = req.result;
+      const g = db.transaction("photos", "readonly").objectStore("photos").get(photoId);
+      g.onsuccess = () => {
+        const r = g.result;
+        db.close();
+        resolve(r ? { v: r.v, ownerUid: r.ownerUid ?? null, orderId: r.orderId ?? null, size: r.size, ctLen: r.ct.length, ivLen: r.iv.length, ct: Array.from(r.ct) } : null);
+      };
+      g.onerror = () => reject(g.error);
+    };
+    req.onerror = () => reject(req.error);
+  }), id);
+}
+
+test("عکس نسخه‌ی ۲ رمزشده ذخیره می‌شود، مالک uid دارد، پس از بارگذاری مجدد می‌ماند و داده‌ی سفارش‌ها دست‌نخورده است", async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   contexts.push(ctx);
   const page = await ctx.newPage();
@@ -65,45 +85,79 @@ test("عکس در IndexedDB رمزشده ذخیره می‌شود، پس از ب
 
   const plain = Array.from({ length: 300 }, (_, i) => (i * 37) % 256);
   const before = await page.evaluate(() => localStorage.getItem("dokhtyar.v3"));
-
-  const id = await page.evaluate(async (bytes) => PhotoStore.putPhoto("order-browser-1", new Uint8Array(bytes)), plain);
-  assert.equal(typeof id, "string");
-
-  // دادهٔ سفارش‌ها (localStorage) نباید تغییر کرده باشد
+  const id = await page.evaluate(() => PhotoStore.newPhotoId());
+  await page.evaluate(async ({ photoId, bytes, owner }) => PhotoStore.putOwnedPhoto({ id: photoId, ownerUid: owner, bytes: new Uint8Array(bytes) }), { photoId: id, bytes: plain, owner: U1 });
   assert.equal(await page.evaluate(() => localStorage.getItem("dokhtyar.v3")), before);
 
-  // در IndexedDB فقط ciphertext است: متن ساده در رکورد خام نیست
-  const raw = await page.evaluate((photoId) => new Promise((resolve, reject) => {
-    const req = indexedDB.open("dokhtyar-photos", 1);
-    req.onsuccess = () => {
-      const db = req.result;
-      const g = db.transaction("photos", "readonly").objectStore("photos").get(photoId);
-      g.onsuccess = () => { const r = g.result; db.close(); resolve({ size: r.size, ctLen: r.ct.length, ct: Array.from(r.ct.slice(0, 300)), iv: r.iv.length, orderId: r.orderId }); };
-      g.onerror = () => reject(g.error);
-    };
-    req.onerror = () => reject(req.error);
-  }), id);
+  const raw = await rawRow(page, id);
+  assert.equal(raw.v, 2);
+  assert.equal(raw.ownerUid, U1);
+  assert.equal(raw.orderId, null, "ردیف نسخه‌ی ۲ به شماره‌ی سفارش وصل نیست");
   assert.equal(raw.size, 300);
   assert.equal(raw.ctLen, 300 + 16);
-  assert.equal(raw.iv, 12);
-  assert.equal(raw.orderId, "order-browser-1");
+  assert.equal(raw.ivLen, 12);
   assert.notDeepEqual(raw.ct.slice(0, 300), plain);
 
-  // بارگذاری مجدد صفحه: عکس همچنان قابل خواندن است
   await page.reload();
   await waitFor(() => page.evaluate(() => Boolean(window.LocalStore && LocalStore.isReady())), "آماده شدن پس از بارگذاری مجدد");
   await page.addScriptTag({ path: path.join(ROOT, "js/photo-store.js") });
-  const back = await page.evaluate((photoId) => PhotoStore.getPhoto(photoId).then((b) => Array.from(b)), id);
+  const back = await page.evaluate(async (photoId) => Array.from(await PhotoStore.decryptRow(await PhotoStore.getRow(photoId))), id);
   assert.deepEqual(back, plain);
-
-  const list = await page.evaluate(() => PhotoStore.listPhotos("order-browser-1"));
-  assert.equal(list.length, 1);
-  assert.equal(list[0].size, 300);
-
+  const rows = await page.evaluate(() => PhotoStore.scanRows());
+  assert.equal(rows.filter((r) => r.ownerUid === U1).length, 1);
   assert.deepEqual(errors, []);
 });
 
-test("سقف ۵ عکس در IndexedDB واقعی اعمال می‌شود و حذف فضای آن را آزاد می‌کند", async () => {
+test("پایگاه نسخه‌ی ۱ ارتقا می‌یابد: ردیف‌های قبلی دست‌نخورده می‌مانند و شاخص ownerUid اضافه می‌شود", async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  contexts.push(ctx);
+  const page = await ctx.newPage();
+  await page.goto(base + "/index.html");
+  await waitFor(() => page.evaluate(() => Boolean(window.LocalStore && LocalStore.isReady())), "آماده شدن");
+  // پایگاه نسخه‌ی ۱ با یک ردیف نسخه‌ی ۱ (بایت‌های نمونه؛ رمزگشایی لازم نیست تا ارتقا بررسی شود)
+  await page.evaluate(() => new Promise((resolve, reject) => {
+    const del = indexedDB.deleteDatabase("dokhtyar-photos");
+    del.onsuccess = () => {
+      const req = indexedDB.open("dokhtyar-photos", 1);
+      req.onupgradeneeded = () => {
+        const s = req.result.createObjectStore("photos", { keyPath: "id" });
+        s.createIndex("orderId", "orderId", { unique: false });
+      };
+      req.onsuccess = () => {
+        const db = req.result;
+        const tx = db.transaction("photos", "readwrite");
+        tx.objectStore("photos").put({ id: "a".repeat(32), orderId: "order-old", v: 1, iv: new Uint8Array(12), ct: new Uint8Array([1, 2, 3, 4]), size: 4, createdAt: 5 });
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onerror = () => reject(tx.error);
+      };
+      req.onerror = () => reject(req.error);
+    };
+    del.onerror = () => reject(del.error);
+  }));
+  await page.addScriptTag({ path: path.join(ROOT, "js/photo-store.js") });
+  const rows = await page.evaluate(() => PhotoStore.scanRows());
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].v, 1);
+  assert.equal(rows[0].orderId, "order-old");
+  const schema = await page.evaluate(() => new Promise((resolve, reject) => {
+    const req = indexedDB.open("dokhtyar-photos");
+    req.onsuccess = () => {
+      const db = req.result;
+      const names = Array.from(db.transaction("photos").objectStore("photos").indexNames);
+      const version = db.version;
+      db.close();
+      resolve({ names, version });
+    };
+    req.onerror = () => reject(req.error);
+  }));
+  assert.equal(schema.version, 2);
+  assert.ok(schema.names.includes("ownerUid"));
+  assert.ok(schema.names.includes("orderId"));
+  const raw = await rawRow(page, "a".repeat(32));
+  assert.deepEqual(raw.ct, [1, 2, 3, 4], "بایت‌های ردیف قدیمی تغییر نکرد");
+});
+
+test("سقف ۵ عکس برای هر مالک در IndexedDB واقعی؛ حذف با شرط مالک فضا را آزاد می‌کند و مالک دیگر حذف نمی‌کند", async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   contexts.push(ctx);
   const page = await ctx.newPage();
@@ -111,18 +165,29 @@ test("سقف ۵ عکس در IndexedDB واقعی اعمال می‌شود و ح�
 
   const ids = [];
   for (let i = 0; i < 5; i += 1) {
-    ids.push(await page.evaluate((n) => PhotoStore.putPhoto("order-cap", new Uint8Array(64).fill(n)), i));
+    const id = await page.evaluate(() => PhotoStore.newPhotoId());
+    ids.push(id);
+    await page.evaluate(({ photoId, n }) => PhotoStore.putOwnedPhoto({ id: photoId, ownerUid: "u" + "1".repeat(32), bytes: new Uint8Array(64).fill(n) }), { photoId: id, n: i });
   }
-  const sixth = await page.evaluate(() => PhotoStore.putPhoto("order-cap", new Uint8Array(8)).then(() => null, (e) => e.code));
+  const sixthId = await page.evaluate(() => PhotoStore.newPhotoId());
+  const sixth = await page.evaluate(({ photoId, owner }) => PhotoStore.putOwnedPhoto({ id: photoId, ownerUid: owner, bytes: new Uint8Array(8) }).then(() => null, (e) => e.code), { photoId: sixthId, owner: U1 });
   assert.equal(sixth, "too_many");
-  assert.deepEqual(await page.evaluate(() => PhotoStore.stats()), { count: 5, totalBytes: 320 });
+  const other = await page.evaluate(({ photoId, owner }) => PhotoStore.putOwnedPhoto({ id: photoId, ownerUid: owner, bytes: new Uint8Array(8) }).then(() => "ok", (e) => e.code), { photoId: await page.evaluate(() => PhotoStore.newPhotoId()), owner: U2 });
+  assert.equal(other, "ok", "مالک دیگر جای خودش را دارد");
 
-  assert.equal(await page.evaluate((photoId) => PhotoStore.deletePhoto(photoId), ids[0]), true);
-  await page.evaluate(() => PhotoStore.putPhoto("order-cap", new Uint8Array(8)));
-  assert.deepEqual(await page.evaluate(() => PhotoStore.stats()), { count: 5, totalBytes: 264 });
+  // مالک اشتباه برای یکی از موارد: کل دسته لغو می‌شود و عکس صاحب‌دار دست‌نخورده می‌ماند
+  const mismatch = await page.evaluate(({ a, missing }) => PhotoStore.deleteRows([{ id: a, ownerUid: "u" + "2".repeat(32) }, { id: missing, ownerUid: "u" + "1".repeat(32) }]).then(() => null, (e) => e.code), { a: ids[0], missing: "f".repeat(32) });
+  assert.equal(mismatch, "owner_mismatch");
+  assert.ok(await page.evaluate((a) => PhotoStore.getRow(a), ids[0]), "عکس مالک دیگر حذف نشد");
+  // شناسه‌ی غایب به‌تنهایی خطا نیست و چیزی حذف نمی‌کند
+  const absent = await page.evaluate(({ missing }) => PhotoStore.deleteRows([{ id: missing, ownerUid: "u" + "1".repeat(32) }]), { missing: "f".repeat(32) });
+  assert.deepEqual(absent.deleted, []);
+  assert.equal(absent.absent.length, 1);
 
-  assert.equal(await page.evaluate(() => PhotoStore.deleteOrderPhotos("order-cap")), 5);
-  assert.deepEqual(await page.evaluate(() => PhotoStore.stats()), { count: 0, totalBytes: 0 });
+  const del = await page.evaluate(({ a }) => PhotoStore.deleteRows([{ id: a, ownerUid: "u" + "1".repeat(32) }]), { a: ids[0] });
+  assert.deepEqual(del.deleted, [ids[0]]);
+  const retry = await page.evaluate(({ photoId, owner }) => PhotoStore.putOwnedPhoto({ id: photoId, ownerUid: owner, bytes: new Uint8Array(8) }).then(() => "ok", (e) => e.code), { photoId: sixthId, owner: U1 });
+  assert.equal(retry, "ok");
 });
 
 test("فایل بزرگ‌تر از ۵ مگابایت در مرورگر هم رد می‌شود و چیزی ذخیره نمی‌شود", async () => {
@@ -130,7 +195,25 @@ test("فایل بزرگ‌تر از ۵ مگابایت در مرورگر هم ر�
   contexts.push(ctx);
   const page = await ctx.newPage();
   await boot(page);
-  const code = await page.evaluate(() => PhotoStore.putPhoto("order-big", new Uint8Array(5 * 1024 * 1024 + 1)).then(() => null, (e) => e.code));
+  const id = await page.evaluate(() => PhotoStore.newPhotoId());
+  const code = await page.evaluate(({ photoId }) => PhotoStore.putOwnedPhoto({ id: photoId, ownerUid: "u" + "1".repeat(32), bytes: new Uint8Array(5 * 1024 * 1024 + 1) }).then(() => null, (e) => e.code), { photoId: id });
   assert.equal(code, "too_large");
-  assert.deepEqual(await page.evaluate(() => PhotoStore.stats()), { count: 0, totalBytes: 0 });
+  assert.equal(await page.evaluate((photoId) => PhotoStore.getRow(photoId), id), null);
+});
+
+test("ردیف نسخه‌ی ۱ خوانده می‌شود، بازنویسی نمی‌شود و با شماره‌ی دیگر رمزگشایی نمی‌شود", async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  contexts.push(ctx);
+  const page = await ctx.newPage();
+  await boot(page);
+  const id = await page.evaluate(() => PhotoStore.testing.putLegacy("order-legacy", new Uint8Array([9, 8, 7])));
+  const before = await rawRow(page, id);
+  const back = await page.evaluate(async (photoId) => Array.from(await PhotoStore.decryptRow(await PhotoStore.getRow(photoId))), id);
+  assert.deepEqual(back, [9, 8, 7]);
+  assert.deepEqual(await rawRow(page, id), before, "خواندن ردیف نسخه‌ی ۱ آن را تغییر نمی‌دهد");
+  const moved = await page.evaluate(async (photoId) => {
+    const row = await PhotoStore.getRow(photoId);
+    return PhotoStore.decryptRow({ ...row, orderId: "order-other" }).then(() => null, (e) => e.code);
+  }, id);
+  assert.equal(moved, "decrypt_failed");
 });

@@ -509,6 +509,9 @@
   // بازگردانی/جابه‌جایی (allowRemoval) می‌تواند سفارش‌های دارای uid را از state حذف کند.
   function assertOrderIdentity(curText, obj, allowRemoval) {
     const next = Array.isArray(obj.orders) ? obj.orders : [];
+    for (const o of next) {
+      if (o && o.orderUid !== undefined && !(typeof o.orderUid === "string" && UID_RE.test(o.orderUid))) throw invariantError("uid_invalid");
+    }
     const nextUids = next.filter((o) => o && typeof o.orderUid === "string").map((o) => o.orderUid);
     if (new Set(nextUids).size !== nextUids.length) throw invariantError("uid_duplicate");
     if (allowRemoval) return;
@@ -531,7 +534,7 @@
     }
     if (knownRev !== rev) { conflict = true; throw conflictError(); }
     const cur = await storedState();
-    if (cur.text !== null) assertOrderIdentity(cur.text, obj, Boolean(opts.allowUidRemoval));
+    assertOrderIdentity(cur.text, obj, Boolean(opts.allowUidRemoval)); // uid معتبر و یکتا حتی در نخستین نوشتن
     const next = rev + 1;
     const text = JSON.stringify({ ...obj, rev: next });
     await protocolWrite(text, cur.text, rev, next);
@@ -841,6 +844,9 @@
   async function restoreGate() {
     const generic = restoreBlockedReason();
     if (generic) return generic;
+    const jState = await photoJournalState();
+    if (jState === "pending") return "یک ثبت عکس نیمه‌کاره مانده است. پیش از بازگردانی، برنامه آن را بررسی و تکمیل یا برمی‌گرداند؛ چیزی تغییر نکرده است.";
+    if (jState === "unreadable") return "دفتر ثبت عکس‌ها قابل خواندن نیست؛ بازگردانی انجام نمی‌شود. چیزی تغییر نکرده است.";
     let st;
     try { st = await backupState(); } catch (err) { st = { state: "S5" }; }
     if (st.state === "S0" || st.state === "S1") return null;
@@ -1182,6 +1188,195 @@
   }
 
   // فقط برای آزمون‌ها: پاک کردن کلید حافظه‌ای و کش، و شبیه‌سازی از دست رفتن کلید
+
+  /* ---------- دفترهای عکس (R3a): revision و دفتر ثبت‌های نیمه‌کاره ----------
+     هر دو کلید رمزشده‌اند با AAD اختصاصی. فقط داخل runExclusive خوانده و نوشته می‌شوند.
+     refs: مالکیت عکس‌ها بر اساس uid سفارش؛ revision آن هم CAS است.
+     journal: ثبت‌های عکسی که هنوز در state تثبیت نشده‌اند؛ فقط برای بازیابی همان ثبت‌ها. */
+  const REFS_KEY = "dokhtyar.photoRefs.v1";
+  const REFS_AAD = "dokhtyar.local.photoRefs";
+  const JOURNAL_KEY = "dokhtyar.photoJournal.v1";
+  const JOURNAL_AAD = "dokhtyar.local.photoJournal";
+  const UID_RE = /^u[0-9a-f]{32}$/;
+  const ID_RE = /^[0-9a-f]{32}$/;
+  const RUN_BUSY = Object.freeze({ busy: true });
+
+  function auxError(code) {
+    const messages = {
+      aux_unreadable: "دفتر عکس‌ها قابل خواندن نیست؛ چیزی تغییر نکرد.",
+      aux_invalid: "دفتر عکس‌ها ساختار نامعتبر دارد؛ چیزی تغییر نکرد.",
+      aux_write_failed: "نوشتن دفتر عکس‌ها انجام نشد؛ چیزی تغییر نکرد.",
+      aux_rollback_failed: "نوشتن دفتر عکس‌ها انجام نشد و برگشت کامل نشد؛ صفحه را تازه کنید تا وضعیت بررسی شود.",
+      refs_conflict: "دفتر عکس‌ها در تب دیگری تغییر کرده است؛ صفحه را تازه کنید.",
+      not_persistent: "ذخیره‌ی دائمی فعال نیست؛ عملیات عکس انجام نشد.",
+      no_locks: "این مرورگر قفل مشترک ندارد؛ عملیات عکس انجام نشد.",
+    };
+    const e = new Error(messages[code] || "خطای دفتر عکس");
+    e.code = code;
+    return e;
+  }
+
+  async function readAuxLocked(key, aad) {
+    const env = storage.getItem(key);
+    if (env === null) return null;
+    let text;
+    try { text = await open(env, aad); } catch (err) { throw auxError("aux_unreadable"); }
+    const p = tryParse(text);
+    if (p === null || typeof p !== "object") throw auxError("aux_unreadable");
+    return p;
+  }
+
+  // نوشتن با بازخوانی و تطابق دقیق. اگر تطابق نباشد، بایت‌به‌بایت به مقدار قبلی برمی‌گردد
+  async function writeAuxLocked(key, aad, obj) {
+    const text = JSON.stringify(obj);
+    const prevEnv = storage.getItem(key);
+    try { storage.setItem(key, await seal(text, aad, false)); } catch (err) { /* بررسی با بازخوانی انجام می‌شود */ }
+    let ok = false;
+    try { ok = JSON.stringify(await readAuxLocked(key, aad)) === text; } catch (err) { ok = false; }
+    if (ok) return;
+    try {
+      if (storage.getItem(key) !== prevEnv) {
+        if (prevEnv === null) storage.removeItem(key);
+        else storage.setItem(key, prevEnv);
+      }
+    } catch (rbErr) {
+      throw auxError("aux_rollback_failed");
+    }
+    throw auxError("aux_write_failed");
+  }
+
+  function emptyRefs() { return { v: 1, refsRev: 0, entries: {} }; }
+
+  // ساختار دفتر refs: uid معتبر، هر عکس یک بار، attempt یا null یا رشته‌ی ناتهی
+  function validRefs(r) {
+    if (!r || r.v !== 1 || !Number.isInteger(r.refsRev) || r.refsRev < 0) return false;
+    if (!r.entries || typeof r.entries !== "object" || Array.isArray(r.entries)) return false;
+    const seen = new Set();
+    for (const uid of Object.keys(r.entries)) {
+      if (!UID_RE.test(uid)) return false;
+      const e = r.entries[uid];
+      if (!e || !Array.isArray(e.photos)) return false;
+      for (const p of e.photos) {
+        if (!p || typeof p.id !== "string" || !ID_RE.test(p.id) || seen.has(p.id)) return false;
+        seen.add(p.id);
+        if (!(p.attempt === null || (typeof p.attempt === "string" && p.attempt.length > 0))) return false;
+      }
+    }
+    return true;
+  }
+
+  function validJournal(j) {
+    if (!j || j.v !== 1 || !j.attempts || typeof j.attempts !== "object" || Array.isArray(j.attempts)) return false;
+    for (const a of Object.keys(j.attempts)) {
+      const at = j.attempts[a];
+      if (!at || typeof a !== "string" || !a) return false;
+      if (!at.ownerUid || !UID_RE.test(at.ownerUid)) return false;
+      if (!Array.isArray(at.photoIds) || at.photoIds.length === 0) return false;
+      if (!at.photoIds.every((id) => typeof id === "string" && ID_RE.test(id))) return false;
+    }
+    return true;
+  }
+
+  async function readRefsLocked() {
+    const r = await readAuxLocked(REFS_KEY, REFS_AAD);
+    if (r === null) return emptyRefs();
+    if (!validRefs(r)) throw auxError("aux_invalid");
+    return r;
+  }
+
+  // CAS: revision نوشته‌شده باید همان expectedRev باشد؛ نوشتن بعدی یک واحد جلوتر
+  async function writeRefsLocked(next, expectedRev) {
+    const cur = await readRefsLocked();
+    if (cur.refsRev !== expectedRev) throw auxError("refs_conflict");
+    const out = { v: 1, refsRev: expectedRev + 1, entries: next.entries };
+    if (!validRefs(out)) throw auxError("aux_invalid");
+    await writeAuxLocked(REFS_KEY, REFS_AAD, out);
+    return out;
+  }
+
+  async function readJournalLocked() {
+    const j = await readAuxLocked(JOURNAL_KEY, JOURNAL_AAD);
+    if (j === null) return { v: 1, attempts: {} };
+    if (!validJournal(j)) throw auxError("aux_invalid");
+    return j;
+  }
+
+  async function writeJournalLocked(j) {
+    if (Object.keys(j.attempts).length === 0) {
+      const prev = storage.getItem(JOURNAL_KEY);
+      if (prev === null) return;
+      try { storage.removeItem(JOURNAL_KEY); } catch (err) { /* بررسی پایین */ }
+      if (storage.getItem(JOURNAL_KEY) !== null) throw auxError("aux_write_failed");
+      return;
+    }
+    if (!validJournal(j)) throw auxError("aux_invalid");
+    await writeAuxLocked(JOURNAL_KEY, JOURNAL_AAD, j);
+  }
+
+  // وضعیت دفتر ثبت برای بازگردانی و نمایش: none | pending | unreadable (فقط خواندن)
+  async function photoJournalState() {
+    if (storage.getItem(JOURNAL_KEY) === null) return "none";
+    try {
+      const j = await readAuxLocked(JOURNAL_KEY, JOURNAL_AAD);
+      if (j === null || !validJournal(j)) return "unreadable";
+      return Object.keys(j.attempts).length > 0 ? "pending" : "none";
+    } catch (err) {
+      return "unreadable";
+    }
+  }
+
+  // مجموعه‌ی uid سفارش‌های تثبیت‌شده (از V3)؛ بدون V3 یعنی مجموعه‌ی خالی
+  async function committedUidSet() {
+    const s = await storedState();
+    if (s.text === null) return new Set();
+    const p = tryParse(s.text);
+    const set = new Set();
+    for (const o of (p && Array.isArray(p.orders) ? p.orders : [])) {
+      if (o && typeof o.orderUid === "string") set.add(o.orderUid);
+    }
+    return set;
+  }
+
+  // کار را فقط زیر قفل مشترک و بدون تداخل با نوشتن‌های دیگر این تب اجرا می‌کند.
+  // job(tx): tx.commit(state) همان نوشتن تثبیت‌کننده است؛ اگر ناموفق باشد خطا می‌دهد.
+  // opts.ifAvailable: اگر قفل آزاد نباشد RUN_BUSY برمی‌گرداند و job اجرا نمی‌شود.
+  // داخل job هرگز runExclusive یا saveAsync صدا زده نشود (قفل تودرتو بن‌بست می‌سازد).
+  function runExclusive(job, opts = {}) {
+    if (!status.ready || status.locked || !status.persistent || conflict) {
+      return Promise.reject(auxError("not_persistent"));
+    }
+    const myGen = generation;
+    const tx = {
+      rev: () => knownRev,
+      committedUids: committedUidSet,
+      state: storedState,
+      readRefs: readRefsLocked,
+      writeRefs: writeRefsLocked,
+      readJournal: readJournalLocked,
+      writeJournal: writeJournalLocked,
+      async commit(obj) {
+        try {
+          const rev = await commitLocked(obj);
+          lastError = null; lastSavedAt = Date.now(); emit();
+          return rev;
+        } catch (err) {
+          lastError = "ذخیره نشد: " + (err && err.message ? err.message : "خطای ناشناخته");
+          emit();
+          throw err;
+        }
+      },
+    };
+    const run = chain.then(() => {
+      if (myGen !== generation) throw lockError("stale_generation");
+      const l = locksApi();
+      if (!l) throw auxError("no_locks");
+      if (opts.ifAvailable) return l.request(LOCK_NAME, { ifAvailable: true }, (lock) => (lock ? job(tx) : RUN_BUSY));
+      return l.request(LOCK_NAME, () => job(tx));
+    });
+    chain = run.catch(() => {});
+    return run;
+  }
+
   const testing = {
     dropKey() { memoryKeyRecord = null; keyCache = null; },
     setFailProcessing(on) { failProcessingForTest = Boolean(on); },
@@ -1218,5 +1413,6 @@
     releasePendingBackup, cancelPendingRelease, pendingReleaseStatus, revokePendingVerification,
     sealBytes, openBytes,
     V2_KEY, V3_KEY, BACKUP_KEY, SWAP_KEY, PENDING_KEY, PENDING_AAD, GUARD_KEY, GUARD_AAD, UNREADABLE, testing,
+    runExclusive, RUN_BUSY, photoJournalState, REFS_KEY, REFS_AAD, JOURNAL_KEY, JOURNAL_AAD, UID_RE,
   };
 })(typeof window !== "undefined" ? window : globalThis);

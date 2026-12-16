@@ -204,16 +204,18 @@ test("فایل بزرگ‌تر از ۵ مگابایت: too_large", async () => {
   assert.equal(code, "too_large");
 });
 
-test("سازگاری با PhotoStore (PR A): خروجی پردازش روی IndexedDB ذخیره و بی‌کم‌وکاست خوانده می‌شود", async () => {
+test("سازگاری با PhotoStore (R3a): خروجی پردازش روی IndexedDB ذخیره و بی‌کم‌وکاست خوانده می‌شود", async () => {
   const { page, errors } = await openPage({ withStore: true });
   await page.evaluate(MAKE_INPUTS);
   const r = await page.evaluate(async () => {
     const out = await ImagePrep.prepareImage(await makeCanvasBlob(900, 600, "image/png"));
-    const id = await PhotoStore.putPhoto("order-prep-1", out.bytes);
-    const back = await PhotoStore.getPhoto(id);
+    const owner = "u" + "6".repeat(32);
+    const id = PhotoStore.newPhotoId();
+    await PhotoStore.putOwnedPhoto({ id, ownerUid: owner, bytes: out.bytes });
+    const back = await PhotoStore.decryptRow(await PhotoStore.getRow(id));
     const same = back.length === out.bytes.length && back.every((v, i) => v === out.bytes[i]);
-    const list = await PhotoStore.listPhotos("order-prep-1");
-    return { same, size: list[0].size, outSize: out.size };
+    const rows = (await PhotoStore.scanRows()).filter((x) => x.ownerUid === owner);
+    return { same, size: rows[0].size, outSize: out.size };
   });
   assert.equal(r.same, true);
   assert.equal(r.size, r.outSize);
