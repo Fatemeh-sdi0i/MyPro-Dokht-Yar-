@@ -216,8 +216,63 @@
     }
   }
 
+  /**
+   * مدل خواندن معتبر (R3b). فقط این تابع برای شمارش یا خلاصه‌ی عکس سفارش‌ها مجاز است.
+   * هر سفارش فقط وقتی «ok» است که همه‌ی این شرط‌ها برقرار باشد:
+   *   - uid آن در state تثبیت‌شده باشد (سفارش واقعاً وجود دارد)؛
+   *   - هر ارجاع attempt=null داشته باشد (ثبت نهایی شده و در journal معلق نیست)؛
+   *   - ردیف هر عکس موجود، نسخه‌ی ۲ و با ownerUid همان uid باشد؛
+   *   - ردیف با AAD درست رمزگشایی شود.
+   * ردیف‌های بدون ارجاع (یتیم) و ردیف‌های نسخه‌ی ۱ در شمارش نمی‌آیند و فقط گزارش می‌شوند.
+   * هیچ داده‌ای نوشته یا حذف نمی‌شود.
+   */
+  async function readModel({ LocalStore, PhotoStore }) {
+    try {
+      return await LocalStore.runExclusive(async (tx) => {
+        const refs = await tx.readRefs();
+        const committed = await tx.committedUids();
+        const orders = {};
+        const referenced = new Set();
+        for (const uid of Object.keys(refs.entries)) {
+          const reasons = [];
+          if (!committed.has(uid)) reasons.push("order_missing");
+          let good = 0;
+          for (const p of refs.entries[uid].photos) {
+            referenced.add(p.id);
+            if (p.attempt !== null) { reasons.push("not_final"); continue; }
+            const row = await PhotoStore.getRow(p.id);
+            if (!row) { reasons.push("row_missing"); continue; }
+            if (row.v !== 2 || row.ownerUid !== uid) { reasons.push("owner_mismatch"); continue; }
+            try {
+              await PhotoStore.decryptRow(row);
+            } catch (err) {
+              reasons.push("decrypt_failed");
+              continue;
+            }
+            good += 1;
+          }
+          const ok = reasons.length === 0;
+          orders[uid] = { state: ok ? "ok" : "invalid", count: ok ? good : null, reasons: [...new Set(reasons)].sort() };
+        }
+        const orphanIds = (await PhotoStore.scanRows())
+          .filter((r) => !referenced.has(r.id))
+          .map((r) => ({ id: r.id, v: r.v, ownerUid: r.ownerUid }));
+        return { ok: true, orders, orphanIds };
+      });
+    } catch (err) {
+      return { ok: false, code: err && err.code ? err.code : "storage_error", orders: {}, orphanIds: [] };
+    }
+  }
+
+  // شمارش عکس‌های یک سفارش فقط از مدل معتبر؛ null یعنی «نامعلوم یا نامعتبر»
+  function photoCount(model, orderUid) {
+    if (!model || !model.ok || !isUid(orderUid)) return null;
+    const o = model.orders[orderUid];
+    return o && o.state === "ok" ? o.count : null;
+  }
+
   root.OrderPhotos = {
-    saveOrderPhotos, recoverPending, messageFor, capacity, isUid,
+    saveOrderPhotos, recoverPending, readModel, photoCount, messageFor, capacity, isUid,
     LIMIT, MESSAGES,
   };
 })(typeof window !== "undefined" ? window : globalThis);
