@@ -238,11 +238,31 @@
    * نتیجه: وضعیت. تا وقتی ready نشده، نوشتنی انجام نمی‌شود.
    * بدون Web Locks: فقط خواندن و حالت فقط‌نشست؛ هیچ نوشتن دائمی انجام نمی‌شود (fail-closed).
    */
+  // booting: بازیابی‌های راه‌اندازی (مثلاً عکس‌ها) در حال اجرا هستند. در این مدت isReady() false است،
+  // پس هیچ نوشتن عمومی پذیرفته نمی‌شود؛ بازیابی خودش از runExclusive استفاده می‌کند (فقط status.ready لازم است).
+  let booting = false;
+
   async function init(opts) {
     storage = opts.storage;
     target = opts.target || null;
     seedFn = opts.seed;
     onError = opts.onError || (() => {});
+    booting = false;
+    const st = await initCore();
+    if (typeof opts.beforeReady === "function" && st.ready && !st.locked) {
+      booting = true;
+      try {
+        await opts.beforeReady();
+      } catch (err) {
+        onError(err);
+      } finally {
+        booting = false;
+      }
+    }
+    return status;
+  }
+
+  async function initCore() {
     keyCache = null;
     status = freshStatus();
     knownRev = null;
@@ -344,8 +364,8 @@
     return status;
   }
 
-  function isReady() { return status.ready && !status.locked; }
-  function getStatus() { return { ...status, conflict }; }
+  function isReady() { return status.ready && !status.locked && !booting; }
+  function getStatus() { return { ...status, conflict, booting }; }
 
   /* ---------- یادآور پشتیبان ----------
      فقط زمان آخرین پشتیبان در کلید جدا نگه داشته می‌شود؛ هیچ محتوای داده، کلید یا نام مشتری در آن نیست.
@@ -768,7 +788,7 @@
 
   // دلیل مسدود بودن بازگردانی (فقط وضعیت کلی برنامه؛ وضعیت پشتیبان داخلی در restoreGate بررسی می‌شود) یا null
   function restoreBlockedReason() {
-    if (!status.ready || status.locked) return "پایگاه داده‌ی محلی آماده نیست؛ بازگردانی انجام نمی‌شود.";
+    if (!status.ready || status.locked || booting) return "پایگاه داده‌ی محلی آماده نیست؛ بازگردانی انجام نمی‌شود.";
     if (!status.persistent) return "در این حالت داده ذخیره‌ی دائمی ندارد؛ بازگردانی انجام نمی‌شود.";
     return null;
   }
