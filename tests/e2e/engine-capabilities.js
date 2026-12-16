@@ -3,6 +3,7 @@
 // همان سناریو با انتظار «امن» (fail-closed) اجرا می‌شود: هیچ داده‌ی دائمی یا ناامنی نوشته نمی‌شود و
 // برنامه هشدار حالت فقط‌نشست را نشان می‌دهد. روی Chromium و Firefox این شاخه هرگز اجرا نمی‌شود:
 // اگر قابلیتی آن‌جا نباشد، آزمون با خطای صریح شکست می‌خورد (هیچ انتظار دقیقی کم نمی‌شود).
+const assert = require("node:assert/strict");
 const ENGINE = process.env.BROWSER || "chromium";
 // فقط برای اجرای محلی: شبیه‌سازی محدودیت‌های WebKit روی Chromium تا شاخه‌ی امن بررسی شود.
 // nokey: ذخیره‌ی CryptoKey در IndexedDB خطای DataCloneError می‌دهد؛ nojpeg: خروجی JPEG همان PNG است.
