@@ -6,6 +6,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const playwright = require("playwright");
+const { probeCapabilities, runGated } = require("./engine-capabilities.js");
 const ENGINE = process.env.BROWSER || "chromium"; // chromium | firefox | webkit (CI: browser-compat)
 
 const ROOT = process.env.DOKHTYAR_ROOT || path.resolve(__dirname, "../..");
@@ -29,6 +30,7 @@ before(async () => {
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   base = `http://127.0.0.1:${server.address().port}`;
   browser = await playwright[ENGINE].launch();
+  CAPS = await probeCapabilities(browser, base);
 });
 
 after(async () => {
@@ -75,7 +77,13 @@ const listText = (page) => page.$eval("#photoCheckList", (el) => el.textContent)
 const summary = (page) => page.$eval("#photoCheckSummary", (el) => el.textContent);
 const rowCount = (page, owner) => page.evaluate((o) => PhotoStore.scanRows().then((r) => r.filter((x) => x.ownerUid === o).length), owner);
 
-test("پنل: عکس یتیم نمایش داده می‌شود؛ حذف دو مرحله‌ای و با تأیید انجام می‌شود", async () => {
+// قابلیت‌های موتور: اگر نباشد، آزمون انتظار امن را اجرا می‌کند (skip نمی‌شود)
+let CAPS = { cryptoKeyIdb: false, jpegCanvas: false };
+function photoGated(name, needs, durable) {
+  test(name, () => runGated(name, needs, durable, { caps: CAPS, browser, base }));
+}
+
+photoGated("پنل: عکس یتیم نمایش داده می‌شود؛ حذف دو مرحله‌ای و با تأیید انجام می‌شود", ['key'], async () => {
   const { page } = await openContext();
   const [orphan] = await seedOrderAndOrphans(page, 1);
   await openSettings(page);
@@ -90,7 +98,7 @@ test("پنل: عکس یتیم نمایش داده می‌شود؛ حذف دو م
   assert.equal(await page.evaluate((id) => PhotoStore.getRow(id), orphan), null);
 });
 
-test("پنل: وصل یتیم به سفارش فقط با تأیید؛ عکس با مالک جدید و بایت‌های همان عکس", async () => {
+photoGated("پنل: وصل یتیم به سفارش فقط با تأیید؛ عکس با مالک جدید و بایت‌های همان عکس", ['key'], async () => {
   const { page } = await openContext();
   await seedOrderAndOrphans(page, 1);
   await openSettings(page);
@@ -109,7 +117,7 @@ test("پنل: وصل یتیم به سفارش فقط با تأیید؛ عکس ب
   await waitFor(async () => (await summary(page)).includes("سالم: ۱"), "خلاصه پس از وصل");
 });
 
-test("دو تب: تأیید حذف با فهرست قدیمی (تب دیگر refs را تغییر داده) رد می‌شود؛ پس از تازه‌سازی انجام می‌شود", async () => {
+photoGated("دو تب: تأیید حذف با فهرست قدیمی (تب دیگر refs را تغییر داده) رد می‌شود؛ پس از تازه‌سازی انجام می‌شود", ['key'], async () => {
   const { ctx, page: tabA } = await openContext();
   const [first, second] = await seedOrderAndOrphans(tabA, 2);
   await openSettings(tabA);
@@ -146,7 +154,7 @@ test("دو تب: تأیید حذف با فهرست قدیمی (تب دیگر ref
   assert.equal(await rowCount(tabA, ORDER_UID), 1, "عکسی که تب B وصل کرد دست‌نخورده است");
 });
 
-test("دفتر خراب: بایگانی فقط با تأیید؛ کلید اصلی پاک و کپی نگه داشته می‌شود", async () => {
+photoGated("دفتر خراب: بایگانی فقط با تأیید؛ کلید اصلی پاک و کپی نگه داشته می‌شود", ['key'], async () => {
   const { page } = await openContext();
   await page.evaluate(() => localStorage.setItem("dokhtyar.photoJournal.v1", "دفتر خراب آزمون"));
   await openSettings(page);

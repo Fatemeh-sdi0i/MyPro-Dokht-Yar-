@@ -9,6 +9,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const playwright = require("playwright");
+const { probeCapabilities, runGated } = require("./engine-capabilities.js");
 const { openSettingsDetails } = require("./settings-helpers");
 
 const ROOT = process.env.DOKHTYAR_ROOT || path.resolve(__dirname, "../..");
@@ -36,6 +37,7 @@ before(async () => {
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   base = `http://127.0.0.1:${server.address().port}`;
   browser = await playwright[ENGINE].launch();
+  CAPS = await probeCapabilities(browser, base);
 });
 
 after(async () => {
@@ -134,7 +136,13 @@ async function restoreFrom(page, file) {
   }
 }
 
-test("همان دستگاه: بازگردانی سفارش‌های حذف‌شده‌ی بعد از پشتیبان، ارجاع عکس‌های دیگر را پاک نمی‌کند و عکس یتیم را حذف نمی‌کند", async () => {
+// قابلیت‌های موتور: اگر نباشد، آزمون انتظار امن را اجرا می‌کند (skip نمی‌شود)
+let CAPS = { cryptoKeyIdb: false, jpegCanvas: false };
+function photoGated(name, needs, durable) {
+  test(name, () => runGated(name, needs, durable, { caps: CAPS, browser, base }));
+}
+
+photoGated("همان دستگاه: بازگردانی سفارش‌های حذف‌شده‌ی بعد از پشتیبان، ارجاع عکس‌های دیگر را پاک نمی‌کند و عکس یتیم را حذف نمی‌کند", ['key'], async () => {
   const { page, errors } = await openDevice();
   await addOrderWithPhotos(page, U1, "1405-001", 2);
   await addOrderOnly(page, U2, "1405-002");
@@ -170,7 +178,7 @@ test("همان دستگاه: بازگردانی سفارش‌های حذف‌ش�
   assert.deepEqual(errors, []);
 });
 
-test("دستگاه دیگر بدون عکس: uid سفارش‌ها و سفارش قدیمی بازمی‌گردد؛ هیچ ارجاعی ساخته نمی‌شود و پنل پنهان است", async () => {
+photoGated("دستگاه دیگر بدون عکس: uid سفارش‌ها و سفارش قدیمی بازمی‌گردد؛ هیچ ارجاعی ساخته نمی‌شود و پنل پنهان است", ['key'], async () => {
   const src = await openDevice();
   await addOrderWithPhotos(src.page, U1, "1405-011", 2);
   await addLegacyOrder(src.page, LEG);
@@ -189,7 +197,7 @@ test("دستگاه دیگر بدون عکس: uid سفارش‌ها و سفارش
   assert.deepEqual(dst.errors, []);
 });
 
-test("سفارش قدیمی بدون uid: وصل صریح عکس قدیمی، uid تازه، و بکاپ بعدی همان uid را حمل می‌کند", async () => {
+photoGated("سفارش قدیمی بدون uid: وصل صریح عکس قدیمی، uid تازه، و بکاپ بعدی همان uid را حمل می‌کند", ['key'], async () => {
   const { page, errors } = await openDevice();
   await addLegacyOrder(page, LEG);
   await page.evaluate(async (leg) => {
@@ -223,7 +231,7 @@ test("سفارش قدیمی بدون uid: وصل صریح عکس قدیمی، ui
   assert.deepEqual(errors, []);
 });
 
-test("ثبت ناتمام در دفتر: بازگردانی مسدود است و نه سفارش‌ها و نه عکس‌ها تغییر می‌کنند", async () => {
+photoGated("ثبت ناتمام در دفتر: بازگردانی مسدود است و نه سفارش‌ها و نه عکس‌ها تغییر می‌کنند", ['key'], async () => {
   const { page, errors } = await openDevice();
   await addOrderWithPhotos(page, U1, "1405-021", 1);
   const backup = await exportBackup(page);
@@ -247,7 +255,7 @@ test("ثبت ناتمام در دفتر: بازگردانی مسدود است و
   assert.deepEqual(errors, []);
 });
 
-test("ارجاع یتیم و ردیف یتیم: بازگردانی هیچ‌کدام را تغییر نمی‌دهد؛ حذف هر کدام فقط همان مورد را می‌برد", async () => {
+photoGated("ارجاع یتیم و ردیف یتیم: بازگردانی هیچ‌کدام را تغییر نمی‌دهد؛ حذف هر کدام فقط همان مورد را می‌برد", ['key'], async () => {
   const { page, errors } = await openDevice();
   const [keep, gone] = await page.evaluate(async ({ U1 }) => {
     const res = await OrderPhotos.saveOrderPhotos({
