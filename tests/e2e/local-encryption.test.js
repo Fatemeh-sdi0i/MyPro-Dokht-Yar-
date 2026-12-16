@@ -96,8 +96,9 @@ async function openApp({ seedV2, failV3 = false, noIndexedDb = false, dialogs = 
     return step.ok ? d.accept() : d.dismiss();
   });
   if (seedV2 !== undefined) {
-    // روی همان مبدأ (manifest) داده را می‌نویسیم، سپس برنامه را باز می‌کنیم
-    await page.goto(base + "/manifest.webmanifest");
+    // روی همان مبدأ داده را می‌نویسیم، سپس برنامه را باز می‌کنیم. فایل CSS به‌جای manifest:
+    // Firefox مانیفست JSON را دانلود می‌کند و رویداد load هرگز نمی‌آید.
+    await page.goto(base + "/css/styles.css");
     await page.evaluate(([k, v]) => localStorage.setItem(k, v), [V2, seedV2]);
   }
   await page.goto(base + "/index.html");
