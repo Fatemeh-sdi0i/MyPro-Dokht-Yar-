@@ -546,3 +546,42 @@ test("وصل به سفارش قدیمی: اگر refs شکست بخورد، رد�
   const m = await OP.readModel({ LocalStore: LS, PhotoStore: PS });
   assert.equal(OP.photoCount(m, order.orderUid), null, "هیچ عکسی به این سفارش وصل نشده است");
 });
+
+// ممیزی (R4): هم‌پوشانی. یک شناسه‌ی عکس نباید در دو ارجاع (بین سفارش‌ها یا داخل یک سفارش) باشد.
+// این بار invariant در validRefs هم هنگام نوشتن و هم هنگام خواندن اعمال می‌شود؛ پس حذف هرگز روی شناسه‌ی مشترک
+// تصمیم نمی‌گیرد و شمارش هر ارجاع = یک عکس یکتا است. این تست همان invariant را بررسی می‌کند.
+test("ممیزی هم‌پوشانی: نوشتن ارجاع تکراری (بین دو سفارش یا داخل یک سفارش) رد می‌شود و refs تغییر نمی‌کند", async () => {
+  const [p] = await saveOrder(UID, 1, "1405-040");
+  await commitOrder(UID2, "1405-041");
+  const before = await refsSnapshot();
+  for (const entries of [
+    { [UID]: { photos: [{ id: p, attempt: null }] }, [UID2]: { photos: [{ id: p, attempt: null }] } },
+    { [UID]: { photos: [{ id: p, attempt: null }, { id: p, attempt: null }] } },
+  ]) {
+    await assert.rejects(setRefs(entries), (e) => e.code === "aux_invalid");
+    assert.deepEqual(await refsSnapshot(), before, 'refs بدون تغییر');
+  }
+  assert.ok(await PS.getRow(p), 'ردیف عکس دست‌نخورده است');
+});
+
+test("ممیزی شمارش یکتا: هر ارجاع یک عکس یکتا است؛ حذف یک ارجاع فقط ردیف همان عکس را می‌برد", async () => {
+  const [p, q] = await saveOrder(UID, 2, "1405-043");
+  await commitOrder(UID2, "1405-044");
+  const r2 = PS.newPhotoId();
+  await PS.putOwnedPhoto({ id: r2, ownerUid: UID2, bytes: bytesOf(2) });
+  await setRefs({
+    [UID]: { photos: [{ id: p, attempt: null }, { id: q, attempt: null }] },
+    [UID2]: { photos: [{ id: r2, attempt: null }] },
+  });
+  const c = await classify();
+  assert.equal(c.counts.A, 3);
+  assert.equal(c.rows, 3, 'سه ردیف واقعی و یکتا');
+  const ok = await OP.deleteItem({ LocalStore: LS, PhotoStore: PS, id: q, expectedRefsRev: c.refsRev, confirmed: true });
+  assert.equal(ok.code, "not_deletable", 'عکس سالم حذف نمی‌شود');
+  const orphanRow = PS.newPhotoId();
+  await PS.putOwnedPhoto({ id: orphanRow, ownerUid: UID2, bytes: bytesOf(2) });
+  const c2 = await classify();
+  const del = await OP.deleteItem({ LocalStore: LS, PhotoStore: PS, id: orphanRow, expectedRefsRev: c2.refsRev, confirmed: true });
+  assert.equal(del.ok, true);
+  assert.ok(await PS.getRow(p) && await PS.getRow(q) && await PS.getRow(r2), 'عکس‌های سالم دیگر ماندند');
+});

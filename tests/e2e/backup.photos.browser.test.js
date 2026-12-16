@@ -246,3 +246,56 @@ test("ثبت ناتمام در دفتر: بازگردانی مسدود است و
   assert.deepEqual(after.rows, before.rows, "هیچ عکسی حذف یا منتقل نشد");
   assert.deepEqual(errors, []);
 });
+
+test("ارجاع یتیم و ردیف یتیم: بازگردانی هیچ‌کدام را تغییر نمی‌دهد؛ حذف هر کدام فقط همان مورد را می‌برد", async () => {
+  const { page, errors } = await openDevice();
+  const [keep, gone] = await page.evaluate(async ({ U1 }) => {
+    const res = await OrderPhotos.saveOrderPhotos({
+      LocalStore, PhotoStore, ownerUid: U1,
+      photos: [new Uint8Array([1, 1, 1]), new Uint8Array([2, 2, 2])],
+      applyState: async (tx) => {
+        state.orders.unshift({ orderUid: U1, id: "1405-031", customer: "نمونه", type: "sewing", desc: "د", status: "new", price: 1, created: "۱۴۰۵/۰۸/۱۰", due: "۱۴۰۵/۰۸/۱۴", customerId: state.customers[0].id });
+        await tx.commit(state);
+      },
+    });
+    return res.photoIds;
+  }, { U1 });
+  await addOrderOnly(page, U2, "1405-032");
+  const backup = await exportBackup(page);
+
+  // بعد از پشتیبان: ردیف یک ارجاع حذف می‌شود (ارجاع بی‌ردیف D) و یک ردیف بی‌ارجاع (F) ساخته می‌شود
+  const orphan = await page.evaluate(async ({ gone, U1, U2 }) => {
+    await PhotoStore.deleteRows([{ id: gone, ownerUid: U1 }]);
+    const id = PhotoStore.newPhotoId();
+    await PhotoStore.putOwnedPhoto({ id, ownerUid: U2, bytes: new Uint8Array([9, 9, 9]) });
+    return id;
+  }, { gone, U1, U2 });
+  const before = await snapshot(page);
+  assert.equal(before.counts.D, 1, "ارجاع بی‌ردیف");
+  assert.equal(before.counts.F, 1, "ردیف بی‌ارجاع");
+
+  await restoreFrom(page, backup);
+  await page.waitForTimeout(300);
+  const after = await snapshot(page);
+  assert.deepEqual(after.refsEntries, before.refsEntries, "بازگردانی ارجاع‌ها را تغییر نداد");
+  assert.deepEqual(after.rows, before.rows, "بازگردانی هیچ ردیفی را حذف یا اضافه نکرد");
+  assert.equal(after.counts.A, 1);
+  assert.equal(after.counts.D, 1);
+  assert.equal(after.counts.F, 1);
+
+  // حذف ارجاع بی‌ردیف (با شناسه‌ی همان عکس): فقط همان ارجاع برداشته می‌شود
+  await page.click('.nav-item[data-page="settings"]');
+  for (const id of [gone, orphan]) {
+    await page.waitForSelector(`#photoCheckList [data-act="delete"][data-id="${id}"]`, { timeout: 10000 });
+    await page.click(`#photoCheckList [data-act="delete"][data-id="${id}"]`);
+    await page.waitForSelector(`#photoCheckList [data-act="confirm-delete"][data-id="${id}"]`, { timeout: 10000 });
+    await page.click(`#photoCheckList [data-act="confirm-delete"][data-id="${id}"]`);
+    await waitFor(async () => (await snapshot(page)).rows.every((r) => r.id !== id) && (await snapshot(page)).refsEntries.every((e) => e.id !== id), "حذف " + id);
+  }
+  const fin = await snapshot(page);
+  assert.equal(fin.counts.D, 0, "ارجاع بی‌ردیف برداشته شد");
+  assert.equal(fin.counts.F, 0, "ردیف بی‌ارجاع حذف شد");
+  assert.equal(fin.counts.A, 1, "عکس سالم ماند");
+  assert.ok(fin.rows.some((r) => r.id === keep), "عکس سالم سر جایش است");
+  assert.deepEqual(errors, []);
+});
