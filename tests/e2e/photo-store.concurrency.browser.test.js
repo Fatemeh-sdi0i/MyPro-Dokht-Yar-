@@ -4,6 +4,7 @@ const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const http = require("http"), fs = require("fs"), path = require("path");
 const playwright = require("playwright");
+const { probeCapabilities, runGated } = require("./engine-capabilities.js");
 const ENGINE = process.env.BROWSER || "chromium"; // chromium | firefox | webkit (CI: browser-compat)
 const ROOT = process.env.DOKHTYAR_ROOT || path.resolve(__dirname, "../..");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css" };
@@ -17,6 +18,7 @@ before(async () => {
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   base = `http://127.0.0.1:${server.address().port}`;
   browser = await playwright[ENGINE].launch();
+  CAPS = await probeCapabilities(browser, base);
 });
 after(async () => { for (const c of contexts) await c.close().catch(() => {}); await browser?.close(); server?.close(); });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -36,7 +38,13 @@ const OWNER_B = "u" + "4".repeat(32);
 const putIn = (p, owner, n, size = 32) => p.evaluate(({ owner, n, size }) => PhotoStore.putOwnedPhoto({ id: PhotoStore.newPhotoId(), ownerUid: owner, bytes: new Uint8Array(size).fill(n) }).then(() => "ok", (e) => e.code), { owner, n, size });
 async function rowsFor(p, owner) { return (await p.evaluate(() => PhotoStore.scanRows())).filter((r) => r.ownerUid === owner); }
 
-test("دو تب هم‌زمان: سقف ۵ عکس برای یک مالک حفظ می‌شود", async () => {
+// قابلیت‌های موتور: اگر نباشد، آزمون انتظار امن را اجرا می‌کند (skip نمی‌شود)
+let CAPS = { cryptoKeyIdb: false, jpegCanvas: false };
+function photoGated(name, needs, durable) {
+  test(name, () => runGated(name, needs, durable, { caps: CAPS, browser, base }));
+}
+
+photoGated("دو تب هم‌زمان: سقف ۵ عکس برای یک مالک حفظ می‌شود", ["key"], async () => {
   const ctx = await newCtx();
   const a = await ctx.newPage(), b = await ctx.newPage();
   await boot(a); await boot(b);
@@ -46,7 +54,7 @@ test("دو تب هم‌زمان: سقف ۵ عکس برای یک مالک حفظ 
   assert.equal((await rowsFor(a, OWNER)).length, 5);
 });
 
-test("دو تب هم‌زمان: سقف ۱۰۰ مگابایت کل پابرجاست", async () => {
+photoGated("دو تب هم‌زمان: سقف ۱۰۰ مگابایت کل پابرجاست", ["key"], async () => {
   const ctx = await newCtx();
   const a = await ctx.newPage(), b = await ctx.newPage();
   await boot(a); await boot(b);
@@ -64,7 +72,7 @@ test("دو تب هم‌زمان: سقف ۱۰۰ مگابایت کل پابرجا�
   assert.equal(after, 100 * 1024 * 1024);
 });
 
-test("شکست رمزنگاری: هیچ ردیف ناقصی نوشته نمی‌شود", async () => {
+photoGated("شکست رمزنگاری: هیچ ردیف ناقصی نوشته نمی‌شود", ["key"], async () => {
   const ctx = await newCtx(); const p = await ctx.newPage(); await boot(p);
   assert.equal(await putIn(p, OWNER, 1, 10), "ok");
   const before = await p.evaluate(() => PhotoStore.scanRows());
@@ -78,7 +86,7 @@ test("شکست رمزنگاری: هیچ ردیف ناقصی نوشته نمی‌
   assert.deepEqual(await p.evaluate(() => PhotoStore.scanRows()), before);
 });
 
-test("مالک یا AAD نامطابق: رمزگشایی شکست می‌خورد و ردیف اصلی دست‌نخورده می‌ماند", async () => {
+photoGated("مالک یا AAD نامطابق: رمزگشایی شکست می‌خورد و ردیف اصلی دست‌نخورده می‌ماند", ["key"], async () => {
   const ctx = await newCtx(); const p = await ctx.newPage(); await boot(p);
   const id = await p.evaluate(({ owner }) => { window.__id = PhotoStore.newPhotoId(); return PhotoStore.putOwnedPhoto({ id: window.__id, ownerUid: owner, bytes: new Uint8Array([1, 2, 3, 4, 5]) }).then(() => window.__id); }, { owner: OWNER });
   // دستکاری مستقیم رکورد در IndexedDB: تغییر مالک (AAD نامطابق)
@@ -93,7 +101,7 @@ test("مالک یا AAD نامطابق: رمزگشایی شکست می‌خور�
   assert.equal(still, OWNER_B, "رکورد نباید بازنویسی یا حذف شده باشد");
 });
 
-test("خواندن و نوشتن عکس هرگز کلید Vault جدید نمی‌سازد", async () => {
+photoGated("خواندن و نوشتن عکس هرگز کلید Vault جدید نمی‌سازد", ["key"], async () => {
   const ctx = await newCtx(); const p = await ctx.newPage();
   await p.goto(base + "/index.html");
   await waitFor(() => p.evaluate(() => Boolean(window.LocalStore && LocalStore.isReady())), "ready");

@@ -7,6 +7,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const playwright = require("playwright");
+const { probeCapabilities, runGated } = require("./engine-capabilities.js");
 const ENGINE = process.env.BROWSER || "chromium"; // chromium | firefox | webkit (CI: browser-compat)
 
 const ROOT = process.env.DOKHTYAR_ROOT || path.resolve(__dirname, "../..");
@@ -28,6 +29,7 @@ before(async () => {
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   base = `http://127.0.0.1:${server.address().port}`;
   browser = await playwright[ENGINE].launch();
+  CAPS = await probeCapabilities(browser, base);
 });
 
 after(async () => {
@@ -76,7 +78,13 @@ async function rawRow(page, id) {
   }), id);
 }
 
-test("عکس نسخه‌ی ۲ رمزشده ذخیره می‌شود، مالک uid دارد، پس از بارگذاری مجدد می‌ماند و داده‌ی سفارش‌ها دست‌نخورده است", async () => {
+// قابلیت‌های موتور: اگر نباشد، آزمون انتظار امن را اجرا می‌کند (skip نمی‌شود)
+let CAPS = { cryptoKeyIdb: false, jpegCanvas: false };
+function photoGated(name, needs, durable) {
+  test(name, () => runGated(name, needs, durable, { caps: CAPS, browser, base }));
+}
+
+photoGated("عکس نسخه‌ی ۲ رمزشده ذخیره می‌شود، مالک uid دارد، پس از بارگذاری مجدد می‌ماند و داده‌ی سفارش‌ها دست‌نخورده است", ["key"], async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   contexts.push(ctx);
   const page = await ctx.newPage();
@@ -158,7 +166,7 @@ test("پایگاه نسخه‌ی ۱ ارتقا می‌یابد: ردیف‌ها�
   assert.deepEqual(raw.ct, [1, 2, 3, 4], "بایت‌های ردیف قدیمی تغییر نکرد");
 });
 
-test("سقف ۵ عکس برای هر مالک در IndexedDB واقعی؛ حذف با شرط مالک فضا را آزاد می‌کند و مالک دیگر حذف نمی‌کند", async () => {
+photoGated("سقف ۵ عکس برای هر مالک در IndexedDB واقعی؛ حذف با شرط مالک فضا را آزاد می‌کند و مالک دیگر حذف نمی‌کند", ["key"], async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   contexts.push(ctx);
   const page = await ctx.newPage();
@@ -191,7 +199,7 @@ test("سقف ۵ عکس برای هر مالک در IndexedDB واقعی؛ حذف
   assert.equal(retry, "ok");
 });
 
-test("فایل بزرگ‌تر از ۵ مگابایت در مرورگر هم رد می‌شود و چیزی ذخیره نمی‌شود", async () => {
+photoGated("فایل بزرگ‌تر از ۵ مگابایت در مرورگر هم رد می‌شود و چیزی ذخیره نمی‌شود", ["key"], async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   contexts.push(ctx);
   const page = await ctx.newPage();
@@ -202,7 +210,7 @@ test("فایل بزرگ‌تر از ۵ مگابایت در مرورگر هم ر�
   assert.equal(await page.evaluate((photoId) => PhotoStore.getRow(photoId), id), null);
 });
 
-test("ردیف نسخه‌ی ۱ خوانده می‌شود، بازنویسی نمی‌شود و با شماره‌ی دیگر رمزگشایی نمی‌شود", async () => {
+photoGated("ردیف نسخه‌ی ۱ خوانده می‌شود، بازنویسی نمی‌شود و با شماره‌ی دیگر رمزگشایی نمی‌شود", ["key"], async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   contexts.push(ctx);
   const page = await ctx.newPage();
