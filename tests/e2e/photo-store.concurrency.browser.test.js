@@ -3,7 +3,8 @@
 const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const http = require("http"), fs = require("fs"), path = require("path");
-const { chromium } = require("playwright");
+const playwright = require("playwright");
+const ENGINE = process.env.BROWSER || "chromium"; // chromium | firefox | webkit (CI: browser-compat)
 const ROOT = process.env.DOKHTYAR_ROOT || path.resolve(__dirname, "../..");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css" };
 let server, base, browser; const contexts = [];
@@ -15,7 +16,7 @@ before(async () => {
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   base = `http://127.0.0.1:${server.address().port}`;
-  browser = await chromium.launch();
+  browser = await playwright[ENGINE].launch();
 });
 after(async () => { for (const c of contexts) await c.close().catch(() => {}); await browser?.close(); server?.close(); });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
