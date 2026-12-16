@@ -70,7 +70,10 @@ async function openApp(mode) {
 
 const text = (page) => page.evaluate(() => document.querySelector("#persistText").textContent);
 
-test("Chromium: یکی از سه پیام معتبر نمایش داده می‌شود و برنامه بالا می‌آید", async () => {
+test("Chromium: یکی از سه پیام معتبر نمایش داده می‌شود و برنامه بالا می‌آید", async (t) => {
+  // در Firefox درخواست ماندگاری منتظر تصمیم کاربر می‌ماند و در آزمون خودکار پاسخی نیست؛ این آزمون فقط در Chromium معنا دارد.
+  // این مورد «گذشته» حساب نمی‌شود: در غیر Chromium به‌صورت skip گزارش می‌شود.
+  if (ENGINE !== "chromium") return t.skip("درخواست ماندگاری در " + ENGINE + " به تصمیم کاربر وابسته است؛ فقط در Chromium اجرا می‌شود");
   const page = await openApp("default");
   assert.ok(Object.values(MSG).includes(await text(page)), "پیام ماندگاری معتبر است");
   assert.equal(await page.evaluate(() => document.querySelector("#persistText").hidden), false);
