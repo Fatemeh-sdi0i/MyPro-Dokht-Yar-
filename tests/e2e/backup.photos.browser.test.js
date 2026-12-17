@@ -214,6 +214,13 @@ photoGated("سفارش قدیمی بدون uid: وصل صریح عکس قدیم�
   await page.selectOption("#photoCheckList select[data-target]", "L:" + LEG);
   await page.click('#photoCheckList [data-act="confirm-attach"]');
   await waitFor(async () => (await page.evaluate(() => state.orders.find((o) => o.id === "1405-950").orderUid || null)) !== null, "uid تازه روی سفارش قدیمی");
+  const uidNow = await page.evaluate(() => state.orders.find((o) => o.id === "1405-950").orderUid);
+  // uid زودتر از پایان attach در state دیده می‌شود؛ وضعیت نهایی: ردیف جدید با مالک uid نوشته شده
+  // و ردیف قدیمی حذف شده است (refs پیش از حذف نوشته می‌شود). تا رسیدن به این وضعیت صبر می‌کنیم.
+  await waitFor(async () => page.evaluate(async (u) => {
+    const rows = await PhotoStore.scanRows();
+    return rows.every((r) => r.v !== 1) && rows.filter((r) => r.v === 2 && r.ownerUid === u).length === 1;
+  }, uidNow), "ردیف قدیمی حذف و عکس با مالک جدید نوشته شود");
   const s1 = await snapshot(page);
   const uid = s1.orders.find((o) => o.id === LEG).uid;
   assert.ok(/^u[0-9a-f]{32}$/.test(uid), "uid معتبر است");
