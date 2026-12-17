@@ -2,12 +2,16 @@
  * پرداخت‌های سفارش (حالت محلی): بیعانه و پرداخت‌های بعدی.
  * هر سفارش ممکن است فهرست اختیاری order.payments داشته باشد؛ سفارش بدون این فیلد یعنی «بدون پرداخت».
  * مبلغ‌ها عدد صحیح تومان‌اند. مجموع پرداخت‌ها هرگز از قیمت سفارش بیشتر نمی‌شود (پرداخت اضافی پشتیبانی نمی‌شود).
+ * پرداخت اشتباه فقط «باطل» می‌شود: رکورد با دلیل و تاریخ باطل‌شدن می‌ماند، هیچ‌وقت حذف یا بازنویسی نمی‌شود.
+ * پرداخت باطل‌شده در مجموع پرداخت‌شده و مانده حساب نمی‌آید.
  *
  * این ماژول به DOM وابسته نیست و چیزی نمی‌نویسد.
  */
 (function (root) {
   "use strict";
 
+  const VOID_REASON_MIN = 3;
+  const VOID_REASON_MAX = 120;
   const STATUS_LABEL = { unpaid: "پرداخت‌نشده", partial: "پرداخت ناقص", settled: "تسویه‌شده" };
   const NOTE_MAX = 80;
 
@@ -46,8 +50,21 @@
     return Array.isArray(order && order.payments) ? order.payments : [];
   }
 
+  function isVoided(p) {
+    return Boolean(p && p.voidedAt);
+  }
+
+  // پرداخت‌های معتبر (باطل‌نشده)؛ فقط اینها در جمع‌ها حساب می‌شوند
+  function activePayments(order) {
+    return payments(order).filter((p) => !isVoided(p));
+  }
+
+  function voidedPayments(order) {
+    return payments(order).filter(isVoided);
+  }
+
   function paidTotal(order) {
-    return payments(order).reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+    return activePayments(order).reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
   }
 
   function price(order) {
@@ -64,6 +81,43 @@
     if (paid >= price(order)) return "settled";
     if (paid === 0) return "unpaid";
     return "partial";
+  }
+
+  // جمع یک مجموعه از سفارش‌ها (مثلاً سفارش‌های یک مشتری). همه از داده‌ی سفارش‌ها محاسبه می‌شوند
+  function summarize(orders) {
+    const list = Array.isArray(orders) ? orders : [];
+    return list.reduce((acc, o) => {
+      acc.count += 1;
+      acc.total += price(o);
+      acc.paid += paidTotal(o);
+      const left = balance(o);
+      acc.balance += left;
+      if (left > 0) acc.owing += 1;
+      return acc;
+    }, { count: 0, total: 0, paid: 0, balance: 0, owing: 0 });
+  }
+
+  // دلیل باطل کردن: الزامی و در بازه‌ی مجاز
+  function parseVoidReason(raw) {
+    const s = String(raw ?? "").replace(/\s+/g, " ").trim();
+    if (s.length < VOID_REASON_MIN) return { error: `دلیل باطل کردن را حداقل ${money(VOID_REASON_MIN)} نویسه وارد کنید.` };
+    if (s.length > VOID_REASON_MAX) return { error: `دلیل باطل کردن بیشتر از ${money(VOID_REASON_MAX)} نویسه است.` };
+    return { value: s };
+  }
+
+  // فقط پرداخت موجود و باطل‌نشده را می‌شود باطل کرد
+  function findVoidable(order, paymentId) {
+    const p = payments(order).find((x) => x.id === paymentId);
+    if (!p) return { error: "این پرداخت پیدا نشد." };
+    if (isVoided(p)) return { error: "این پرداخت قبلاً باطل شده است." };
+    return { payment: p };
+  }
+
+  // علامت‌گذاری پرداخت به‌عنوان باطل‌شده؛ مبلغ و تاریخ اصلی دست‌نخورده می‌مانند
+  function markVoided(payment, { date, reason }) {
+    payment.voidedAt = date;
+    payment.voidReason = reason;
+    return payment;
   }
 
   // پرداخت تازه: فقط تا سقف مانده
@@ -99,6 +153,8 @@
   const api = {
     STATUS_LABEL, NOTE_MAX, money, parseAmount, parseDeposit, payments, paidTotal, price, balance,
     statusOf, checkNewPayment, checkPrice, parseNote, makePayment,
+    isVoided, activePayments, voidedPayments, summarize, parseVoidReason, findVoidable, markVoided,
+    VOID_REASON_MIN, VOID_REASON_MAX,
   };
   root.OrderPayments = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

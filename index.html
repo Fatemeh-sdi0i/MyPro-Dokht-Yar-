@@ -409,6 +409,16 @@
     </div>
     <button class="primary-btn full" id="paymentSubmitBtn" type="submit">ثبت پرداخت</button>
   </form>
+  <form class="modal" id="voidForm" novalidate>
+    <button type="button" class="modal-close" data-close>×</button><p class="eyebrow">اصلاح پرداخت</p><h2>باطل کردن پرداخت</h2>
+    <div class="void-summary" id="voidSummary"></div>
+    <p class="field-note">با باطل کردن، این مبلغ از مجموع پرداخت‌شده و مانده‌ی حساب کم می‌شود. پرداخت در سابقه می‌ماند و با علامت «باطل‌شده» و دلیل آن نمایش داده می‌شود؛ چیزی حذف یا بازنویسی نمی‌شود.</p>
+    <div class="form-grid single">
+      <label>دلیل باطل کردن<input name="reason" type="text" maxlength="120" aria-describedby="voidErr-reason" placeholder="مثلاً مبلغ اشتباه وارد شد"><small class="field-err" id="voidErr-reason" data-err-for="reason" role="alert"></small></label>
+      <label class="check-row"><input name="confirm" type="checkbox" aria-describedby="voidErr-confirm"> <span>متوجه‌ام که باطل کردن این پرداخت برگشت‌پذیر نیست</span><small class="field-err" id="voidErr-confirm" data-err-for="confirm" role="alert"></small></label>
+    </div>
+    <button class="primary-btn full" id="voidSubmitBtn" type="submit">تأیید و باطل کردن پرداخت</button>
+  </form>
   <form class="modal" id="customerForm">
     <button type="button" class="modal-close" data-close>×</button><p class="eyebrow">دفتر مشتریان</p><h2>افزودن مشتری جدید</h2>
     <div class="form-grid single"><label>نام و نام خانوادگی<input name="name" required placeholder="نام مشتری"></label><label>شماره تماس<input name="phone" required inputmode="tel" pattern="[0-9۰-۹]{11}" title="شماره موبایل ۱۱ رقمی" placeholder="09xxxxxxxxx"></label><label>یادداشت<input name="note" placeholder="توضیحات دلخواه"></label></div>

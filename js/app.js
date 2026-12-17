@@ -639,6 +639,7 @@ function renderOutstanding() {
 }
 
 function renderOrders() {
+  refreshCustomerDetail();
   const todayIsoStr = DueStatus.todayIso();
   const q = ($("#orderSearch")?.value || "").trim().toLowerCase();
   const status = $('input[name="status"]:checked')?.value || "all";
@@ -861,6 +862,7 @@ function renderOrderDetail() {
 /* ---------- مشتریان ---------- */
 
 function renderCustomers() {
+  refreshCustomerDetail();
   const q = ($("#customerSearch")?.value || "").trim();
   const rows = liveCustomers().filter((c) => !q || (c.name + c.phone).includes(q));
 
@@ -884,20 +886,69 @@ function renderCustomers() {
   $("#customerCount").textContent = toFaDigits(liveCustomers().length);
 }
 
+let detailCustomerId = null; // مشتری‌ای که پنلش باز است؛ برای تازه‌سازی بعد از هر تغییر
+
 function showCustomer(i) {
   const c = state.customers[i];
   if (!c) return;
-  $("#customerDetail").innerHTML = `<h3>مشخصات مشتری</h3>
+  detailCustomerId = REMOTE ? null : (c.id ?? null);
+  renderCustomerDetail(c);
+}
+
+// بازسازی پنل مشتری از داده‌ی فعلی سفارش‌ها و پرداخت‌ها؛ هیچ جمعی ذخیره نمی‌شود
+function refreshCustomerDetail() {
+  if (REMOTE || !detailCustomerId) return;
+  const c = state.customers.find((x) => x.id === detailCustomerId);
+  if (!c) {
+    $("#customerDetail").innerHTML = '<h3>مشخصات مشتری</h3><div class="detail-empty">این مشتری پیدا نشد.</div>';
+    detailCustomerId = null;
+    return;
+  }
+  renderCustomerDetail(c);
+}
+
+function renderCustomerDetail(c) {
+  const head = `<h3>مشخصات مشتری</h3>
     <div class="customer-profile">
       <div class="avatar">${esc(c.name[0])}</div>
       <h2>${esc(c.name)}</h2>
       <p>☎ ${esc(c.phone)}</p>
-    </div>
+    </div>`;
+  const note = `<div class="detail-note">♥ ${esc(c.note) || "یادداشتی برای این مشتری ثبت نشده است."}</div>`;
+  if (REMOTE) {
+    $("#customerDetail").innerHTML = `${head}
     <div class="detail-metrics">
       <div>تعداد سفارش‌ها<b>${toFaDigits(c.count)}</b></div>
       <div>آخرین سفارش<b>${esc(c.last)}</b></div>
     </div>
-    <div class="detail-note">♥ ${esc(c.note) || "یادداشتی برای این مشتری ثبت نشده است."}</div>`;
+    ${note}`;
+    return;
+  }
+  const deletedNote = c.deletedAt ? '<p class="od-note">این مشتری حذف شده است؛ سفارش‌هایش فقط برای مشاهده است.</p>' : "";
+  $("#customerDetail").innerHTML = `${head}${deletedNote}${customerFinanceHtml(c)}${note}`;
+}
+
+// وضعیت مالی مشتری از روی سفارش‌های زنده‌اش محاسبه می‌شود
+function customerFinanceHtml(c) {
+  const orders = state.orders.filter((o) => !o.deletedAt && o.customerId === c.id);
+  const sum = OrderPayments.summarize(orders);
+  const metrics = `<div class="cf-metrics">
+      <div>تعداد سفارش‌ها<b>${toFaDigits(sum.count)}</b></div>
+      <div>مجموع مبلغ<b>${formatMoney(sum.total)}</b></div>
+      <div>پرداخت‌شده<b>${formatMoney(sum.paid)}</b></div>
+      <div>مانده‌ی بدهی<b>${formatMoney(sum.balance)}</b></div>
+    </div>
+    <p class="od-muted">${toFaDigits(sum.owing)} سفارش هنوز پرداخت کامل نشده است (پرداخت‌نشده یا ناقص).</p>`;
+  if (!orders.length) return `${metrics}<p class="od-muted">هنوز سفارشی برای این مشتری ثبت نشده است.</p>`;
+  const items = orders.map((o) => {
+    const st = OrderPayments.statusOf(o);
+    const left = OrderPayments.balance(o);
+    return `<li>
+        <button class="cf-open" type="button" data-cust-order="${esc(o.id)}" title="نمایش سفارش و سابقه‌ی پرداخت"><b>${esc(o.id)}</b> <span>${esc(o.desc)}</span><small>${esc(o.created)}</small></button>
+        <span class="pay-line ${st}">${OrderPayments.STATUS_LABEL[st]}${left > 0 ? " · مانده " + formatMoney(left) : ""}</span>
+      </li>`;
+  }).join("");
+  return `${metrics}<h4 class="cf-title">سفارش‌ها و پرداخت‌ها</h4><ul class="cf-list">${items}</ul>`;
 }
 
 /* ---------- همکاران ---------- */
@@ -1509,7 +1560,7 @@ async function resetData() {
 
 /* ---------- مودال‌ها ---------- */
 
-const MODALS = { order: "orderForm", payment: "paymentForm", customer: "customerForm", staff: "staffForm", tx: "txForm" };
+const MODALS = { order: "orderForm", payment: "paymentForm", void: "voidForm", customer: "customerForm", staff: "staffForm", tx: "txForm" };
 
 function openModal(which) {
   $("#modalBackdrop").classList.add("open");
@@ -1522,8 +1573,11 @@ function closeModal() {
   clearOrderPhotoDrafts();
   clearOrderFieldErrors();
   clearPayErrors();
+  clearVoidErrors();
   setOrderFormMode(null);
   paymentOrderUid = null;
+  voidOrderUid = null;
+  voidPaymentId = null;
   $("#modalBackdrop").classList.remove("open");
   $$(".modal").forEach((m) => {
     m.classList.remove("show");
@@ -1889,13 +1943,120 @@ async function savePayment(e) {
   toast(`پرداخت ${formatMoney(amount.value)} تومان ثبت شد.`);
 }
 
+// یک ردیف سابقه‌ی پرداخت؛ پرداخت باطل‌شده با دلیلش دیده می‌شود و دکمه‌ی باطل کردن ندارد
+function paymentRowHtml(p, locked) {
+  const note = p.note ? " · " + esc(p.note) : "";
+  if (OrderPayments.isVoided(p)) {
+    return `<li class="voided"><div><b>${formatMoney(p.amount)} <i>تومان</i></b> <span class="pay-badge voided">باطل‌شده</span><small>${esc(p.date || "")}${note} · دلیل: ${esc(p.voidReason || "")} · باطل‌شده در ${esc(p.voidedAt)}</small></div></li>`;
+  }
+  const btn = locked ? "" : `<button class="chip" type="button" data-pay-void="${esc(p.id)}">باطل کردن</button>`;
+  return `<li><div><b>${formatMoney(p.amount)} <i>تومان</i></b><small>${esc(p.date || "")}${note}</small></div>${btn}</li>`;
+}
+
+// باطل کردن پرداخت: فقط با دلیل و تأیید صریح؛ رکورد نمی‌ماند مگر علامت باطل‌شده، و هیچ‌چیز حذف نمی‌شود
+let voidOrderUid = null;
+let voidPaymentId = null;
+let voidBusy = false;
+
+function setVoidFieldError(name, message) {
+  const form = $("#voidForm");
+  const el = form.querySelector(`[data-err-for="${name}"]`);
+  if (el) el.textContent = message || "";
+  const input = form.elements[name];
+  if (input) input.setAttribute("aria-invalid", message ? "true" : "false");
+}
+
+function clearVoidErrors() {
+  $$("#voidForm [data-err-for]").forEach((el) => setVoidFieldError(el.dataset.errFor, ""));
+}
+
+function openVoidForm(o, paymentId) {
+  if (REMOTE || !o) return;
+  if (isOrderLocked(o)) { toast("مشتری این سفارش حذف شده است؛ ابتدا او را بازگردانید."); return; }
+  if (migrationBlocked()) return refuseMigration();
+  const found = OrderPayments.findVoidable(o, paymentId);
+  if (found.error) { toast(found.error); return; }
+  const p = found.payment;
+  const f = $("#voidForm");
+  f.reset();
+  clearVoidErrors();
+  voidOrderUid = o.orderUid;
+  voidPaymentId = p.id;
+  $("#voidSummary").innerHTML = `سفارش <b>${esc(o.id)}</b> — پرداخت <b>${formatMoney(p.amount)} تومان</b> به تاریخ ${esc(p.date || "")}${p.note ? "، یادداشت: " + esc(p.note) : ""}`;
+  openModal("void");
+}
+
+async function submitVoid(e) {
+  e.preventDefault();
+  if (voidBusy) return;
+  voidBusy = true;
+  const btn = $("#voidSubmitBtn");
+  btn.disabled = true;
+  try {
+    await saveVoid(e);
+  } finally {
+    voidBusy = false;
+    btn.disabled = false;
+  }
+}
+
+// ذخیره‌ی باطل کردن: اگر ناموفق باشد، پرداخت دقیقاً به حالت قبل برمی‌گردد و فرم با دلیل باز می‌ماند
+async function saveVoid(e) {
+  clearVoidErrors();
+  const d = new FormData(e.target);
+  const o = orderByUid(voidOrderUid);
+  if (!o || o.deletedAt) {
+    toast("این سفارش پیدا نشد یا حذف شده است.");
+    closeModal();
+    return;
+  }
+  if (isOrderLocked(o)) { toast("مشتری این سفارش حذف شده است؛ ابتدا او را بازگردانید."); return; }
+  if (migrationBlocked()) return refuseMigration();
+
+  const found = OrderPayments.findVoidable(o, voidPaymentId);
+  if (found.error) {
+    toast(found.error);
+    closeModal();
+    renderOrderDetail();
+    return;
+  }
+
+  const errors = {};
+  const reason = OrderPayments.parseVoidReason(d.get("reason"));
+  if (reason.error) errors.reason = reason.error;
+  if (!d.get("confirm")) errors.confirm = "برای باطل کردن، تأیید را علامت بزنید.";
+  const names = Object.keys(errors);
+  if (names.length) {
+    names.forEach((n) => setVoidFieldError(n, errors[n]));
+    const input = $("#voidForm").elements[names[0]];
+    if (input) input.focus();
+    return;
+  }
+
+  const p = found.payment;
+  const snapshot = { ...p };
+  OrderPayments.markVoided(p, { date: todayJalaliText(), reason: reason.value });
+  if (!(await persist())) {
+    Object.keys(p).forEach((k) => { delete p[k]; });
+    Object.assign(p, snapshot);
+    return; // فرم با دلیل باز می‌ماند
+  }
+  closeModal();
+  renderOrderDetail();
+  renderOrders(); // پنل مشتری هم در renderOrders تازه می‌شود
+  renderDashboard();
+  toast("پرداخت باطل شد و در سابقه باقی ماند.");
+}
+
 function paymentCardHtml(o, locked) {
   const list = OrderPayments.payments(o);
   const st = OrderPayments.statusOf(o);
   const left = OrderPayments.balance(o);
+  const voidedCount = OrderPayments.voidedPayments(o).length;
   const rows = list.length
-    ? `<ul class="pay-list">${list.map((p) => `<li><div><b>${formatMoney(p.amount)} <i>تومان</i></b><small>${esc(p.date || "")}${p.note ? " · " + esc(p.note) : ""}</small></div></li>`).join("")}</ul>`
+    ? `<ul class="pay-list">${list.map((p) => paymentRowHtml(p, locked)).join("")}</ul>`
     : '<p class="od-muted">هنوز پرداختی ثبت نشده است.</p>';
+  const voidNote = voidedCount ? `<p class="od-muted">${toFaDigits(voidedCount)} پرداخت باطل‌شده در سابقه ثبت است و در جمع‌ها حساب نمی‌شود.</p>` : "";
   const action = locked ? "" : (left > 0
     ? '<button class="primary-btn od-pay" type="button" data-od-pay>ثبت پرداخت</button>'
     : '<p class="od-muted">این سفارش تسویه شده است.</p>');
@@ -1908,6 +2069,7 @@ function paymentCardHtml(o, locked) {
           <div><dt>مانده</dt><dd>${formatMoney(left)}</dd></div>
         </dl>
         ${rows}
+        ${voidNote}
         ${action}
       </section>`;
 }
@@ -2483,6 +2645,8 @@ function bindEvents() {
     if (e.target.closest("[data-od-status]") && state.detailKey) changeOrderStatus(state.detailKey);
     if (e.target.closest("[data-od-edit]")) openOrderEdit(findOrderByKey(state.detailKey));
     if (e.target.closest("[data-od-pay]")) openPaymentForm(findOrderByKey(state.detailKey));
+    const voidBtn = e.target.closest("[data-pay-void]");
+    if (voidBtn) openVoidForm(findOrderByKey(state.detailKey), voidBtn.dataset.payVoid);
   });
 
   $("#customersBody").addEventListener("click", (e) => {
@@ -2574,6 +2738,14 @@ function bindEvents() {
   });
   $("#orderPhotoInput").addEventListener("change", (e) => addOrderPhotos(e.target.files));
   $("#paymentForm").addEventListener("submit", submitPayment);
+  $("#voidForm").addEventListener("submit", submitVoid);
+  $("#voidForm").addEventListener("input", (e) => {
+    if (e.target.name) setVoidFieldError(e.target.name, "");
+  });
+  $("#customerDetail").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-cust-order]");
+    if (b) openOrderDetail(b.dataset.custOrder);
+  });
   $("#paymentForm").addEventListener("input", (e) => {
     if (e.target.name) setPayFieldError(e.target.name, "");
   });
