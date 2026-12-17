@@ -456,8 +456,41 @@
     }
   }
 
+  // نمای عکس‌های یک سفارش برای نمایش (فقط خواندنی). قانون اعتبار همان readModel است:
+  // سفارش ثبت‌شده، همه‌ی ارجاع‌ها نهایی، و هر ردیف کلاس A و قابل رمزگشایی.
+  // فقط عکس‌های همین uid برمی‌گردند؛ ردیف‌های یتیم و عکس سفارش‌های دیگر هرگز نمی‌آیند.
+  // اگر سفارش معتبر نباشد، هیچ بایتی برنمی‌گردد.
+  async function orderPhotoView({ LocalStore, PhotoStore }, orderUid) {
+    if (!isUid(orderUid)) return { ok: false, code: "bad_input" };
+    try {
+      return await LocalStore.runExclusive(async (tx) => {
+        const st = await tx.state();
+        if (st && st.text !== null) {
+          let parsed = null;
+          try { parsed = JSON.parse(st.text); } catch (e) { parsed = null; }
+          if (!parsed || !Array.isArray(parsed.orders)) return { ok: false, code: "state_unreadable" };
+        }
+        const s = await scanLocked(tx, PhotoStore);
+        if (!s.committed.has(orderUid)) return { ok: false, code: "order_missing" };
+        const mine = s.items.filter((i) => i.uid === orderUid);
+        const reasons = [...(s.orderReasons[orderUid] || [])].sort();
+        const bad = reasons.length > 0 || mine.some((i) => i.class !== "A");
+        if (bad) return { ok: true, state: "invalid", photos: [], reasons };
+        const photos = [];
+        for (const it of mine) {
+          const row = await PhotoStore.getRow(it.id);
+          if (!row) return { ok: true, state: "invalid", photos: [], reasons: ["row_missing"] };
+          photos.push({ id: it.id, bytes: await PhotoStore.decryptRow(row) });
+        }
+        return { ok: true, state: "ok", photos, reasons: [] };
+      });
+    } catch (err) {
+      return { ok: false, code: err && err.code ? err.code : "storage_error" };
+    }
+  }
+
   root.OrderPhotos = {
-    saveOrderPhotos, recoverPending, readModel, photoCount, classify, deleteItem, attachItem, archiveJournal, messageFor, capacity, isUid, newUid,
+    saveOrderPhotos, recoverPending, readModel, orderPhotoView, photoCount, classify, deleteItem, attachItem, archiveJournal, messageFor, capacity, isUid, newUid,
     LIMIT, MESSAGES,
   };
 })(typeof window !== "undefined" ? window : globalThis);

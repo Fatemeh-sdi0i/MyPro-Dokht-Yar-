@@ -710,9 +710,67 @@ function openOrderDetail(key) {
   go("orderDetail");
 }
 
+// عکس‌های صفحه‌ی جزئیات (فقط حالت محلی). هر بار رندر، بارگذاری قبلی باطل و URLهای قبلی آزاد می‌شوند.
+let odPhotoToken = 0;
+let odPhotoUrls = [];
+
+function releaseOrderPhotoUrls() {
+  for (const u of odPhotoUrls) URL.revokeObjectURL(u);
+  odPhotoUrls = [];
+}
+
+function orderPhotoCardHtml(uid) {
+  if (!orderPhotosEnabled()) return "";
+  const legacy = !OrderPhotos.isUid(uid);
+  return `
+      <section class="panel od-card od-photos" aria-labelledby="odPhotosTitle">
+        <div class="od-photos-head"><h2 class="od-h" id="odPhotosTitle">تصاویر سفارش</h2><span class="photo-count" id="odPhotoCount"></span></div>
+        <div class="od-photo-body" id="odPhotoBody" aria-live="polite">${legacy
+          ? '<p class="od-note">این سفارش قدیمی است و عکسی به آن وصل نشده است.</p>'
+          : '<p class="od-note">در حال بارگذاری عکس‌ها…</p>'}</div>
+      </section>`;
+}
+
+// خواندن عکس‌ها فقط از مسیر محلی و فقط برای سفارشی که readModel آن را معتبر می‌داند
+async function loadOrderPhotos(uid) {
+  const token = ++odPhotoToken;
+  releaseOrderPhotoUrls();
+  const body = $("#odPhotoBody");
+  const count = $("#odPhotoCount");
+  if (!body || !count) return;
+  const unavailable = () => {
+    count.textContent = "";
+    body.innerHTML = '<p class="od-note" role="status">عکس‌های این سفارش در حال حاضر قابل نمایش نیستند. اطلاعات سفارش تغییری نکرده است.</p>';
+  };
+  try {
+    const model = await OrderPhotos.readModel({ LocalStore, PhotoStore });
+    if (token !== odPhotoToken) return;
+    const n = OrderPhotos.photoCount(model, uid);
+    if (n === null) return unavailable();
+    if (n === 0) {
+      count.textContent = "";
+      body.innerHTML = '<p class="od-note">برای این سفارش عکسی ثبت نشده است.</p>';
+      return;
+    }
+    const view = await OrderPhotos.orderPhotoView({ LocalStore, PhotoStore }, uid);
+    if (token !== odPhotoToken) return;
+    if (!view.ok || view.state !== "ok" || view.photos.length !== n) return unavailable();
+    const urls = view.photos.map((p) => URL.createObjectURL(new Blob([p.bytes], { type: "image/jpeg" })));
+    odPhotoUrls = urls;
+    count.textContent = `${toFaDigits(String(n))} عکس`;
+    body.innerHTML = `<ul class="photo-grid od-photo-grid">${urls
+      .map((u, i) => `<li class="photo-item"><img src="${u}" alt="عکس ${toFaDigits(String(i + 1))} از این سفارش"></li>`)
+      .join("")}</ul>`;
+  } catch (err) {
+    if (token === odPhotoToken) unavailable();
+  }
+}
+
 function renderOrderDetail() {
   const body = $("#orderDetailBody");
   if (!body) return;
+  odPhotoToken++;
+  releaseOrderPhotoUrls();
   const o = findOrderByKey(state.detailKey);
   if (!o) {
     $("#odTitle").textContent = "سفارش پیدا نشد";
@@ -753,6 +811,7 @@ function renderOrderDetail() {
         <h2 class="od-h">توضیحات سفارش</h2>
         <p class="od-desc">${esc(o.desc) || "توضیحی ثبت نشده است."}</p>
       </section>
+      ${orderPhotoCardHtml(o.orderUid)}
     </div>
     <aside class="od-side">
       <section class="panel od-card">
@@ -766,6 +825,7 @@ function renderOrderDetail() {
           : `<p class="od-hint">وضعیت بعدی در چرخه‌ی سفارش</p><button class="primary-btn od-cta" id="orderDetailStatusBtn" type="button" data-od-status>تغییر وضعیت به «${ORDER_STATUS[next]}»</button>`}
       </section>
     </aside>`;
+  if (orderPhotosEnabled() && OrderPhotos.isUid(o.orderUid)) loadOrderPhotos(o.orderUid);
 }
 
 /* ---------- مشتریان ---------- */
