@@ -75,8 +75,27 @@ function cloneSeed() {
 const state = cloneSeed();
 
 // نوشتن رمزشده (ترتیب‌دار). اگر هنوز راه‌اندازی تمام نشده یا داده قفل است، false برمی‌گرداند.
+// نتیجه‌ی واقعی نوشتن حالت (Promise<boolean>). حالت فقط‌نشست: داده در حافظه می‌ماند و true برمی‌گردد.
 function saveState() {
-  return LocalStore.save(state);
+  return LocalStore.saveAsync(state);
+}
+
+// شناسه‌ی پایدار سفارش: تصادفی امن (CSPRNG) و غیرقابل‌تغییر. بدون fallback ضعیف؛ اگر مرورگر نتواند، خطا می‌دهد.
+function newOrderUid() {
+  const c = globalThis.crypto;
+  if (!c || typeof c.getRandomValues !== "function") {
+    const e = new Error("امکان ساخت شناسه‌ی امن نیست؛ ثبت انجام نشد.");
+    e.code = "uid_unavailable";
+    throw e;
+  }
+  const bytes = new Uint8Array(16);
+  c.getRandomValues(bytes);
+  if (bytes.every((b) => b === 0)) {
+    const e = new Error("امکان ساخت شناسه‌ی امن نیست؛ ثبت انجام نشد.");
+    e.code = "uid_unavailable";
+    throw e;
+  }
+  return "u" + Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 /* ---------- توابع کمکی عددی و امنیتی ---------- */

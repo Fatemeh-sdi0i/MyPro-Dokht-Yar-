@@ -3,12 +3,19 @@ name: Backend CI
 
 on:
   push:
-    branches: [phase-4-backend, api-connection]
+    # feat/** هم: اگر رویداد pull_request برای یک head ساخته نشود، هر push روی زنجیره‌ی R1..R4 اجرا می‌شود
+    branches: [phase-4-backend, api-connection, "feat/**"]
   pull_request:
-    branches: [main]
+    # feat/** برای زنجیره‌ی PRهایی است که پایه‌ی آن‌ها شاخه‌ی feat است (R2 به بعد)؛ با main هم کار می‌کند
+    branches: [main, "feat/**"]
 
 permissions:
   contents: read
+
+# اجرای قدیمی همان شاخه با push تازه لغو می‌شود تا هزینه‌ی CI روی زنجیره‌ی PRها تکرار نشود
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   db-schema:
@@ -48,7 +55,7 @@ jobs:
           node-version: 20
 
       - name: Run unit tests
-        run: node --test --test-concurrency=1 tests/sync.test.js tests/jalali.test.js tests/local-store.test.js tests/backup-crypto.test.js tests/backup-validate.test.js tests/persistence.test.js tests/backup-reminder.test.js tests/customer-link.test.js tests/due-status.test.js tests/restore-state.test.js tests/photo-store.test.js tests/image-prep.test.js tests/order-photos.test.js
+        run: node --test --test-concurrency=1 tests/sync.test.js tests/jalali.test.js tests/local-store.test.js tests/backup-crypto.test.js tests/backup-validate.test.js tests/persistence.test.js tests/backup-reminder.test.js tests/customer-link.test.js tests/due-status.test.js tests/restore-state.test.js tests/photo-store.test.js tests/image-prep.test.js tests/order-photos.test.js tests/write-gate.test.js
 
   api:
     name: API tests (Fastify + PostgreSQL)
@@ -259,7 +266,7 @@ jobs:
         working-directory: tests/e2e
         run: npm run test:order-photos
 
-      - name: Run order photo cleanup browser tests (exact order number, confirmation, soft-deleted safety, two tabs, Web Locks)
+      - name: Run order photo recovery browser tests (interrupted saves, boot recovery before ready, two tabs, Web Locks)
         working-directory: tests/e2e
         run: npm run test:order-photos-cleanup
 
@@ -308,3 +315,19 @@ jobs:
         env:
           BROWSER: ${{ matrix.browser }}
         run: npm run test:compat
+
+      - name: Run engine-aware local tests (persistence, fail-closed without Web Locks, local encryption)
+        working-directory: tests/e2e
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: npm run test:compat-local
+
+      - name: Diagnose CryptoKey storage in IndexedDB (WebKit only, informational)
+        if: always() && matrix.browser == 'webkit'
+        working-directory: tests/e2e
+        env:
+          BROWSER: ${{ matrix.browser }}
+          PROBE_OUT: ${{ runner.temp }}/key-probe.json
+        run: |
+          node --test webkit-key.probe.browser.test.js || true
+          cat "$PROBE_OUT" || true

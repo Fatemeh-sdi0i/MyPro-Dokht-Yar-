@@ -7,6 +7,7 @@ require("../js/local-store.js");
 
 const CL = globalThis.CustomerLink;
 const LS = globalThis.LocalStore;
+LS.testing.setLocks(require("./helpers/fake-locks.js").fakeLocks());
 
 function counterIds(prefix = "id") {
   let n = 0;
@@ -376,6 +377,7 @@ test("saveConfirmed وقتی نوشتن شکست بخورد false می‌دهد 
   const before = storage.getItem(LS.V3_KEY);
   const failing = fakeStorage();
   failing.map.set(LS.V3_KEY, before);
+  failing.map.set(LS.GUARD_KEY, storage.getItem(LS.GUARD_KEY)); // نگهبان revision هم کپی می‌شود؛ بدون آن رفتار تعارض درست است (A9)
   failing.setItem = (k, v) => { if (k === LS.V3_KEY) throw new Error("QuotaExceededError (آزمون)"); failing.map.set(k, String(v)); };
   await LS.init({ storage: failing, target: {}, seed });
   const ok = await LS.saveConfirmed({ ...seed(), customers: [{ name: "جدید" }] });

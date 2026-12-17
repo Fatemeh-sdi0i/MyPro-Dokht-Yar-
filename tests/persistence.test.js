@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 require("../js/local-store.js");
 
 const LS = globalThis.LocalStore;
+LS.testing.setLocks(require("./helpers/fake-locks.js").fakeLocks());
 
 function setNavigator(value) {
   Object.defineProperty(globalThis, "navigator", { value, configurable: true, writable: true });

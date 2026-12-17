@@ -5,7 +5,9 @@ const assert = require("node:assert/strict");
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
-const { chromium } = require("playwright");
+const playwright = require("playwright");
+const { probeCapabilities, assertFallbackAllowed, installSimulation } = require("./engine-capabilities.js");
+const ENGINE = process.env.BROWSER || "chromium"; // chromium | firefox | webkit (CI: browser-compat)
 
 const ROOT = process.env.DOKHTYAR_ROOT || path.resolve(__dirname, "../..");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
@@ -25,6 +27,7 @@ const legacy = (names) => JSON.stringify({
 });
 
 let server, base, browser;
+let CAPS = { cryptoKeyIdb: false };
 const pageErrors = [];
 const contexts = [];
 
@@ -40,7 +43,8 @@ before(async () => {
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   base = `http://127.0.0.1:${server.address().port}`;
-  browser = await chromium.launch();
+  browser = await playwright[ENGINE].launch();
+  CAPS = await probeCapabilities(browser, base);
 });
 
 after(async () => {
@@ -70,6 +74,7 @@ async function waitFor(fn, label, timeout = 10000) {
 async function openApp({ seedV2, failV3 = false, noIndexedDb = false, dialogs = [] } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: "allow" });
   contexts.push(ctx);
+  await installSimulation(ctx);
   if (noIndexedDb) {
     await ctx.addInitScript(() => {
       Object.defineProperty(window, "indexedDB", { get: () => undefined, configurable: true });
@@ -95,8 +100,9 @@ async function openApp({ seedV2, failV3 = false, noIndexedDb = false, dialogs = 
     return step.ok ? d.accept() : d.dismiss();
   });
   if (seedV2 !== undefined) {
-    // روی همان مبدأ (manifest) داده را می‌نویسیم، سپس برنامه را باز می‌کنیم
-    await page.goto(base + "/manifest.webmanifest");
+    // روی همان مبدأ داده را می‌نویسیم، سپس برنامه را باز می‌کنیم. فایل CSS به‌جای manifest:
+    // Firefox مانیفست JSON را دانلود می‌کند و رویداد load هرگز نمی‌آید.
+    await page.goto(base + "/css/styles.css");
     await page.evaluate(([k, v]) => localStorage.setItem(k, v), [V2, seedV2]);
   }
   await page.goto(base + "/index.html");
@@ -123,6 +129,27 @@ async function showCustomers(page) {
   await page.waitForSelector("#addCustomerBtn", { state: "visible", timeout: 8000 });
 }
 
+// سناریوهایی که به ذخیره‌ی کلید در IndexedDB نیاز دارند. اگر مرورگر کلید را نگه ندارد (WebKit در CI)،
+// همان سناریو با انتظار امن اجرا می‌شود؛ هیچ آزمونی skip نمی‌شود و روی Chromium/Firefox انتظار دقیق اجرا می‌شود.
+function keyGated(name, durable, failClosed) {
+  test(name, async () => {
+    if (CAPS.cryptoKeyIdb) return durable();
+    assertFallbackAllowed("cryptoKeyIdb", name);
+    return failClosed();
+  });
+}
+
+// انتظار امن: برنامه هشدار حالت فقط‌نشست را نشان می‌دهد و کلید/پاکت/نسخه‌ی ساده‌ای نوشته نمی‌شود
+async function assertSessionOnly(page) {
+  await waitFor(() => page.evaluate(() => !document.querySelector("#sessionBanner").hidden), "هشدار حالت فقط‌نشست");
+  assert.equal(await page.evaluate(() => LocalStore.getStatus().sessionOnly), true, "حالت فقط‌نشست فعال است");
+  assert.equal(await page.evaluate(() => LocalStore.getStatus().reason), "key_unpersistable", "دلیل: کلید نگه‌داشته نمی‌شود");
+}
+// هیچ مقداری از localStorage نباید متن محرمانه را داشته باشد
+async function assertNoPlainCopy(page, needles) {
+  const dump = await page.evaluate(() => Object.keys(localStorage).map((k) => localStorage.getItem(k)).join("\n"));
+  for (const n of needles) assert.equal(dump.includes(n), false, "متن محرمانه در localStorage نیست: " + n);
+}
 test('راه‌اندازی تازه: بدون قفل و بدون نوشتن داده‌ی ساده', async () => {
   const { page } = await openApp();
   await waitFor(() => lockVisible(page).then((v) => v === false), "نبود قفل");
@@ -130,7 +157,7 @@ test('راه‌اندازی تازه: بدون قفل و بدون نوشتن د�
   assert.equal(await raw(page, V2), null);
 });
 
-test('افزودن مشتری: پاکت رمزشده است و بعد از بارگذاری دوباره نمایش داده می‌شود', async () => {
+keyGated('افزودن مشتری: پاکت رمزشده است و بعد از بارگذاری دوباره نمایش داده می‌شود', async () => {
   const { page } = await openApp();
   await addCustomer(page, 'مریم-محرمانه-آزمون');
   await waitFor(async () => (await raw(page, V3)) !== null, "نوشتن پاکت v3");
@@ -142,9 +169,24 @@ test('افزودن مشتری: پاکت رمزشده است و بعد از با�
   await waitFor(() => lockVisible(page).then((v) => v === false), "باز شدن بدون قفل");
   await showCustomers(page);
   await waitFor(() => page.evaluate(() => document.querySelector("#customersBody").textContent.includes("مریم-محرمانه-آزمون")), "داده بعد از بارگذاری");
+}, async () => {
+  const { page, plan } = await openApp();
+  await assertSessionOnly(page);
+  await addCustomer(page, 'مریم-محرمانه-آزمون');
+  await sleep(300);
+  assert.equal(await raw(page, V3), null, 'پاکت رمزشده نوشته نشده است');
+  assert.equal(await raw(page, V2), null, 'نسخه‌ی ساده نوشته نشده است');
+  await assertNoPlainCopy(page, ['مریم-محرمانه-آزمون', PHONE]);
+  plan.push({ ok: true });
+  await page.reload();
+  await waitFor(() => page.evaluate(() => document.body.dataset.ready === "true"), "بارگذاری دوباره");
+  await assertSessionOnly(page);
+  await assertNoPlainCopy(page, ['مریم-محرمانه-آزمون', PHONE]);
+  await showCustomers(page);
+  assert.equal(await page.evaluate(() => document.querySelector("#customersBody").textContent.includes("مریم-محرمانه-آزمون")), false, 'داده‌ی فقط‌نشست بعد از بارگذاری نمی‌ماند');
 });
 
-test('مهاجرت از نسخه‌ی ساده: همه‌ی مشتری‌ها حفظ می‌شوند و نسخه‌ی ساده فقط بعد از تأیید حذف می‌شود', async () => {
+keyGated('مهاجرت از نسخه‌ی ساده: همه‌ی مشتری‌ها حفظ می‌شوند و نسخه‌ی ساده فقط بعد از تأیید حذف می‌شود', async () => {
   const { page } = await openApp({ seedV2: legacy(['الف-قدیمی', 'ب-قدیمی']) });
   await waitFor(async () => (await raw(page, V2)) === null, "حذف نسخه‌ی ساده بعد از تأیید");
   assert.notEqual(await raw(page, V3), null, 'نسخه‌ی رمزشده نوشته شده');
@@ -162,6 +204,12 @@ test('مهاجرت از نسخه‌ی ساده: همه‌ی مشتری‌ها ح
     const t = document.querySelector("#customersBody").textContent;
     return t.includes("الف-قدیمی") && t.includes("ب-قدیمی");
   }), "نمایش هر دو مشتری بعد از مهاجرت");
+}, async () => {
+  const seed = legacy(['الف-قدیمی', 'ب-قدیمی']);
+  const { page } = await openApp({ seedV2: seed });
+  await waitFor(() => page.evaluate(() => LocalStore.getStatus().migrationPending === true), "مهاجرت در انتظار کلید");
+  assert.equal(await raw(page, V2), seed, 'نسخه‌ی ساده دست‌نخورده است');
+  assert.equal(await raw(page, V3), null, 'پاکت رمزشده نوشته نشده است');
 });
 
 test('خطای نوشتن در مهاجرت: نسخه‌ی ساده دست‌نخورده می‌ماند و داده در برنامه هست', async () => {
@@ -172,7 +220,7 @@ test('خطای نوشتن در مهاجرت: نسخه‌ی ساده دست‌ن�
   assert.equal(await raw(page, V3), null, 'پاکت رمزشده نوشته نشده');
 });
 
-test('کلید گم شده: قفل با دلیل روشن، بدون نوشتن و بدون ساخت کلید تازه', async () => {
+keyGated('کلید گم شده: قفل با دلیل روشن، بدون نوشتن و بدون ساخت کلید تازه', async () => {
   const { page } = await openApp();
   await addCustomer(page, 'قفل-آزمون');
   await waitFor(async () => (await raw(page, V3)) !== null, "پاکت v3");
@@ -200,9 +248,28 @@ test('کلید گم شده: قفل با دلیل روشن، بدون نوشتن 
     open.onerror = () => res(-1);
   }));
   assert.equal(keyCount, 0, 'هیچ کلید تازه‌ای ساخته نشده است');
+}, async () => {
+  const { page } = await openApp();
+  await addCustomer(page, 'قفل-آزمون');
+  await sleep(300);
+  await assertSessionOnly(page);
+  assert.equal(await raw(page, V3), null, 'پاکت نوشته نشده؛ پس قفل کلید گم‌شده رخ نمی‌دهد');
+  assert.equal(await lockVisible(page), false, 'قفلی نمایش داده نمی‌شود');
+  await assertNoPlainCopy(page, ['قفل-آزمون']);
+  const keys = await page.evaluate(() => new Promise((res) => {
+    const open = indexedDB.open("dokhtyar-vault");
+    open.onsuccess = () => {
+      const db = open.result;
+      if (!db.objectStoreNames.contains("keys")) { db.close(); return res(0); }
+      const g = db.transaction("keys", "readonly").objectStore("keys").count();
+      g.onsuccess = () => { db.close(); res(g.result); };
+    };
+    open.onerror = () => res(-1);
+  }));
+  assert.equal(keys, 0, 'هیچ کلیدی ساخته یا ذخیره نشده است');
 });
 
-test('حذف داده‌ی ناخوانا: لغو یا متن اشتباه چیزی را حذف نمی‌کند؛ با دو تأیید درست حذف می‌شود', async () => {
+keyGated('حذف داده‌ی ناخوانا: لغو یا متن اشتباه چیزی را حذف نمی‌کند؛ با دو تأیید درست حذف می‌شود', async () => {
   const { page, plan, unexpected } = await openApp();
   await addCustomer(page, 'برای-حذف');
   await waitFor(async () => (await raw(page, V3)) !== null, "پاکت v3");
@@ -239,9 +306,16 @@ test('حذف داده‌ی ناخوانا: لغو یا متن اشتباه چی�
   // بعد از حذف برنامه دوباره کار می‌کند
   await addCustomer(page, 'تازه-بعد-حذف');
   await waitFor(async () => (await raw(page, V3)) !== null, "نوشتن دوباره");
+}, async () => {
+  const { page } = await openApp();
+  await addCustomer(page, 'برای-حذف');
+  await sleep(300);
+  await assertSessionOnly(page);
+  assert.equal(await raw(page, V3), null, 'داده‌ی رمزشده‌ای نیست که ناخوانا شود');
+  assert.equal(await lockVisible(page), false, 'قفل داده‌ی ناخوانا نمایش داده نمی‌شود');
 });
 
-test('داده‌ی قابل‌خواندن هرگز حذف نمی‌شود', async () => {
+keyGated('داده‌ی قابل‌خواندن هرگز حذف نمی‌شود', async () => {
   const { page } = await openApp();
   await addCustomer(page, 'قابل-خواندن');
   await waitFor(async () => (await raw(page, V3)) !== null, "پاکت v3");
@@ -252,6 +326,17 @@ test('داده‌ی قابل‌خواندن هرگز حذف نمی‌شود', as
   });
   assert.match(message, /قابل‌خواندن/);
   assert.equal(await raw(page, V3), sealed, 'داده‌ی قابل‌خواندن سر جایش است');
+}, async () => {
+  const { page } = await openApp();
+  await addCustomer(page, 'قابل-خواندن');
+  await sleep(300);
+  await assertSessionOnly(page);
+  const message = await page.evaluate(async () => {
+    try { await LocalStore.deleteUnreadable(); return "removed"; }
+    catch (err) { return err.message; }
+  });
+  assert.match(message, /وجود ندارد/, 'داده‌ای که رمز نشده حذف نمی‌شود');
+  assert.equal(await raw(page, V3), null);
 });
 
 test('پشتیبان JSON همچنان دانلود می‌شود و مشتری‌ها را دارد', async () => {
@@ -268,7 +353,7 @@ test('پشتیبان JSON همچنان دانلود می‌شود و مشتری�
   assert.ok(data.customers.some((c) => c.name === "پشتیبان-آزمون"), 'مشتری در پشتیبان است');
 });
 
-test('خروج از صفحه: هشدار مرورگر فقط وقتی نوشتنی در انتظار است', async () => {
+keyGated('خروج از صفحه: هشدار مرورگر فقط وقتی نوشتنی در انتظار است', async () => {
   const { page } = await openApp();
   await showCustomers(page);
   const unloadPrevented = () => page.evaluate(() => {
@@ -289,9 +374,22 @@ test('خروج از صفحه: هشدار مرورگر فقط وقتی نوشتن
   await page.evaluate(() => LocalStore.flush());
   assert.equal(await page.evaluate(() => LocalStore.pendingCount()), 0);
   assert.equal(await unloadPrevented(), false, 'بعد از نوشتن: خروج بی‌هشدار است');
+}, async () => {
+  const { page } = await openApp();
+  await showCustomers(page);
+  await assertSessionOnly(page);
+  await page.evaluate(() => { state.customers.push({ name: 'خروج-آزمون', phone: '', note: '' }); LocalStore.save(state); });
+  const prevented = await page.evaluate(() => {
+    const e = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(e);
+    return e.defaultPrevented;
+  });
+  assert.equal(prevented, true, 'داده‌ی فقط‌نشست: مرورگر پیش از خروج تأیید می‌خواهد');
+  assert.equal(await page.evaluate(() => LocalStore.getStatus().sessionDirty), true);
+  assert.equal(await raw(page, V3), null);
 });
 
-test('سه افزودن پشت‌سرهم مشتری: بعد از تکمیل نوشتن و بارگذاری مجدد همه حفظ می‌شوند', async () => {
+keyGated('سه افزودن پشت‌سرهم مشتری: بعد از تکمیل نوشتن و بارگذاری مجدد همه حفظ می‌شوند', async () => {
   const { page } = await openApp();
   await addCustomer(page, 'سریع-یک');
   await addCustomer(page, 'سریع-دو');
@@ -303,6 +401,20 @@ test('سه افزودن پشت‌سرهم مشتری: بعد از تکمیل ن�
     const t = document.querySelector("#customersBody").textContent;
     return ["سریع-یک", "سریع-دو", "سریع-سه"].every((n) => t.includes(n));
   }), "نمایش هر سه مشتری");
+}, async () => {
+  const names = ['سریع-یک', 'سریع-دو', 'سریع-سه'];
+  const { page, plan } = await openApp();
+  await assertSessionOnly(page);
+  for (const n of names) await addCustomer(page, n);
+  await sleep(300);
+  assert.equal(await raw(page, V3), null, 'هیچ پاکتی نوشته نشده');
+  await assertNoPlainCopy(page, names);
+  plan.push({ ok: true });
+  await page.reload();
+  await waitFor(() => page.evaluate(() => document.body.dataset.ready === "true"), "بارگذاری دوباره");
+  await assertSessionOnly(page);
+  await showCustomers(page);
+  assert.equal(await page.evaluate((ns) => ns.some((n) => document.querySelector("#customersBody").textContent.includes(n)), names), false, 'داده‌ی فقط‌نشست بعد از بارگذاری نمی‌ماند');
 });
 
 test('بدون IndexedDB: هشدار حالت فقط‌نشست، هیچ پاکتی یا نسخه‌ی ساده‌ای نوشته نمی‌شود، و خروج با هشدار همراه است', async () => {
@@ -332,7 +444,7 @@ async function staleTab(page) {
   await waitFor(() => page.evaluate(() => !document.querySelector("#recoveryPanel").hidden), "نمایش پنل بازیابی");
 }
 
-test('بازیابی: نسخه‌ی قدیمی پس از تأیید وارد می‌شود، داده‌ی جدید در پشتیبان رمزشده می‌ماند و جابه‌جایی برمی‌گرداند', async () => {
+keyGated('بازیابی: نسخه‌ی قدیمی پس از تأیید وارد می‌شود، داده‌ی جدید در پشتیبان رمزشده می‌ماند و جابه‌جایی برمی‌گرداند', async () => {
   const { page, plan, unexpected } = await openApp();
   await staleTab(page);
   assert.match(await page.textContent("#recoveryCounts"), /مشتری 1/);
@@ -352,9 +464,22 @@ test('بازیابی: نسخه‌ی قدیمی پس از تأیید وارد م�
   await waitFor(() => page.evaluate(() => document.querySelector("#customersBody").textContent.includes("جدید-رمزشده")), "برگشت به داده‌ی جدید");
   assert.equal(await raw(page, "dokhtyar.backup.v3") !== null, true, 'هیچ پشتیبانی حذف نشد');
   assert.deepEqual(unexpected, []);
+}, async () => {
+  const stale = legacy(['قدیمی-از-زبانه']);
+  const { page, plan } = await openApp();
+  await addCustomer(page, 'جدید-رمزشده');
+  await sleep(300);
+  await page.evaluate((json) => localStorage.setItem("dokhtyar.v2", json), stale);
+  plan.push({ ok: true });
+  await page.reload();
+  await waitFor(() => page.evaluate(() => document.body.dataset.ready === "true"), "بارگذاری دوباره");
+  assert.equal(await raw(page, V2), stale, 'نسخه‌ی ساده‌ی زبانه‌ی قدیمی دست‌نخورده است');
+  assert.equal(await raw(page, V3), null, 'پاکت رمزشده نوشته نشده است');
+  assert.equal(await raw(page, "dokhtyar.backup.v3"), null, 'پشتیبان رمزشده ساخته نشده است');
+  await assertNoPlainCopy(page, ['جدید-رمزشده']);
 });
 
-test('بازیابی لغو‌شده: بدون تأیید دوم هیچ‌چیز تغییر نمی‌کند', async () => {
+keyGated('بازیابی لغو‌شده: بدون تأیید دوم هیچ‌چیز تغییر نمی‌کند', async () => {
   const { page, plan } = await openApp();
   await staleTab(page);
   const v3 = await raw(page, V3), v2 = await raw(page, V2);
@@ -364,9 +489,21 @@ test('بازیابی لغو‌شده: بدون تأیید دوم هیچ‌چیز
   assert.equal(await raw(page, V3), v3);
   assert.equal(await raw(page, V2), v2, 'نسخه‌ی ساده مانده');
   assert.equal(await raw(page, "dokhtyar.backup.v3"), null, 'پشتیبانی ساخته نشد');
+}, async () => {
+  const stale = legacy(['قدیمی-از-زبانه']);
+  const { page, plan } = await openApp();
+  await addCustomer(page, 'جدید-رمزشده');
+  await sleep(300);
+  await page.evaluate((json) => localStorage.setItem("dokhtyar.v2", json), stale);
+  plan.push({ ok: true });
+  await page.reload();
+  await waitFor(() => page.evaluate(() => document.body.dataset.ready === "true"), "بارگذاری دوباره");
+  assert.equal(await raw(page, V2), stale, 'نسخه‌ی ساده مانده است');
+  assert.equal(await raw(page, V3), null);
+  assert.equal(await raw(page, "dokhtyar.backup.v3"), null, 'پشتیبانی ساخته نشده است');
 });
 
-test('نشانگر ذخیره: «در حال ذخیره» همزمان با نوشتن، و «ذخیره شد» فقط بعد از تکمیل', async () => {
+keyGated('نشانگر ذخیره: «در حال ذخیره» همزمان با نوشتن، و «ذخیره شد» فقط بعد از تکمیل', async () => {
   const { page } = await openApp();
   await showCustomers(page);
   const indicator = () => page.evaluate(() => document.querySelector("#saveIndicator").textContent);
@@ -377,11 +514,37 @@ test('نشانگر ذخیره: «در حال ذخیره» همزمان با نو
   assert.equal(during, "در حال ذخیره…", 'بلافاصله بعد از ذخیره نشانگر در حال ذخیره است');
   await page.evaluate(() => LocalStore.flush());
   assert.equal(await indicator(), "ذخیره شد");
+}, async () => {
+  const { page } = await openApp();
+  await showCustomers(page);
+  await assertSessionOnly(page);
+  await page.evaluate(() => LocalStore.save(state));
+  await sleep(200);
+  assert.notEqual(await page.evaluate(() => document.querySelector("#saveIndicator").textContent), "ذخیره شد", '«ذخیره شد» فقط بعد از نوشتن دائمی نشان داده می‌شود');
+  assert.equal(await raw(page, V3), null);
 });
 
-test('نشانگر ذخیره: نوشتن ناموفق «ذخیره نشد» نشان می‌دهد و هرگز «ذخیره شد» نیست', async () => {
+keyGated('نشانگر ذخیره: نوشتن ناموفق «ذخیره نشد» نشان می‌دهد و هرگز «ذخیره شد» نیست', async () => {
   const { page } = await openApp({ failV3: true });
-  await addCustomer(page, 'ناموفق');
+  // طبق A2 و R2: ذخیره تأیید نشود، تغییر در حافظه برمی‌گردد، مشتری در فهرست نمی‌آید و فرم باز می‌ماند
+  await showCustomers(page);
+  await page.click("#addCustomerBtn");
+  await page.fill("#customerForm input[name=name]", 'ناموفق');
+  await page.fill("#customerForm input[name=phone]", PHONE);
+  await page.click("#customerForm button[type=submit]");
   await waitFor(() => page.evaluate(() => document.querySelector("#saveIndicator").textContent.includes("ذخیره نشد")), "نشانگر خطا");
   assert.equal(await page.evaluate(() => document.querySelector("#saveIndicator").textContent.includes("ذخیره شد")), false);
+  assert.equal(await page.evaluate(() => state.customers.some((c) => c.name === 'ناموفق')), false, "تغییر ناموفق در حافظه نمی‌ماند");
+  assert.equal(await page.evaluate(() => !document.querySelector("#modalBackdrop").hidden), true, "فرم پس از ذخیره‌ی تأییدنشده باز می‌ماند");
+}, async () => {
+  const { page } = await openApp({ failV3: true });
+  await showCustomers(page);
+  await assertSessionOnly(page);
+  await page.click("#addCustomerBtn");
+  await page.fill("#customerForm input[name=name]", 'ناموفق');
+  await page.fill("#customerForm input[name=phone]", PHONE);
+  await page.click("#customerForm button[type=submit]");
+  await sleep(400);
+  assert.equal(await page.evaluate(() => document.querySelector("#saveIndicator").textContent.includes("ذخیره شد")), false, '«ذخیره شد» نشان داده نمی‌شود');
+  assert.equal(await raw(page, V3), null);
 });
