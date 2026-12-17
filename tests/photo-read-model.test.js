@@ -83,10 +83,97 @@ test("سفارش ثبت‌شده: مدل ok است و شمارش از همان �
   assert.deepEqual(m.orphanIds, []);
 });
 
-test("سفارش بدون عکس در مدل نیست و شمارش null است", async () => {
+// یک سفارش ثبت‌شده بدون هیچ ارجاع عکس (همان چیزی که بعد از ثبت سفارش بدون عکس در state می‌ماند)
+async function commitOrderWithoutPhotos(uid, number) {
+  await LS.runExclusive(applyFor(order(uid, number)));
+}
+
+// LocalStore جعلی فقط برای مسیر state خراب: refs خالی، committed خالی و متن state دلخواه
+function fakeLocalStore(text, committedSet = new Set()) {
+  return {
+    runExclusive: (job) => job({
+      readRefs: async () => ({ entries: {}, refsRev: 0 }),
+      committedUids: async () => committedSet,
+      state: async () => ({ text, rev: 1 }),
+    }),
+  };
+}
+
+test("سفارش ثبت‌شده‌ی معتبر بدون عکس: مدل ok و شمارش صفر است (نه null)", async () => {
+  await commitOrderWithoutPhotos(UID, "1405-000");
   const m = await model();
+  assert.equal(m.ok, true);
+  assert.deepEqual(m.orders[UID], { state: "ok", count: 0, reasons: [] });
+  assert.equal(OP.photoCount(m, UID), 0);
+  assert.deepEqual(m.orphanIds, []);
+});
+
+test("سفارش بدون عکس کنار سفارش با عکس: هر کدام شمارش درست خودشان را دارند", async () => {
+  await commitOrderWithoutPhotos(UID2, "1405-010");
+  await saveOrder(UID, 3, "1405-011");
+  const m = await model();
+  assert.equal(OP.photoCount(m, UID), 3);
+  assert.equal(OP.photoCount(m, UID2), 0);
+});
+
+test("سفارش ثبت‌نشده در state (فقط ارجاع): شمارش null است و سفارش ok نمی‌شود", async () => {
+  const id = PS.newPhotoId();
+  await PS.putOwnedPhoto({ id, ownerUid: UID, bytes: bytesOf(2) });
+  await setRefs({ [UID]: { photos: [{ id, attempt: null }] } });
+  const m = await model();
+  assert.equal(m.orders[UID].state, "invalid");
+  assert.ok(m.orders[UID].reasons.includes("order_missing"));
   assert.equal(OP.photoCount(m, UID), null);
+});
+
+test("سفارش بدون uid معتبر یا سفارش ناشناخته: شمارش null است، نه صفر", async () => {
+  await commitOrderWithoutPhotos(UID, "1405-020");
+  const m = await model();
+  assert.equal(OP.photoCount(m, UID3), null);
+  assert.equal(OP.photoCount(m, "uBAD"), null);
+  assert.equal(OP.photoCount(m, undefined), null);
+});
+
+test("state خراب یا بدون آرایه‌ی orders: مدل ok=false و هیچ «صفر» ساخته نمی‌شود", async () => {
+  for (const text of ["{ناقص", JSON.stringify({ orders: {} })]) {
+    const m = await OP.readModel({ LocalStore: fakeLocalStore(text, new Set([UID])), PhotoStore: PS });
+    assert.equal(m.ok, false, "text=" + text);
+    assert.equal(m.code, "state_unreadable");
+    assert.equal(OP.photoCount(m, UID), null);
+  }
+});
+
+test("state خالی (هنوز ذخیره نشده): مدل ok است، سفارشی ندارد و شمارش null است", async () => {
+  const m = await OP.readModel({ LocalStore: fakeLocalStore(null), PhotoStore: PS });
+  assert.equal(m.ok, true);
   assert.deepEqual(m.orders, {});
+  assert.equal(OP.photoCount(m, UID), null);
+});
+
+test("ردیف معلق یا ردیف مالک‌نامعتبر: سفارش invalid، شمارش null و ردیف‌ها در شمارش نیستند", async () => {
+  await saveOrder(UID, 2, "1405-030");
+  const extra = PS.newPhotoId();
+  await PS.putOwnedPhoto({ id: extra, ownerUid: UID2, bytes: bytesOf(2) });
+  const ids = (await PS.scanRows()).map((r) => r.id);
+  const first = ids.find((id) => id !== extra);
+  await setRefs({ [UID]: { photos: [{ id: first, attempt: null }, { id: extra, attempt: null }] } });
+  const m = await model();
+  assert.equal(m.orders[UID].state, "invalid");
+  assert.ok(m.orders[UID].reasons.includes("owner_mismatch"));
+  assert.equal(OP.photoCount(m, UID), null);
+  // ردیف یتیمی که دیگر ارجاع ندارد فقط در orphanIds می‌آید و در شمارش هیچ سفارشی نیست
+  assert.ok(!m.orphanIds.some((r) => r.id === first));
+});
+
+test("ردیف یتیم: در شمارش هیچ سفارشی نمی‌آید؛ سفارش بدون عکس همچنان صفر است", async () => {
+  await commitOrderWithoutPhotos(UID2, "1405-040");
+  const orphan = PS.newPhotoId();
+  await PS.putOwnedPhoto({ id: orphan, ownerUid: UID3, bytes: bytesOf(2) });
+  const m = await model();
+  assert.equal(OP.photoCount(m, UID2), 0);
+  assert.equal(OP.photoCount(m, UID3), null);
+  assert.deepEqual(m.orphanIds.map((r) => r.id), [orphan]);
+  assert.equal(Object.prototype.hasOwnProperty.call(m.orders, UID3), false);
 });
 
 test("ارجاع با attempt معلق: شمارش نمی‌شود و دلیل not_final ثبت می‌شود", async () => {
