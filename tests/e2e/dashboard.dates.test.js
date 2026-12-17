@@ -54,6 +54,8 @@ async function openApp() {
 }
 
 const toastText = (page) => page.evaluate(() => document.querySelector("#toast").textContent);
+// خطای فرم سفارش زیر هر فیلد نشان داده می‌شود (نه در پیام گذرا)
+const orderFieldError = (page, name) => page.evaluate((n) => document.querySelector(`#orderForm [data-err-for="${n}"]`).textContent, name);
 const orderCount = (page) => page.evaluate(() => state.orders.length);
 const txCount = (page) => page.evaluate(() => state.transactions.length);
 
@@ -76,7 +78,7 @@ test("فرم سفارش: تاریخ تحویل نامعتبر پذیرفته ن�
   const before = await orderCount(page);
   await addOrder(page, { due: "۱۴۰۵/۰۷/۳۱", price: 100000 }); // مهر ۳۱ روز ندارد
   assert.equal(await orderCount(page), before, "سفارش با روز ناموجود ثبت نشد");
-  assert.match(await toastText(page), /تاریخ تحویل باید معتبر/);
+  assert.match(await orderFieldError(page, "due"), /تاریخ تحویل باید معتبر/);
   await addOrder(page, { due: "۱۴۰۵/۱۳/۰۱", price: 100000 }); // ماه ۱۳
   assert.equal(await orderCount(page), before, "ماه نامعتبر ثبت نشد و خطا هم نداد");
   await addOrder(page, { due: "۱۴۰۵/۰۸/۱۰", price: 100000, status: "waiting" });
@@ -142,7 +144,7 @@ test("اعتبارسنجی مبلغ و نام در حالت محلی: ورودی
   await page.fill('#orderForm input[name="price"]', "-5");
   await submit("#orderForm");
   assert.equal(await orderCount(page), orders, "قیمت منفی ذخیره نشد");
-  assert.match(await toastText(page), /قیمت باید عدد صحیح/);
+  assert.match(await orderFieldError(page, "price"), /قیمت باید عدد صحیح/);
   await page.fill('#orderForm input[name="price"]', "1.5");
   await submit("#orderForm");
   assert.equal(await orderCount(page), orders, "قیمت اعشاری ذخیره نشد");

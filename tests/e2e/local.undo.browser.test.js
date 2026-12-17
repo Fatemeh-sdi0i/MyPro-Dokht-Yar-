@@ -167,7 +167,7 @@ test("ثبت سفارش جدید برای مشتری حذف‌شده پذیرف�
   await page.fill('#orderForm input[name="description"]', "آزمون");
   await page.fill('#orderForm input[name="price"]', "100000");
   await page.click('#orderForm button[type="submit"]');
-  await page.waitForFunction(() => document.querySelector("#toast").textContent.includes("این مشتری حذف شده است"), null, { timeout: 5000 });
+  await page.waitForFunction(() => document.querySelector('#orderForm [data-err-for="customer"]').textContent.includes("این مشتری حذف شده است"), null, { timeout: 5000 });
   assert.equal(await page.locator("#ordersBody tr").count(), rowsBefore, "هیچ سفارش جدیدی ثبت نشده است");
 });
 

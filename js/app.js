@@ -1489,6 +1489,7 @@ function openModal(which) {
 
 function closeModal() {
   clearOrderPhotoDrafts();
+  clearOrderFieldErrors();
   $("#modalBackdrop").classList.remove("open");
   $$(".modal").forEach((m) => {
     m.classList.remove("show");
@@ -1515,21 +1516,78 @@ function parseWholeAmount(raw) {
   return Number.isSafeInteger(n) ? n : null;
 }
 
+// خطای هر فیلد زیر خودش نشان داده می‌شود و فرم پر نگه داشته می‌شود تا اطلاعات گم نشود
+function setOrderFieldError(name, message) {
+  const form = $("#orderForm");
+  const input = form.elements[name];
+  const el = form.querySelector(`[data-err-for="${name}"]`);
+  if (el) el.textContent = message || "";
+  if (input) input.setAttribute("aria-invalid", message ? "true" : "false");
+  return null;
+}
+
+function clearOrderFieldErrors() {
+  $$("#orderForm [data-err-for]").forEach((el) => setOrderFieldError(el.dataset.errFor, ""));
+}
+
+function focusOrderField(name) {
+  const input = $("#orderForm").elements[name];
+  if (input) input.focus();
+}
+
+// توصیف فرم بر اساس نوع: متن نمونه‌ی شرح سفارش با نوع (دوخت یا تعمیر) هماهنگ می‌شود
+function syncOrderTypeHint() {
+  const type = $("#orderForm [name=type]").value;
+  $("#orderForm [name=description]").placeholder = type === "repair" ? "مثلاً تعویض زیپ شلوار" : "مثلاً دوخت مانتو";
+}
+
+let orderFormBusy = false; // جلوگیری از ثبت دوباره‌ی همان سفارش با دوبار کلیک
+
 async function submitOrder(e) {
   e.preventDefault();
+  if (orderFormBusy) return;
+  orderFormBusy = true;
+  const btn = $("#orderForm button[type=submit]");
+  btn.disabled = true;
+  try {
+    await saveOrderForm(e);
+  } finally {
+    orderFormBusy = false;
+    btn.disabled = false;
+  }
+}
+
+async function saveOrderForm(e) {
+  clearOrderFieldErrors();
   const d = new FormData(e.target);
   const customerName = String(d.get("customer")).trim();
   const description = String(d.get("description")).trim();
   const type = d.get("type");
   const status = d.get("status");
-  if (!customerName) { toast("نام مشتری را وارد کنید."); return; }
+  // همه‌ی خطاهای فرم یک‌جا نشان داده می‌شوند؛ اولین فیلد خطادار فوکوس می‌گیرد
+  const errors = {};
+  if (!customerName) errors.customer = "نام مشتری را وارد کنید.";
+  if (!description) errors.description = "شرح سفارش را وارد کنید.";
   const price = parseWholeAmount(d.get("price"));
-  if (price === null) { toast("قیمت باید عدد صحیح و بدون اعشار باشد."); return; }
+  if (price === null) errors.price = "قیمت باید عدد صحیح و بدون اعشار باشد.";
+  const dueRaw = String(d.get("due") || "").trim();
+  let dueIso = null; // تاریخ میلادی ISO؛ خالی یعنی «تعیین نشده» (فقط حالت محلی)
+  if (REMOTE) {
+    dueIso = formDateToIso(d.get("due"));
+    if (dueIso === undefined) errors.due = "تاریخ تحویل باید به شکل ۱۴۰۵/۰۹/۲۰ باشد.";
+  } else if (dueRaw) {
+    dueIso = Jalali.jalaliStringToISO(dueRaw);
+    if (!dueIso) errors.due = "تاریخ تحویل باید معتبر و به شکل ۱۴۰۵/۰۹/۲۰ باشد.";
+  }
+  const errorNames = Object.keys(errors);
+  if (errorNames.length) {
+    errorNames.forEach((name) => setOrderFieldError(name, errors[name]));
+    focusOrderField(errorNames[0]);
+    return;
+  }
   if (!REMOTE && migrationBlocked()) return refuseMigration();
 
   if (REMOTE) {
-    const dueIso = formDateToIso(d.get("due"));
-    if (dueIso === undefined) { toast("تاریخ تحویل باید به شکل ۱۴۰۵/۰۹/۲۰ باشد."); return; }
     const ok = await run(async () => {
       const found = state.customers.find((c) => c.name === customerName);
       let queued = false;
@@ -1548,17 +1606,11 @@ async function submitOrder(e) {
   }
 
   // تاریخ تحویل محلی باید تاریخ شمسی معتبر باشد؛ خالی یعنی «تعیین نشده»
-  const dueRaw = String(d.get("due") || "").trim();
-  let dueText = "تعیین نشده";
-  if (dueRaw) {
-    const dueIso = Jalali.jalaliStringToISO(dueRaw);
-    if (!dueIso) { toast("تاریخ تحویل باید معتبر و به شکل ۱۴۰۵/۰۹/۲۰ باشد."); return; }
-    dueText = toFaDigits(Jalali.isoToJalaliString(dueIso));
-  }
+  const dueText = dueIso ? toFaDigits(Jalali.isoToJalaliString(dueIso)) : "تعیین نشده";
 
   // نام فقط برای یافتن مشتری در لحظه‌ی ثبت است؛ سفارش به شناسه‌ی او وصل می‌شود
   const link = CustomerLink.resolveCustomerForOrder(state, customerName, () => Sync.uuid());
-  if (link.error) { toast(link.error); return; }
+  if (link.error) { setOrderFieldError("customer", link.error); focusOrderField("customer"); return; }
   let orderUid;
   try { orderUid = newOrderUid(); } catch (err) { toast(err.message); return; }
   const order = {
@@ -2218,6 +2270,7 @@ function bindEvents() {
     b.addEventListener("click", () => {
       openModal("order");
       $("#orderForm [name=type]").value = b.dataset.newOrder;
+      syncOrderTypeHint();
     })
   );
 
@@ -2230,6 +2283,10 @@ function bindEvents() {
   });
 
   $("#orderForm").addEventListener("submit", submitOrder);
+  $("#orderForm [name=type]").addEventListener("change", syncOrderTypeHint);
+  $("#orderForm").addEventListener("input", (e) => {
+    if (e.target.name) setOrderFieldError(e.target.name, "");
+  });
   $("#orderPhotoInput").addEventListener("change", (e) => addOrderPhotos(e.target.files));
   $("#orderPhotoGrid").addEventListener("click", (e) => {
     const b = e.target.closest("[data-remove-photo]");
