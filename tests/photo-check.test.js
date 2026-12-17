@@ -544,7 +544,7 @@ test("وصل به سفارش قدیمی: اگر refs شکست بخورد، رد�
   const order = state.orders.find((o) => o.id === LEG);
   assert.ok(OP.isUid(order.orderUid), "uid ماند؛ بدون عکس و بی‌ضرر");
   const m = await OP.readModel({ LocalStore: LS, PhotoStore: PS });
-  assert.equal(OP.photoCount(m, order.orderUid), null, "هیچ عکسی به این سفارش وصل نشده است");
+  assert.equal(OP.photoCount(m, order.orderUid), 0, "سفارش معتبر ثبت‌شده که هیچ عکسی ندارد: شمارش صفر است (R3b)");
 });
 
 // ممیزی (R4): هم‌پوشانی. یک شناسه‌ی عکس نباید در دو ارجاع (بین سفارش‌ها یا داخل یک سفارش) باشد.

@@ -273,6 +273,16 @@
   async function readModel({ LocalStore, PhotoStore }) {
     try {
       return await LocalStore.runExclusive(async (tx) => {
+        // state خوانده‌شده باید JSON معتبر با آرایه‌ی orders باشد (R3b)؛ وگرنه فهرست سفارش‌ها معتبر نیست
+        // و نباید از آن «صفر عکس» ساخت.
+        const st = await tx.state();
+        if (st && st.text !== null) {
+          let parsed = null;
+          try { parsed = JSON.parse(st.text); } catch (e) { parsed = null; }
+          if (!parsed || !Array.isArray(parsed.orders)) {
+            return { ok: false, code: "state_unreadable", orders: {}, orphanIds: [] };
+          }
+        }
         const s = await scanLocked(tx, PhotoStore);
         const orders = {};
         for (const uid of Object.keys(s.orderReasons)) {
@@ -282,6 +292,11 @@
           const ok = !bad && reasons.size === 0;
           orders[uid] = { state: ok ? "ok" : "invalid", count: ok ? mine.length : null, reasons: [...reasons].sort() };
         }
+        // سفارش ثبت‌شده‌ی معتبر که هیچ ارجاعی ندارد: هیچ عکسی ندارد و شمارش آن صفر است (R3b)
+        for (const uid of s.committed) {
+          if (!isUid(uid) || Object.prototype.hasOwnProperty.call(orders, uid)) continue;
+          orders[uid] = { state: "ok", count: 0, reasons: [] };
+        }
         return { ok: true, orders, orphanIds: s.orphans.map((o) => ({ id: o.id, v: o.v, ownerUid: o.ownerUid })) };
       });
     } catch (err) {
@@ -289,7 +304,9 @@
     }
   }
 
-  // شمارش عکس‌های یک سفارش فقط از مدل معتبر؛ null یعنی «نامعلوم یا نامعتبر»
+  // شمارش عکس‌های یک سفارش فقط از مدل معتبر.
+  // عدد صفر یعنی سفارش ثبت‌شده‌ی معتبر بدون عکس؛ null یعنی مدل ناموفق، uid نامعتبر،
+  // سفارشی که در state ثبت نشده، یا سفارشی که ارجاع/ردیف نامعتبر دارد (شمارش قابل اتکا نیست).
   function photoCount(model, orderUid) {
     if (!model || !model.ok || !isUid(orderUid)) return null;
     const o = model.orders[orderUid];
