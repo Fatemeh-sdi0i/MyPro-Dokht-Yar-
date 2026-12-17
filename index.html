@@ -52,6 +52,7 @@
         <article class="stat-card navy"><span class="stat-icon">✂</span><label>در حال دوخت</label><strong id="statProgress">۰</strong><small>↑ ۳٪ نسبت به ماه قبل</small></article>
         <article class="stat-card cream"><span class="stat-icon">⌛</span><label>در انتظار شروع</label><strong id="statWaiting">۰</strong><small>↑ ۶٪ نسبت به ماه قبل</small></article>
       </div>
+      <p class="outstanding-line" id="outstandingLine" hidden></p>
       <div class="dashboard-grid">
         <section class="panel performance">
           <div class="panel-heading"><h2>↗ عملکرد ماهانه</h2><select id="monthlyRange" aria-label="بازه‌ی نمودار"><option value="year">امسال</option><option value="half">شش ماه اخیر</option></select></div>
@@ -383,7 +384,7 @@
 <div class="modal-backdrop" id="modalBackdrop">
   <form class="modal" id="orderForm" novalidate>
     <button type="button" class="modal-close" data-close>×</button><p class="eyebrow">اطلاعات سفارش</p><h2 id="orderFormTitle">ثبت سفارش جدید</h2>
-    <div class="form-grid"><label>نام مشتری<input name="customer" required aria-describedby="orderErr-customer" placeholder="مثلاً مریم احمدی"><small class="field-err" id="orderErr-customer" data-err-for="customer" role="alert"></small></label><label>نوع سفارش<select name="type"><option value="sewing">دوخت لباس</option><option value="repair">تعمیرات</option></select></label><label>شرح سفارش<input name="description" required aria-describedby="orderErr-description" placeholder="مثلاً دوخت مانتو"><small class="field-err" id="orderErr-description" data-err-for="description" role="alert"></small></label><label>تاریخ تحویل<input name="due" type="text" inputmode="numeric" aria-describedby="orderErr-due" placeholder="۱۴۰۵/۰۹/۲۰"><small class="field-err" id="orderErr-due" data-err-for="due" role="alert"></small></label><label>مبلغ کل (تومان)<input name="price" type="number" min="0" inputmode="numeric" aria-describedby="orderErr-price" placeholder="۰"><small class="field-err" id="orderErr-price" data-err-for="price" role="alert"></small></label><label id="orderStatusField">وضعیت<select name="status"><option value="waiting">در انتظار شروع</option><option value="progress">در حال دوخت</option><option value="ready">آماده تحویل</option><option value="delivered">تحویل شده</option></select></label></div>
+    <div class="form-grid"><label>نام مشتری<input name="customer" required aria-describedby="orderErr-customer" placeholder="مثلاً مریم احمدی"><small class="field-err" id="orderErr-customer" data-err-for="customer" role="alert"></small></label><label>نوع سفارش<select name="type"><option value="sewing">دوخت لباس</option><option value="repair">تعمیرات</option></select></label><label>شرح سفارش<input name="description" required aria-describedby="orderErr-description" placeholder="مثلاً دوخت مانتو"><small class="field-err" id="orderErr-description" data-err-for="description" role="alert"></small></label><label>تاریخ تحویل<input name="due" type="text" inputmode="numeric" aria-describedby="orderErr-due" placeholder="۱۴۰۵/۰۹/۲۰"><small class="field-err" id="orderErr-due" data-err-for="due" role="alert"></small></label><label>مبلغ کل (تومان)<input name="price" type="number" min="0" inputmode="numeric" aria-describedby="orderErr-price" placeholder="۰"><small class="field-err" id="orderErr-price" data-err-for="price" role="alert"></small></label><label id="orderDepositField">بیعانه (تومان، اختیاری)<input name="deposit" type="text" inputmode="numeric" aria-describedby="orderErr-deposit" placeholder="۰"><small class="field-err" id="orderErr-deposit" data-err-for="deposit" role="alert"></small></label><label id="orderStatusField">وضعیت<select name="status"><option value="waiting">در انتظار شروع</option><option value="progress">در حال دوخت</option><option value="ready">آماده تحویل</option><option value="delivered">تحویل شده</option></select></label></div>
     <section class="measure-field" id="orderMeasureField" aria-labelledby="orderMeasureTitle" hidden>
       <div class="photo-head"><h3 id="orderMeasureTitle">اندازه‌ها (سانتی‌متر، اختیاری)</h3></div>
       <div class="form-grid" id="orderMeasureInputs"><label>دورسینه<input name="m_bust" type="text" inputmode="decimal" aria-describedby="orderErr-m_bust" placeholder="مثلاً ۹۰"><small class="field-err" id="orderErr-m_bust" data-err-for="m_bust" role="alert"></small></label><label>دور کمر<input name="m_waist" type="text" inputmode="decimal" aria-describedby="orderErr-m_waist" placeholder="مثلاً ۷۰"><small class="field-err" id="orderErr-m_waist" data-err-for="m_waist" role="alert"></small></label><label>دور باسن<input name="m_hip" type="text" inputmode="decimal" aria-describedby="orderErr-m_hip" placeholder="مثلاً ۹۵"><small class="field-err" id="orderErr-m_hip" data-err-for="m_hip" role="alert"></small></label><label>قد لباس<input name="m_length" type="text" inputmode="decimal" aria-describedby="orderErr-m_length" placeholder="مثلاً ۱۱۰"><small class="field-err" id="orderErr-m_length" data-err-for="m_length" role="alert"></small></label></div>
@@ -397,6 +398,16 @@
       <p class="photo-msg" id="orderPhotoMsg" role="status" aria-live="polite" data-error="false"></p>
     </section>
     <button class="primary-btn full" id="orderSubmitBtn" type="submit">ثبت سفارش</button>
+  </form>
+  <form class="modal" id="paymentForm" novalidate>
+    <button type="button" class="modal-close" data-close>×</button><p class="eyebrow">پرداخت سفارش</p><h2 id="paymentTitle">ثبت پرداخت</h2>
+    <p class="field-note" id="paymentBalance"></p>
+    <div class="form-grid">
+      <label>مبلغ پرداخت (تومان)<input name="amount" type="text" inputmode="numeric" aria-describedby="payErr-amount" placeholder="مثلاً ۲۰۰۰۰۰۰"><small class="field-err" id="payErr-amount" data-err-for="amount" role="alert"></small></label>
+      <label>تاریخ پرداخت<input name="date" type="text" inputmode="numeric" aria-describedby="payErr-date" placeholder="۱۴۰۵/۰۹/۲۰"><small class="field-err" id="payErr-date" data-err-for="date" role="alert"></small></label>
+      <label class="span-2">یادداشت (اختیاری)<input name="note" type="text" maxlength="80" aria-describedby="payErr-note" placeholder="مثلاً پرداخت نقدی"><small class="field-err" id="payErr-note" data-err-for="note" role="alert"></small></label>
+    </div>
+    <button class="primary-btn full" id="paymentSubmitBtn" type="submit">ثبت پرداخت</button>
   </form>
   <form class="modal" id="customerForm">
     <button type="button" class="modal-close" data-close>×</button><p class="eyebrow">دفتر مشتریان</p><h2>افزودن مشتری جدید</h2>
@@ -440,6 +451,7 @@
 <script src="js/image-prep.js"></script>
 <script src="js/order-photos.js"></script>
 <script src="js/order-measures.js"></script>
+<script src="js/order-payments.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

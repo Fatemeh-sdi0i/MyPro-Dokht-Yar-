@@ -571,6 +571,7 @@ function renderAttention() {
 }
 
 function renderDashboard() {
+  renderOutstanding();
   renderAttention();
   renderMonthlyChart();
   $("#statDelivered").textContent = toFaDigits(countByStatus("delivered"));
@@ -627,6 +628,16 @@ function focusOrderRow(key) {
   setTimeout(() => row.classList.remove("row-focus"), 2500);
 }
 
+// جمع مانده‌ی حساب مشتریان در یک خط؛ فقط وقتی بدهی هست
+function renderOutstanding() {
+  const line = $("#outstandingLine");
+  if (!line) return;
+  const owing = REMOTE ? [] : liveOrders().filter((o) => OrderPayments.balance(o) > 0);
+  const total = owing.reduce((sum, o) => sum + OrderPayments.balance(o), 0);
+  line.hidden = owing.length === 0;
+  line.textContent = `مانده‌ی حساب مشتریان: ${formatMoney(total)} تومان در ${toFaDigits(owing.length)} سفارش`;
+}
+
 function renderOrders() {
   const todayIsoStr = DueStatus.todayIso();
   const q = ($("#orderSearch")?.value || "").trim().toLowerCase();
@@ -654,7 +665,7 @@ function renderOrders() {
           <td>${esc(o.customer)}</td>
           <td>${esc(o.created)}</td>
           <td>${esc(o.due)}${urgBadge}</td>
-          <td><span class="status ${o.status}">${ORDER_STATUS[o.status]}</span></td>
+          <td><span class="status ${o.status}">${ORDER_STATUS[o.status]}</span>${orderPayLineHtml(o)}</td>
           <td><button class="dots" title="نمایش جزئیات سفارش" aria-label="نمایش جزئیات سفارش" data-order-detail="${esc(orderKey(o))}">•••</button>${isOrderLocked(o)
             ? ' <span class="muted" title="تا بازگردانی مشتری قابل ویرایش نیست">مشتری حذف شده</span>'
             : ` <button class="chip" data-delete-order="${esc(orderKey(o))}">حذف</button>`}</td>
@@ -770,7 +781,7 @@ function measuresCardHtml(measures) {
   const rows = OrderMeasures.present(measures);
   const body = rows.length
     ? `<dl class="od-measures">${rows.map((r) => `<div><dt>${esc(r.label)}</dt><dd>${toFaDigits(String(r.value))}</dd></div>`).join("")}</dl>`
-    : '<p class="od-hint">هنوز اندازه‌ای ثبت نشده است.</p>';
+    : '<p class="od-muted">هنوز اندازه‌ای ثبت نشده است.</p>';
   return `<section class="panel od-card"><h2 class="od-h">اندازه‌ها (سانتی‌متر)</h2>${body}</section>`;
 }
 
@@ -793,6 +804,7 @@ function renderOrderDetail() {
   const typeLabel = esc(ORDER_TYPE[o.type] ?? "—");
   const locked = isOrderLocked(o);
   const measureCard = !REMOTE && o.type === "sewing" ? measuresCardHtml(o.measures) : "";
+  const paymentCard = REMOTE ? "" : paymentCardHtml(o, locked);
   const editCard = REMOTE ? "" : `<section class="panel od-card">
         <h2 class="od-h">ویرایش سفارش</h2>
         ${locked
@@ -827,6 +839,7 @@ function renderOrderDetail() {
         <p class="od-desc">${esc(o.desc) || "توضیحی ثبت نشده است."}</p>
       </section>
       ${measureCard}
+      ${paymentCard}
       ${orderPhotoCardHtml(o.orderUid)}
     </div>
     <aside class="od-side">
@@ -1496,7 +1509,7 @@ async function resetData() {
 
 /* ---------- مودال‌ها ---------- */
 
-const MODALS = { order: "orderForm", customer: "customerForm", staff: "staffForm", tx: "txForm" };
+const MODALS = { order: "orderForm", payment: "paymentForm", customer: "customerForm", staff: "staffForm", tx: "txForm" };
 
 function openModal(which) {
   $("#modalBackdrop").classList.add("open");
@@ -1508,7 +1521,9 @@ function openModal(which) {
 function closeModal() {
   clearOrderPhotoDrafts();
   clearOrderFieldErrors();
+  clearPayErrors();
   setOrderFormMode(null);
+  paymentOrderUid = null;
   $("#modalBackdrop").classList.remove("open");
   $$(".modal").forEach((m) => {
     m.classList.remove("show");
@@ -1587,6 +1602,7 @@ function setOrderFormMode(order) {
   $("#orderSubmitBtn").textContent = editing ? "ذخیره تغییرات" : "ثبت سفارش";
   $("#orderStatusField").hidden = editing;
   $("#orderPhotoField").hidden = editing || !orderPhotosEnabled();
+  $("#orderDepositField").hidden = editing || REMOTE; // بیعانه فقط هنگام ثبت جدید؛ بعدش از «ثبت پرداخت» ثبت می‌شود
 }
 
 // پر کردن فرم با داده‌ی سفارش موجود؛ همان فرم ثبت استفاده می‌شود
@@ -1647,6 +1663,15 @@ async function saveOrderForm(e) {
     dueIso = Jalali.jalaliStringToISO(dueRaw);
     if (!dueIso) errors.due = "تاریخ تحویل باید معتبر و به شکل ۱۴۰۵/۰۹/۲۰ باشد.";
   }
+  let deposit = 0;
+  if (!REMOTE && !orderFormEditUid) {
+    const dep = OrderPayments.parseDeposit(d.get("deposit"));
+    if (dep.error) errors.deposit = dep.error;
+    else {
+      deposit = dep.value;
+      if (price !== null && deposit > price) errors.deposit = "بیعانه نمی‌تواند از مبلغ کل بیشتر باشد.";
+    }
+  }
   let measures = {};
   if (!REMOTE && type === "sewing") {
     const parsed = OrderMeasures.fromInputs((name) => d.get(name));
@@ -1702,6 +1727,7 @@ async function saveOrderForm(e) {
     price,
   };
   if (type === "sewing" && OrderMeasures.hasAny(measures)) order.measures = measures;
+  if (deposit > 0) order.payments = [OrderPayments.makePayment(order, { amount: deposit, date: todayJalaliText(), note: "بیعانه" })];
   // بدون عکس و بدون بخش عکس (اسکریپت‌ها نیامده‌اند): رفتار قبلی؛ در غیر این صورت بررسی عکس باقی‌مانده هم انجام می‌شود
   if (orderPhotoDrafts.length === 0 && !orderPhotosEnabled()) {
     state.orders.unshift(order);
@@ -1725,6 +1751,8 @@ async function saveOrderEdit({ customerName, description, type, price, dueIso, m
     return;
   }
   if (isOrderLocked(order)) { toast("مشتری این سفارش حذف شده است؛ ابتدا او را بازگردانید."); return; }
+  const priceCheck = OrderPayments.checkPrice(order, price);
+  if (priceCheck.error) { setOrderFieldError("price", priceCheck.error); focusOrderField("price"); return; }
 
   const customersBefore = state.customers.slice(); // resolver ممکن است مشتری تازه اضافه کند
   const link = CustomerLink.resolveCustomerForOrder(state, customerName, () => Sync.uuid());
@@ -1759,6 +1787,137 @@ async function saveOrderEdit({ customerName, description, type, price, dueIso, m
   renderDashboard();
   renderOrderDetail();
   toast("تغییرات سفارش ذخیره شد.");
+}
+
+/* ---------- پرداخت‌های سفارش (حالت محلی) ---------- */
+let paymentOrderUid = null;
+let paymentBusy = false;
+
+function setPayFieldError(name, message) {
+  const form = $("#paymentForm");
+  const el = form.querySelector(`[data-err-for="${name}"]`);
+  if (el) el.textContent = message || "";
+  const input = form.elements[name];
+  if (input) input.setAttribute("aria-invalid", message ? "true" : "false");
+}
+
+function clearPayErrors() {
+  $$("#paymentForm [data-err-for]").forEach((el) => setPayFieldError(el.dataset.errFor, ""));
+}
+
+function openPaymentForm(o) {
+  if (REMOTE || !o) return;
+  if (isOrderLocked(o)) { toast("مشتری این سفارش حذف شده است؛ ابتدا او را بازگردانید."); return; }
+  if (migrationBlocked()) return refuseMigration();
+  if (OrderPayments.balance(o) <= 0) { toast("این سفارش تسویه شده است؛ پرداخت دیگری لازم نیست."); return; }
+  const f = $("#paymentForm");
+  f.reset();
+  clearPayErrors();
+  paymentOrderUid = o.orderUid;
+  $("#paymentTitle").textContent = `ثبت پرداخت برای سفارش ${o.id}`;
+  $("#paymentBalance").textContent = `مانده‌ی حساب: ${formatMoney(OrderPayments.balance(o))} تومان`;
+  f.elements.date.value = todayJalaliText();
+  openModal("payment");
+}
+
+async function submitPayment(e) {
+  e.preventDefault();
+  if (paymentBusy) return;
+  paymentBusy = true;
+  const btn = $("#paymentSubmitBtn");
+  btn.disabled = true;
+  try {
+    await savePayment(e);
+  } finally {
+    paymentBusy = false;
+    btn.disabled = false;
+  }
+}
+
+// ثبت پرداخت: فقط به همان سفارش اضافه می‌شود؛ اگر ذخیره ناموفق باشد، فهرست پرداخت‌ها به حالت قبل برمی‌گردد و فرم باز می‌ماند
+async function savePayment(e) {
+  clearPayErrors();
+  const d = new FormData(e.target);
+  const order = orderByUid(paymentOrderUid);
+  if (!order || order.deletedAt) {
+    toast("این سفارش پیدا نشد یا حذف شده است.");
+    closeModal();
+    return;
+  }
+  if (isOrderLocked(order)) { toast("مشتری این سفارش حذف شده است؛ ابتدا او را بازگردانید."); return; }
+  if (migrationBlocked()) return refuseMigration();
+
+  const errors = {};
+  const amount = OrderPayments.parseAmount(d.get("amount"));
+  if (amount.error) errors.amount = amount.error;
+  else {
+    const fits = OrderPayments.checkNewPayment(order, amount.value);
+    if (fits.error) errors.amount = fits.error;
+  }
+  const dateRaw = String(d.get("date") || "").trim();
+  let dateText = "";
+  if (!dateRaw) errors.date = "تاریخ پرداخت را وارد کنید.";
+  else {
+    const iso = Jalali.jalaliStringToISO(dateRaw);
+    if (!iso) errors.date = "تاریخ پرداخت باید معتبر و به شکل ۱۴۰۵/۰۹/۲۰ باشد.";
+    else dateText = toFaDigits(Jalali.isoToJalaliString(iso));
+  }
+  const note = OrderPayments.parseNote(d.get("note"));
+  if (note.error) errors.note = note.error;
+
+  const names = Object.keys(errors);
+  if (names.length) {
+    names.forEach((n) => setPayFieldError(n, errors[n]));
+    const input = $("#paymentForm").elements[names[0]];
+    if (input) input.focus();
+    return;
+  }
+
+  const hadField = Object.prototype.hasOwnProperty.call(order, "payments");
+  const before = hadField ? order.payments.slice() : null;
+  const payment = OrderPayments.makePayment(order, { amount: amount.value, date: dateText, note: note.value });
+  order.payments = [...OrderPayments.payments(order), payment];
+  if (!(await persist())) {
+    if (hadField) order.payments = before;
+    else delete order.payments;
+    return; // فرم با همه‌ی مقدارها باز می‌ماند
+  }
+  closeModal();
+  renderOrderDetail();
+  renderOrders();
+  renderDashboard();
+  toast(`پرداخت ${formatMoney(amount.value)} تومان ثبت شد.`);
+}
+
+function paymentCardHtml(o, locked) {
+  const list = OrderPayments.payments(o);
+  const st = OrderPayments.statusOf(o);
+  const left = OrderPayments.balance(o);
+  const rows = list.length
+    ? `<ul class="pay-list">${list.map((p) => `<li><div><b>${formatMoney(p.amount)} <i>تومان</i></b><small>${esc(p.date || "")}${p.note ? " · " + esc(p.note) : ""}</small></div></li>`).join("")}</ul>`
+    : '<p class="od-muted">هنوز پرداختی ثبت نشده است.</p>';
+  const action = locked ? "" : (left > 0
+    ? '<button class="primary-btn od-pay" type="button" data-od-pay>ثبت پرداخت</button>'
+    : '<p class="od-muted">این سفارش تسویه شده است.</p>');
+  return `<section class="panel od-card">
+        <h2 class="od-h">پرداخت‌ها</h2>
+        <span class="pay-badge ${st}">${OrderPayments.STATUS_LABEL[st]}</span>
+        <dl class="pay-sum" style="margin-top:12px">
+          <div><dt>مبلغ کل</dt><dd>${formatMoney(OrderPayments.price(o))}</dd></div>
+          <div><dt>پرداخت‌شده</dt><dd>${formatMoney(OrderPayments.paidTotal(o))}</dd></div>
+          <div><dt>مانده</dt><dd>${formatMoney(left)}</dd></div>
+        </dl>
+        ${rows}
+        ${action}
+      </section>`;
+}
+
+// خط کوتاه وضعیت پرداخت در فهرست سفارش‌ها (فقط حالت محلی)
+function orderPayLineHtml(o) {
+  if (REMOTE) return "";
+  const st = OrderPayments.statusOf(o);
+  const left = OrderPayments.balance(o);
+  return `<span class="pay-line ${st}">${OrderPayments.STATUS_LABEL[st]}${left > 0 ? " · مانده " + formatMoney(left) : ""}</span>`;
 }
 
 /* ---------- عکس‌های فرم سفارش (PR C، فقط حالت محلی) ---------- */
@@ -2323,6 +2482,7 @@ function bindEvents() {
     if (e.target.closest("[data-od-back]")) return go("orders");
     if (e.target.closest("[data-od-status]") && state.detailKey) changeOrderStatus(state.detailKey);
     if (e.target.closest("[data-od-edit]")) openOrderEdit(findOrderByKey(state.detailKey));
+    if (e.target.closest("[data-od-pay]")) openPaymentForm(findOrderByKey(state.detailKey));
   });
 
   $("#customersBody").addEventListener("click", (e) => {
@@ -2413,6 +2573,10 @@ function bindEvents() {
     if (e.target.name) setOrderFieldError(e.target.name, "");
   });
   $("#orderPhotoInput").addEventListener("change", (e) => addOrderPhotos(e.target.files));
+  $("#paymentForm").addEventListener("submit", submitPayment);
+  $("#paymentForm").addEventListener("input", (e) => {
+    if (e.target.name) setPayFieldError(e.target.name, "");
+  });
   $("#orderPhotoGrid").addEventListener("click", (e) => {
     const b = e.target.closest("[data-remove-photo]");
     if (b) removeOrderPhoto(b.dataset.removePhoto);
