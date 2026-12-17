@@ -1,0 +1,146 @@
+// آزمون‌های واحد گزارش مالی (js/finance-report.js). داده‌ی نمونه است.
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const F = require("../js/finance-report.js");
+const J = require("../js/jalali.js");
+
+const SEP = F.monthRange(1405, 9); // آذر ۱۴۰۵ (۱۴۰۵/۰۹)
+
+test("بازه‌ی ماه شمسی از اولین تا آخرین روز همان ماه است", () => {
+  assert.equal(SEP.start, "2026-11-22");
+  assert.equal(SEP.end, "2026-12-21");
+  assert.equal(SEP.label, "آذر 1405");
+});
+
+test("طول ماه‌ها از تقویم گرفته می‌شود؛ اسفند ۱۴۰۵ آخرینش ۲۹ است (سال کبیسه نیست)", () => {
+  const esf = F.monthRange(1405, 12);
+  assert.equal(esf.end, J.jalaliStringToISO("1405/12/29"));
+  assert.equal(J.jalaliStringToISO("1405/12/30"), null);
+  const far = F.monthRange(1405, 1);
+  assert.equal(far.end, J.jalaliStringToISO("1405/01/31"));
+});
+
+test("ماه‌های ۳۰ و ۳۱ روزه درست پایان می‌یابند", () => {
+  assert.equal(F.monthRange(1405, 7).end, J.jalaliStringToISO("1405/07/30"));
+  assert.equal(F.monthRange(1405, 6).end, J.jalaliStringToISO("1405/06/31"));
+});
+
+test("بازه‌ی دلخواه: هر دو تاریخ شامل‌اند، ارقام فارسی پذیرفته می‌شوند و ترتیب باید درست باشد", () => {
+  const r = F.customRange("۱۴۰۵/۰۹/۰۱", "۱۴۰۵/۰۹/۱۵");
+  assert.equal(r.start, J.jalaliStringToISO("1405/09/01"));
+  assert.equal(r.end, J.jalaliStringToISO("1405/09/15"));
+  assert.ok(F.customRange("1405/09/15", "1405/09/01").error);
+  assert.ok(F.customRange("", "1405/09/01").error);
+  assert.ok(F.customRange("1405/09/01", "1405/13/01").error);
+});
+
+test("inRange مرزهای بازه را شامل می‌شود و تاریخ خالی را نمی‌پذیرد", () => {
+  assert.equal(F.inRange(SEP.start, SEP), true);
+  assert.equal(F.inRange(SEP.end, SEP), true);
+  assert.equal(F.inRange(null, SEP), false);
+  assert.equal(F.inRange("2026-12-22", SEP), false);
+});
+
+// وضعیت نمونه: پرداخت باطل، پرداخت خارج بازه، سفارش قدیمی، سفارش حذف‌شده، سفارش بدون تاریخ،
+// دستمزد توافقی و بدون توافق، دستمزد پرداختی داخل و خارج بازه، تراکنش دستی داخل و خارج بازه
+const fixture = () => ({
+  orders: [
+    { id: "A", created: "۱۴۰۵/۰۹/۰۵", price: 1000000,
+      payments: [
+        { id: "p1", amount: 300000, date: "۱۴۰۵/۰۹/۰۶" },
+        { id: "p2", amount: 200000, date: "۱۴۰۵/۰۹/۰۷", voidedAt: "2026-12-05T00:00:00Z" },
+      ],
+      assignments: [{ staffId: 1, wage: 200000 }] },
+    { id: "B", created: "۱۴۰۵/۰۸/۲۸", price: 500000,
+      payments: [{ id: "p3", amount: 500000, date: "۱۴۰۵/۰۹/۰۱" }] },
+    { id: "C", created: "۱۴۰۵/۰۹/۱۰", price: 700000,
+      assignments: [{ staffId: 1, wage: null }, { staffId: 2, wage: 100000 }] },
+    { id: "D", created: "۱۴۰۵/۰۹/۱۲", price: 999, deletedAt: "2026-12-10T00:00:00Z" },
+    { id: "E", created: "تعیین نشده", price: 111 },
+  ],
+  staff: [
+    { id: 1, wagePayments: [
+      { id: "w1", amount: 150000, date: "۱۴۰۵/۰۹/۱۵" },
+      { id: "w2", amount: 50000, date: "۱۴۰۴/۱۲/۰۱" },
+    ] },
+    { id: 2, wagePayments: [] },
+  ],
+  transactions: [
+    { id: 1, kind: "income", amount: 40000, occurred_on: "2026-12-01" },
+    { id: 2, kind: "expense", amount: 30000, occurred_on: "2026-11-21" },
+    { id: 3, kind: "expense", amount: 20000, occurred_on: "2026-12-03" },
+    { id: 4, kind: "expense", amount: 777, occurred_on: "2026-12-03", deletedAt: "x" },
+  ],
+});
+
+test("سفارش‌های ثبت‌شده در بازه: فقط زنده و با تاریخ ثبت داخل بازه", () => {
+  const r = F.build(fixture(), SEP);
+  assert.equal(r.orderCount, 2, "A و C");
+  assert.equal(r.orderTotal, 1700000);
+  assert.equal(r.undatedOrders, 1, "سفارش بدون تاریخ معتبر جداگانه شمرده می‌شود");
+});
+
+test("پرداخت واقعی مشتری: پرداخت باطل‌شده حساب نمی‌شود و تاریخ پرداخت ملاک است", () => {
+  const r = F.build(fixture(), SEP);
+  // A: ۳۰۰٬۰۰۰ (۲۰۰٬۰۰۰ باطل است)؛ B: ۵۰۰٬۰۰۰ با تاریخ پرداخت داخل بازه، با وجود ثبت سفارش قبل از بازه
+  assert.equal(r.paymentsIn, 800000);
+  assert.equal(r.paymentCount, 2);
+});
+
+test("مانده‌ی بدهی مشتری‌ها تا امروز است و به بازه وابسته نیست", () => {
+  const r = F.build(fixture(), SEP);
+  // A: 1000000-300000 = 700000؛ B: 0؛ C: 700000؛ E: 111 (زنده، حتی بدون تاریخ)؛ D حذف‌شده است
+  assert.equal(r.owedNow, 1400111);
+  assert.equal(r.owingCustomers, 3);
+  const other = F.build(fixture(), F.monthRange(1404, 1));
+  assert.equal(other.owedNow, r.owedNow);
+});
+
+test("دستمزد توافق‌شده بازه، بدون توافق شمرده و دستمزد خالی صفر حساب می‌شود", () => {
+  const r = F.build(fixture(), SEP);
+  assert.equal(r.agreedWages, 300000, "۲۰۰٬۰۰۰ از A و ۱۰۰٬۰۰۰ از C");
+  assert.equal(r.unsetWages, 1);
+  assert.equal(r.agreedMargin, 1700000 - 300000);
+});
+
+test("دستمزد پرداخت‌شده فقط داخل بازه و مانده‌ی دستمزد تا امروز", () => {
+  const r = F.build(fixture(), SEP);
+  assert.equal(r.wagesPaid, 150000, "پرداخت ۱۴۰۴/۱۲/۰۱ خارج بازه است");
+  assert.equal(r.wagePaymentCount, 1);
+  assert.equal(r.undatedWagePayments, 0);
+  // همکار ۱: توافق ۲۰۰٬۰۰۰، پرداخت کل ۲۰۰٬۰۰۰ → مانده ۰؛ همکار ۲: توافق ۱۰۰٬۰۰۰ → مانده ۱۰۰٬۰۰۰
+  assert.equal(r.wagesRemainingNow, 100000);
+});
+
+test("تراکنش‌های دستی داخل بازه؛ تراکنش حذف‌شده نادیده گرفته می‌شود", () => {
+  const r = F.build(fixture(), SEP);
+  assert.equal(r.manualIncome, 40000);
+  assert.equal(r.manualExpense, 20000);
+});
+
+test("خالص جریان نقدی = پرداخت مشتری + درآمد دستی − پرداخت دستمزد − هزینه‌ی دستی", () => {
+  const r = F.build(fixture(), SEP);
+  assert.equal(r.cashIn, 840000);
+  assert.equal(r.cashOut, 170000);
+  assert.equal(r.netCash, 670000);
+});
+
+test("داده‌ی قدیمی بدون پرداخت، تخصیص، دستمزد و تراکنش صفر گزارش می‌دهد", () => {
+  const legacy = { orders: [{ id: "1", created: "۱۴۰۵/۰۹/۰۵", price: 400000 }], staff: [{ id: 1 }], transactions: [] };
+  const r = F.build(legacy, SEP);
+  assert.equal(r.orderCount, 1);
+  assert.equal(r.orderTotal, 400000);
+  assert.equal(r.paymentsIn, 0);
+  assert.equal(r.agreedWages, 0);
+  assert.equal(r.wagesPaid, 0);
+  assert.equal(r.netCash, 0);
+  assert.equal(r.owedNow, 400000);
+});
+
+test("بازه‌ی بدون رویداد همه‌ی جمع‌های بازه صفر است", () => {
+  const r = F.build(fixture(), F.monthRange(1399, 1));
+  assert.equal(r.orderCount, 0);
+  assert.equal(r.paymentsIn, 0);
+  assert.equal(r.wagesPaid, 0);
+  assert.equal(r.netCash, 0);
+});
