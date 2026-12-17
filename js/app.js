@@ -766,6 +766,14 @@ async function loadOrderPhotos(uid) {
   }
 }
 
+function measuresCardHtml(measures) {
+  const rows = OrderMeasures.present(measures);
+  const body = rows.length
+    ? `<dl class="od-measures">${rows.map((r) => `<div><dt>${esc(r.label)}</dt><dd>${toFaDigits(String(r.value))}</dd></div>`).join("")}</dl>`
+    : '<p class="od-hint">هنوز اندازه‌ای ثبت نشده است.</p>';
+  return `<section class="panel od-card"><h2 class="od-h">اندازه‌ها (سانتی‌متر)</h2>${body}</section>`;
+}
+
 function renderOrderDetail() {
   const body = $("#orderDetailBody");
   if (!body) return;
@@ -784,6 +792,13 @@ function renderOrderDetail() {
   $("#odTitle").textContent = `سفارش ${o.id}`;
   const typeLabel = esc(ORDER_TYPE[o.type] ?? "—");
   const locked = isOrderLocked(o);
+  const measureCard = !REMOTE && o.type === "sewing" ? measuresCardHtml(o.measures) : "";
+  const editCard = REMOTE ? "" : `<section class="panel od-card">
+        <h2 class="od-h">ویرایش سفارش</h2>
+        ${locked
+          ? '<p class="od-note">مشتری این سفارش حذف شده است؛ تا بازگردانی مشتری، ویرایش ممکن نیست.</p>'
+          : '<button class="secondary-btn od-edit" type="button" data-od-edit>ویرایش اطلاعات و اندازه‌ها</button>'}
+      </section>`;
   body.innerHTML = `
     <header class="od-hero">
       <div class="od-hero-top">
@@ -811,6 +826,7 @@ function renderOrderDetail() {
         <h2 class="od-h">توضیحات سفارش</h2>
         <p class="od-desc">${esc(o.desc) || "توضیحی ثبت نشده است."}</p>
       </section>
+      ${measureCard}
       ${orderPhotoCardHtml(o.orderUid)}
     </div>
     <aside class="od-side">
@@ -818,6 +834,7 @@ function renderOrderDetail() {
         <h2 class="od-h">مشتری</h2>
         <div class="od-customer"><span class="od-avatar">${esc(String(name).charAt(0) || "؟")}</span><div><b>${esc(name)}</b>${phone ? `<small>☎ ${esc(phone)}</small>` : ""}</div></div>
       </section>
+      ${editCard}
       <section class="panel od-card">
         <h2 class="od-h">تغییر وضعیت</h2>
         ${locked
@@ -1484,12 +1501,14 @@ const MODALS = { order: "orderForm", customer: "customerForm", staff: "staffForm
 function openModal(which) {
   $("#modalBackdrop").classList.add("open");
   Object.entries(MODALS).forEach(([k, id]) => $("#" + id).classList.toggle("show", k === which));
+  if (which === "order") syncOrderTypeHint();
   $("#" + MODALS[which] + " input, #" + MODALS[which] + " select")?.focus();
 }
 
 function closeModal() {
   clearOrderPhotoDrafts();
   clearOrderFieldErrors();
+  setOrderFormMode(null);
   $("#modalBackdrop").classList.remove("open");
   $$(".modal").forEach((m) => {
     m.classList.remove("show");
@@ -1539,6 +1558,55 @@ function focusOrderField(name) {
 function syncOrderTypeHint() {
   const type = $("#orderForm [name=type]").value;
   $("#orderForm [name=description]").placeholder = type === "repair" ? "مثلاً تعویض زیپ شلوار" : "مثلاً دوخت مانتو";
+  syncOrderMeasureSection(type);
+}
+
+function orderByUid(uid) {
+  return uid ? state.orders.find((o) => o.orderUid === uid) || null : null;
+}
+
+// اندازه‌ها فقط برای دوخت (حالت محلی) دیده می‌شوند. اگر سفارش تعمیری اندازه‌ی ذخیره‌شده دارد،
+// آن‌ها حذف نمی‌شوند؛ فقط پنهان‌اند و یادداشتی نشان داده می‌شود
+function syncOrderMeasureSection(type) {
+  const stored = orderByUid(orderFormEditUid);
+  const keepsStored = type !== "sewing" && OrderMeasures.hasAny(stored && stored.measures);
+  $("#orderMeasureField").hidden = REMOTE || !(type === "sewing" || keepsStored);
+  $("#orderMeasureInputs").hidden = type !== "sewing";
+  const note = $("#orderMeasureNote");
+  note.hidden = !keepsStored;
+  note.textContent = keepsStored
+    ? "این سفارش تعمیری است؛ اندازه‌های ثبت‌شده‌ی آن حفظ می‌شوند و در تعمیر نمایش داده نمی‌شوند. اگر دوباره دوخت شود، همان اندازه‌ها برمی‌گردند."
+    : "";
+}
+
+// حالت فرم: ثبت جدید (null) یا ویرایش یک سفارش محلی. وضعیت و عکس‌ها در ویرایش دیده نمی‌شوند
+function setOrderFormMode(order) {
+  const editing = Boolean(order);
+  orderFormEditUid = editing ? order.orderUid : null;
+  $("#orderFormTitle").textContent = editing ? `ویرایش سفارش ${order.id}` : "ثبت سفارش جدید";
+  $("#orderSubmitBtn").textContent = editing ? "ذخیره تغییرات" : "ثبت سفارش";
+  $("#orderStatusField").hidden = editing;
+  $("#orderPhotoField").hidden = editing || !orderPhotosEnabled();
+}
+
+// پر کردن فرم با داده‌ی سفارش موجود؛ همان فرم ثبت استفاده می‌شود
+function openOrderEdit(o) {
+  if (REMOTE || !o) return;
+  if (isOrderLocked(o)) { toast("مشتری این سفارش حذف شده است؛ ابتدا او را بازگردانید."); return; }
+  if (migrationBlocked()) return refuseMigration();
+  const f = $("#orderForm");
+  f.reset();
+  setOrderFormMode(o);
+  f.elements.customer.value = o.customer || "";
+  f.elements.type.value = o.type === "repair" ? "repair" : "sewing";
+  f.elements.description.value = o.desc || "";
+  f.elements.due.value = o.due && o.due !== "تعیین نشده" ? o.due : "";
+  f.elements.price.value = o.price ?? "";
+  OrderMeasures.FIELDS.forEach((fd) => {
+    const v = o.measures && o.measures[fd.key];
+    f.elements[fd.input].value = typeof v === "number" ? toFaDigits(String(v)) : "";
+  });
+  openModal("order");
 }
 
 let orderFormBusy = false; // جلوگیری از ثبت دوباره‌ی همان سفارش با دوبار کلیک
@@ -1579,6 +1647,12 @@ async function saveOrderForm(e) {
     dueIso = Jalali.jalaliStringToISO(dueRaw);
     if (!dueIso) errors.due = "تاریخ تحویل باید معتبر و به شکل ۱۴۰۵/۰۹/۲۰ باشد.";
   }
+  let measures = {};
+  if (!REMOTE && type === "sewing") {
+    const parsed = OrderMeasures.fromInputs((name) => d.get(name));
+    Object.assign(errors, parsed.errors);
+    measures = parsed.values;
+  }
   const errorNames = Object.keys(errors);
   if (errorNames.length) {
     errorNames.forEach((name) => setOrderFieldError(name, errors[name]));
@@ -1605,6 +1679,8 @@ async function saveOrderForm(e) {
     return;
   }
 
+  if (orderFormEditUid) return saveOrderEdit({ customerName, description, type, price, dueIso, measures });
+
   // تاریخ تحویل محلی باید تاریخ شمسی معتبر باشد؛ خالی یعنی «تعیین نشده»
   const dueText = dueIso ? toFaDigits(Jalali.isoToJalaliString(dueIso)) : "تعیین نشده";
 
@@ -1625,6 +1701,7 @@ async function saveOrderForm(e) {
     status,
     price,
   };
+  if (type === "sewing" && OrderMeasures.hasAny(measures)) order.measures = measures;
   // بدون عکس و بدون بخش عکس (اسکریپت‌ها نیامده‌اند): رفتار قبلی؛ در غیر این صورت بررسی عکس باقی‌مانده هم انجام می‌شود
   if (orderPhotoDrafts.length === 0 && !orderPhotosEnabled()) {
     state.orders.unshift(order);
@@ -1638,6 +1715,52 @@ async function saveOrderForm(e) {
   return submitOrderWithPhotos(order);
 }
 
+// ویرایش سفارش محلی: id و orderUid ثابت‌اند؛ وضعیت، عکس‌ها و تاریخ ثبت دست‌نخورده می‌مانند.
+// اگر ذخیره ناموفق باشد، سفارش و مشتری تازه‌ساخته‌شده به حالت قبل برمی‌گردند و فرم باز می‌ماند.
+async function saveOrderEdit({ customerName, description, type, price, dueIso, measures }) {
+  const order = orderByUid(orderFormEditUid);
+  if (!order || order.deletedAt) {
+    toast("این سفارش پیدا نشد یا حذف شده است.");
+    closeModal();
+    return;
+  }
+  if (isOrderLocked(order)) { toast("مشتری این سفارش حذف شده است؛ ابتدا او را بازگردانید."); return; }
+
+  const customersBefore = state.customers.slice(); // resolver ممکن است مشتری تازه اضافه کند
+  const link = CustomerLink.resolveCustomerForOrder(state, customerName, () => Sync.uuid());
+  if (link.error) {
+    state.customers = customersBefore;
+    setOrderFieldError("customer", link.error);
+    focusOrderField("customer");
+    return;
+  }
+
+  const before = JSON.parse(JSON.stringify(order));
+  order.customerId = link.customer.id;
+  order.customer = link.customer.name;
+  order.type = type;
+  order.desc = description;
+  order.due = dueIso ? toFaDigits(Jalali.isoToJalaliString(dueIso)) : "تعیین نشده";
+  order.price = price;
+  if (type === "sewing") {
+    if (OrderMeasures.hasAny(measures)) order.measures = measures;
+    else delete order.measures; // همه‌ی اندازه‌ها در فرم خالی شده‌اند؛ این نتیجه‌ی تصمیم صریح کاربر است
+  } // تعمیر: اندازه‌های ذخیره‌شده دست‌نخورده می‌مانند
+
+  if (!(await persist())) {
+    Object.keys(order).forEach((k) => { delete order[k]; });
+    Object.assign(order, before);
+    state.customers = customersBefore;
+    return; // فرم با همه‌ی مقدارها باز می‌ماند
+  }
+  closeModal();
+  renderOrders();
+  renderCustomers();
+  renderDashboard();
+  renderOrderDetail();
+  toast("تغییرات سفارش ذخیره شد.");
+}
+
 /* ---------- عکس‌های فرم سفارش (PR C، فقط حالت محلی) ---------- */
 const ORDER_PHOTO_MAX = 5;
 let orderPhotoDrafts = []; // {key, bytes, url}: هنوز ذخیره نشده‌اند
@@ -1645,6 +1768,7 @@ let orderPhotoBusy = 0; // پردازش‌های در حال اجرا؛ هر ک�
 let orderPhotoSession = 0; // با هر بستن فرم بالا می‌رود تا نتیجه‌ی پردازش‌های دیرهنگام دور ریخته شود
 let orderPhotoSeq = 0;
 let orderSubmitting = false;
+let orderFormEditUid = null; // orderUid سفارشی که در حال ویرایش است؛ null یعنی ثبت جدید
 
 function orderPhotosEnabled() {
   return !REMOTE && typeof PhotoStore === "object" && typeof ImagePrep === "object" && typeof OrderPhotos === "object";
@@ -2198,6 +2322,7 @@ function bindEvents() {
   $("#orderDetailBody").addEventListener("click", (e) => {
     if (e.target.closest("[data-od-back]")) return go("orders");
     if (e.target.closest("[data-od-status]") && state.detailKey) changeOrderStatus(state.detailKey);
+    if (e.target.closest("[data-od-edit]")) openOrderEdit(findOrderByKey(state.detailKey));
   });
 
   $("#customersBody").addEventListener("click", (e) => {
