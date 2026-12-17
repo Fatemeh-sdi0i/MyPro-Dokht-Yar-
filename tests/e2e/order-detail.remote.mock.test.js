@@ -138,3 +138,23 @@ test("سرور: سفارش مشتری حذف‌شده در جزئیات قفل �
 test("سرور: بدون خطای صفحه", () => {
   assert.deepEqual(pageErrors, []);
 });
+
+test("سرور: صفحه‌ی جزئیات هیچ کارت عکسی ندارد و هیچ فراخوانی PhotoStore یا readModel انجام نمی‌شود", async () => {
+  const data = freshData();
+  const page = await openRemote(data);
+  await page.evaluate(() => {
+    window.__photoCalls = 0;
+    const spy = (obj, name) => {
+      if (!obj || typeof obj[name] !== "function") return;
+      const orig = obj[name];
+      obj[name] = (...a) => { window.__photoCalls++; return orig.apply(obj, a); };
+    };
+    for (const n of ["scanRows", "getRow", "decryptRow", "putOwnedPhoto", "deleteRows"]) spy(window.PhotoStore, n);
+    for (const n of ["readModel", "orderPhotoView", "classify", "photoCount"]) spy(window.OrderPhotos, n);
+  });
+  await nav(page, "orders");
+  await page.locator(`#ordersBody tr[data-order-key="${O2}"] [data-order-detail]`).click();
+  await page.waitForFunction(() => document.querySelector(".page.active")?.id === "orderDetail");
+  assert.equal(await page.locator("#odPhotoBody").count(), 0, "کارت عکس در حالت سرور نمایش داده نمی‌شود");
+  assert.equal(await page.evaluate(() => window.__photoCalls), 0, "هیچ فراخوانی عکس محلی در حالت سرور نیست");
+});
