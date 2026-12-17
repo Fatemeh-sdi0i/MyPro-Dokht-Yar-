@@ -292,3 +292,15 @@ tr.urg-today td:first-child,tr.urg-near td:first-child{box-shadow:inset 3px 0 0 
 .as-row small{display:block;opacity:.75;overflow-wrap:anywhere}
 .as-row .cf-open{min-width:0;flex:1 1 220px;text-align:start}
 .as-actions{display:flex;gap:6px;flex-wrap:wrap}
+
+/* گزارش مالی و عملکرد خیاطی */
+.fin-report{margin-bottom:16px}
+.fin-controls{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:8px 0}
+.fin-controls label{display:grid;gap:4px;min-width:0;flex:1 1 150px;font-size:12px}
+.fin-controls input,.fin-controls select{min-width:0;width:100%}
+.fin-stats small{display:block;opacity:.75;margin-top:4px;overflow-wrap:anywhere}
+.fin-table{width:100%}
+.fin-table td,.fin-table th{vertical-align:top}
+.fin-num{white-space:nowrap;direction:ltr;text-align:start}
+.fin-total td{font-weight:700;border-top:1px solid rgba(127,127,127,.4)}
+.fin-notes{margin:12px 0 0;padding-inline-start:18px;font-size:13px;line-height:1.8}

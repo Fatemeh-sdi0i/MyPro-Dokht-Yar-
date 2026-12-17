@@ -1585,6 +1585,124 @@ async function restoreTransaction(id) {
 
 /* ---------- گزارش‌ها ---------- */
 
+/* ---------- گزارش مالی و عملکرد خیاطی (حالت محلی) ---------- */
+
+// حالت انتخاب بازه در حافظه‌ی صفحه؛ پیش‌فرض ماه جاری شمسی است
+let finMode = "month";
+let finYear = null;
+let finMonth = null;
+let finFrom = "";
+let finTo = "";
+
+function finInitDefaults() {
+  if (finYear !== null) return;
+  const [jy, jm] = Jalali.todayJalali().split("/").map(Number);
+  finYear = jy;
+  finMonth = jm;
+  const f = finMonthBounds(jy, jm);
+  finFrom = f ? toFaDigits(Jalali.isoToJalaliString(f.start)) : "";
+  finTo = f ? toFaDigits(Jalali.isoToJalaliString(f.end)) : "";
+}
+
+function finMonthBounds(jy, jm) {
+  const r = FinanceReport.monthRange(jy, jm);
+  return r.error ? null : r;
+}
+
+function finCurrentRange() {
+  finInitDefaults();
+  if (finMode === "custom") return FinanceReport.customRange(finFrom, finTo);
+  return FinanceReport.monthRange(finYear, finMonth);
+}
+
+function financeSectionHtml() {
+  finInitDefaults();
+  const range = finCurrentRange();
+  const cur = state.settings.currency;
+  const monthOpts = FinanceReport.MONTHS
+    .map((name, i) => `<option value="${i + 1}" ${i + 1 === finMonth ? "selected" : ""}>${name}</option>`).join("");
+  const modeCustom = finMode === "custom";
+  const controls = `
+    <form class="fin-controls" id="finControls" novalidate>
+      <label>نوع بازه
+        <select id="frMode"><option value="month" ${modeCustom ? "" : "selected"}>ماه شمسی</option><option value="custom" ${modeCustom ? "selected" : ""}>بازه‌ی دلخواه</option></select>
+      </label>
+      ${modeCustom ? `
+        <label>از تاریخ<input id="frFrom" value="${esc(finFrom)}" placeholder="۱۴۰۵/۰۹/۰۱"></label>
+        <label>تا تاریخ<input id="frTo" value="${esc(finTo)}" placeholder="۱۴۰۵/۰۹/۳۰"></label>
+        <button class="secondary-btn" id="frApply" type="button">نمایش بازه</button>
+      ` : `
+        <label>ماه<select id="frMonth">${monthOpts}</select></label>
+        <label>سال<input id="frYear" type="number" inputmode="numeric" min="1300" max="1500" value="${finYear}"></label>
+      `}
+    </form>
+    <p class="field-err" id="frError">${range.error ? esc(range.error) : ""}</p>`;
+
+  if (range.error) {
+    return `<section class="panel fin-report"><h2 class="panel-title">گزارش مالی و عملکرد خیاطی</h2>${controls}</section>`;
+  }
+  const r = FinanceReport.build(state, range);
+  const period = `${range.label}`;
+  const metrics = `
+    <div class="customer-stats fin-stats">
+      <article class="stat-card navy"><label>سفارش‌های ثبت‌شده در بازه</label><strong>${toFaDigits(r.orderCount)}</strong><small>${formatMoney(r.orderTotal)} ${esc(cur)}</small></article>
+      <article class="stat-card cream"><label>پرداخت واقعی مشتری‌ها</label><strong class="small-num">${formatMoney(r.paymentsIn)}</strong><small>${toFaDigits(r.paymentCount)} پرداخت معتبر</small></article>
+      <article class="stat-card cream"><label>مانده‌ی بدهی مشتری‌ها (تا امروز)</label><strong class="small-num">${formatMoney(r.owedNow)}</strong><small>${toFaDigits(r.owingCustomers)} سفارش بدهکار</small></article>
+      <article class="stat-card navy"><label>دستمزد توافق‌شده (سفارش‌های بازه)</label><strong class="small-num">${formatMoney(r.agreedWages)}</strong><small>${toFaDigits(r.unsetWages)} تخصیص بدون دستمزد</small></article>
+      <article class="stat-card cream"><label>دستمزد پرداخت‌شده در بازه</label><strong class="small-num">${formatMoney(r.wagesPaid)}</strong><small>${toFaDigits(r.wagePaymentCount)} پرداخت</small></article>
+      <article class="stat-card navy"><label>مانده‌ی دستمزد همکاران (تا امروز)</label><strong class="small-num">${formatMoney(r.wagesRemainingNow)}</strong><small>توافق منهای پرداخت</small></article>
+    </div>`;
+  const rows = [
+    ["مبلغ سفارش‌های ثبت‌شده در بازه", r.orderTotal, "جمع قیمت سفارش‌های زنده که در بازه ثبت شده‌اند"],
+    ["منهای دستمزد توافق‌شده همان سفارش‌ها", -r.agreedWages, "دستمزد خالی صفر حساب می‌شود"],
+    ["سود تخمینی بر اساس توافق", r.agreedMargin, r.unsetWages ? `تخمینی و قطعی نیست: ${toFaDigits(r.unsetWages)} تخصیص دستمزد ندارد؛ این سود از سود واقعی بیشتر نشان داده می‌شود` : "مبلغ سفارش‌ها منهای دستمزد توافق‌شده؛ تخمینی است و هزینه‌های دستی را لحاظ نمی‌کند"],
+    ["پرداخت واقعی مشتری‌ها در بازه", r.paymentsIn, "پرداخت‌های باطل‌شده حساب نمی‌شوند"],
+    ["درآمد دستی ثبت‌شده در امور مالی", r.manualIncome, "تراکنش‌های نوع درآمد"],
+    ["منهای پرداخت واقعی دستمزد در بازه", -r.wagesPaid, "پرداخت‌های دستمزد همکاران"],
+    ["منهای هزینه‌ی دستی ثبت‌شده", -r.manualExpense, "تراکنش‌های نوع هزینه"],
+    ["خالص جریان نقدی ثبت‌شده", r.netCash, "فقط آنچه ثبت شده؛ هزینه‌ی ثبت‌نشده لحاظ نمی‌شود"],
+  ];
+  const table = `
+    <div class="table-wrap"><table class="fin-table"><thead><tr><th>مورد</th><th>مبلغ (${esc(cur)})</th><th>توضیح</th></tr></thead><tbody>
+      ${rows.map(([a, v, d]) => `<tr class="${a.startsWith("سود") || a.startsWith("خالص") ? "fin-total" : ""}"><td>${esc(a)}</td><td class="fin-num">${v < 0 ? "−" : ""}${formatMoney(Math.abs(v))}</td><td class="od-muted">${esc(d)}</td></tr>`).join("")}
+    </tbody></table></div>`;
+  const notes = [];
+  if (r.undatedOrders) notes.push(`${toFaDigits(r.undatedOrders)} سفارش تاریخ ثبت معتبر ندارد و در هیچ بازه‌ای نیست.`);
+  if (r.undatedPayments) notes.push(`${toFaDigits(r.undatedPayments)} پرداخت تاریخ معتبر ندارد و در هیچ بازه‌ای نیست.`);
+  if (r.undatedWagePayments) notes.push(`${toFaDigits(r.undatedWagePayments)} پرداخت دستمزد تاریخ معتبر ندارد و در هیچ بازه‌ای نیست.`);
+  if (r.unsetWages) notes.push(`${toFaDigits(r.unsetWages)} تخصیص در بازه دستمزد توافق‌شده ندارد. سود تخمینی قطعی نیست و ممکن است بیشتر از سود واقعی نشان داده شود.`);
+  return `
+    <section class="panel fin-report">
+      <h2 class="panel-title">گزارش مالی و عملکرد خیاطی</h2>
+      <p class="od-muted">بازه: ${esc(period)}</p>
+      ${controls}
+      ${metrics}
+      ${table}
+      ${notes.length ? `<ul class="fin-notes">${notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
+      <p class="od-muted">مانده‌ی بدهی مشتری‌ها و مانده‌ی دستمزدها تا امروز حساب می‌شوند و به بازه وابسته نیستند. سوابق حذف‌شده در محاسبه نمی‌آیند.</p>
+    </section>`;
+}
+
+function onFinanceControl(e) {
+  const t = e.target;
+  if (t.id === "frMode") {
+    finMode = t.value;
+    if (finMode === "custom" && !finFrom) {
+      const f = finMonthBounds(finYear, finMonth);
+      if (f) { finFrom = toFaDigits(Jalali.isoToJalaliString(f.start)); finTo = toFaDigits(Jalali.isoToJalaliString(f.end)); }
+    }
+    return renderReports();
+  }
+  if (t.id === "frMonth") { finMonth = Number(t.value); return renderReports(); }
+  if (t.id === "frYear") {
+    const y = Number(toEnDigits(t.value));
+    if (Number.isInteger(y) && y >= 1300 && y <= 1500) { finYear = y; renderReports(); }
+    return;
+  }
+  if (t.id === "frFrom") finFrom = t.value;
+  if (t.id === "frTo") finTo = t.value;
+}
+
 function renderReports() {
   const orders = liveOrders();
   const total = orders.length;
@@ -1623,6 +1741,7 @@ function renderReports() {
     .join("");
 
   $("#reportsContent").innerHTML = `
+    ${REMOTE ? "" : financeSectionHtml()}
     <div class="customer-stats">
       <article class="stat-card navy"><label>کل سفارش‌ها</label><strong>${toFaDigits(total)}</strong></article>
       <article class="stat-card cream"><label>تحویل‌شده</label><strong>${toFaDigits(delivered)}</strong></article>
@@ -3081,6 +3200,9 @@ function bindEvents() {
   $("#addOrderBtn").addEventListener("click", () => openModal("order"));
   $("#addCustomerBtn").addEventListener("click", () => openModal("customer"));
   $("#addStaffBtn").addEventListener("click", () => openStaffForm(null));
+  $("#reportsContent").addEventListener("change", onFinanceControl);
+  $("#reportsContent").addEventListener("input", onFinanceControl);
+  $("#reportsContent").addEventListener("click", (e) => { if (e.target.closest("#frApply")) renderReports(); });
   $("#staffDetailBack").addEventListener("click", () => go("coworkers"));
   $("#staffDetailBody").addEventListener("click", (e) => {
     if (e.target.closest("[data-sd-edit]")) return openStaffForm(swById(staffDetailId));
