@@ -194,6 +194,15 @@ test("تاریخچه در پشتیبان است و پس از بازگردانی 
   const inBackup = backup.orders.find((x) => x.customer === "تاریخچه-۵");
   assert.equal(JSON.stringify(inBackup.history), expected, "تاریخچه در فایل پشتیبان است");
 
+  // بازگردانی فقط روی حافظه‌ی دائمی مجاز است؛ موتوری که آن را ندارد بازگردانی را رد می‌کند (قرارداد آزمون‌های دیگر)
+  const persistent = await page.evaluate(() => LocalStore.getStatus().persistent === true);
+  if (!persistent) {
+    assertFallbackAllowed("cryptoKeyIdb", "بازگردانی تاریخچه‌ی سفارش");
+    assert.deepEqual(pageErrors, []);
+    fs2.unlinkSync(file);
+    return;
+  }
+
   // تغییر پس از پشتیبان، سپس بازگردانی
   await editOrder(page, "تاریخچه-۵", { price: "1400000" });
   await page.evaluate(() => go("settings"));
