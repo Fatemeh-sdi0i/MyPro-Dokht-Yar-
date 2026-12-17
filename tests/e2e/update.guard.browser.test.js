@@ -15,22 +15,24 @@ const ROOT = path.resolve(__dirname, "../..");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
 const SKIP = new Set([".git", ".github", "backend", "tests", "docs", "node_modules"]);
 
-let server, base, browser, oldRoot, serveRoot;
+let server, base, browser, oldRoot, nextRoot, serveRoot;
 const contexts = [];
 const pageErrors = [];
 
-// نسخه‌ی «قدیمی»: همان فایل‌ها با شماره‌ی نسخه‌ی سرویس‌ورکر قدیمی‌تر. کد صفحه همان است؛ آزمون مکانیزم جایگزینی را بررسی می‌کند.
-function makeOldCopy() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dokhtyar-old-"));
+// نسخه‌ی کپی‌شده با شماره‌ی نسخه‌ی سرویس‌ورکر مشخص. کد صفحه همان فایل‌های فعلی است؛ آزمون مکانیزم جایگزینی سرویس‌ورکر را بررسی می‌کند.
+function makeCopy(version) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dokhtyar-copy-"));
   fs.cpSync(ROOT, dir, { recursive: true, filter: (src) => !SKIP.has(path.basename(src)) || src === ROOT });
   const swPath = path.join(dir, "sw.js");
-  const sw = fs.readFileSync(swPath, "utf8").replace(/const VERSION = "v[^"]+";/, 'const VERSION = "v3.2.18-old";');
+  const sw = fs.readFileSync(swPath, "utf8").replace(/const VERSION = "v[^"]+";/, `const VERSION = "${version}";`);
   fs.writeFileSync(swPath, sw);
   return dir;
 }
+const currentVersion = () => fs.readFileSync(path.join(ROOT, "sw.js"), "utf8").match(/const VERSION = "([^"]+)"/)[1];
 
 before(async () => {
-  oldRoot = makeOldCopy();
+  oldRoot = makeCopy("v3.2.18-old");
+  nextRoot = makeCopy("v3.2.35-next");
   serveRoot = oldRoot;
   server = http.createServer((req, res) => {
     const clean = decodeURIComponent(req.url.split("?")[0]);
@@ -51,6 +53,7 @@ after(async () => {
   await browser?.close();
   server?.close();
   fs.rmSync(oldRoot, { recursive: true, force: true });
+  fs.rmSync(nextRoot, { recursive: true, force: true });
 });
 
 async function newPage(legacy = null) {
@@ -87,29 +90,56 @@ const legacy = () => ({
   settings: {},
 });
 
-test("نسخه‌ی جدید سرویس‌ورکر، تب باز نسخه‌ی قبلی را دوباره بارگذاری می‌کند و پیام نسخه را نشان می‌دهد", async () => {
+test("نسخه‌ی جدید سرویس‌ورکر تب باز را بارگذاری مجدد نمی‌کند و کش نسل قبلی برای تب‌های باز حفظ می‌شود", async () => {
   serveRoot = oldRoot;
   const page = await newPage();
   await page.goto(base + "/index.html");
   await waitReady(page);
-  await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 15000 });
-  await page.evaluate(() => { window.__oldTab = "still-old-code"; });
+  await page.evaluate(() => { window.__oldTab = "still-here"; });
+  let navigations = 0;
+  page.on("framenavigated", (f) => { if (f === page.mainFrame()) navigations += 1; });
 
-  // نسخه‌ی جدید روی سرور قرار می‌گیرد و مرورگر به‌روزرسانی را بررسی می‌کند
   serveRoot = ROOT;
-  // انتظار برای بارگذاری مجدد باید پیش از شروع به‌روزرسانی ثبت شود، چون ممکن است خیلی زود رخ دهد
-  const reloaded = page.waitForEvent("load", { timeout: 30000 });
-  // جایگزینی صفحه باعث می‌شود اجرای داخل صفحه خطا بدهد؛ همین نشانه‌ی رسیدن به نسخه‌ی جدید است
-  await Promise.all([reloaded, page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update())).catch(() => {})]);
-  await page.waitForFunction(() => document.body && document.body.hasAttribute("data-ready"), null, { timeout: 15000 });
+  await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update())).catch(() => {});
+  await page.waitForFunction(() => document.querySelector("#toast")?.textContent.includes("نسخه‌ی جدید"), null, { timeout: 30000 });
+  await page.waitForTimeout(800);
 
-  assert.equal(await page.evaluate(() => window.__oldTab), undefined, "تب دوباره بارگذاری شده است");
-  assert.equal(page.url().includes("nv="), false, "نشانی تمیز شده است");
+  assert.equal(await page.evaluate(() => window.__oldTab), "still-here", "تب بارگذاری مجدد نشده است");
+  assert.equal(navigations, 0, "هیچ ناوبری خودکاری رخ نداده است");
   const keys = await page.evaluate(() => caches.keys());
-  const currentVersion = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8").match(/const VERSION = "([^"]+)"/)[1];
-  assert.ok(keys.includes(`dokhtyar-${currentVersion}`), "کش نسخه‌ی جدید فعال است");
-  assert.ok(!keys.includes("dokhtyar-v3.2.18-old"), "کش نسخه‌ی قبلی پاک شده است");
-  await page.waitForFunction(() => document.querySelector("#toast")?.textContent.includes("نسخه‌ی جدید"), null, { timeout: 10000 });
+  assert.ok(keys.includes(`dokhtyar-${currentVersion()}`), "کش نسخه‌ی جدید فعال است");
+  assert.ok(keys.includes("dokhtyar-v3.2.18-old"), "کش نسل قبلی برای تب‌های باز حفظ شده است");
+  assert.deepEqual(pageErrors, []);
+  serveRoot = oldRoot;
+});
+
+test("بنر به‌روزرسانی بدون بارگذاری مجدد ظاهر می‌شود؛ تازه‌سازی با فرم باز فقط با تأیید انجام می‌شود", async () => {
+  serveRoot = ROOT;
+  const page = await newPage();
+  const dialogs = [];
+  page.__dialog = (d) => { dialogs.push(d.message()); d.dismiss(); };
+  await page.goto(base + "/index.html");
+  await waitReady(page);
+  await page.evaluate(() => { window.__tab = "same-page"; });
+
+  serveRoot = nextRoot;
+  await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update())).catch(() => {});
+  await page.waitForSelector("#updateBanner:not([hidden])", { timeout: 30000 });
+  assert.equal(await page.evaluate(() => window.__tab), "same-page", "صفحه خودکار بارگذاری مجدد نشده است");
+
+  // فرم باز است: رد تأیید باید صفحه را دست‌نخورده نگه دارد
+  await page.evaluate(() => openModal("order"));
+  await page.click("#updateRefreshBtn");
+  await page.waitForTimeout(500);
+  assert.equal(await page.evaluate(() => window.__tab), "same-page", "با رد تأیید، صفحه بارگذاری مجدد نمی‌شود");
+  assert.equal(await page.evaluate(() => document.querySelector("#orderForm").classList.contains("show")), true, "فرم باز مانده است");
+  assert.match(dialogs.at(-1) || "", /فرم باز/);
+
+  // با تأیید، تازه‌سازی انجام می‌شود
+  page.__dialog = (d) => d.accept();
+  await Promise.all([page.waitForEvent("load", { timeout: 15000 }), page.click("#updateRefreshBtn")]);
+  await page.waitForFunction(() => document.body && document.body.hasAttribute("data-ready"), null, { timeout: 15000 });
+  assert.equal(await page.evaluate(() => window.__tab), undefined, "با تأیید کاربر صفحه تازه شده است");
   assert.deepEqual(pageErrors, []);
   serveRoot = oldRoot;
 });

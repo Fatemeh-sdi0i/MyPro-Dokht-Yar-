@@ -2685,21 +2685,55 @@ async function boot() {
 
 /* ---------- فاز ۳: PWA ---------- */
 
+// به‌روزرسانی سرویس‌ورکر هرگز صفحه را خودکار بارگذاری مجدد نمی‌کند. کاربر فقط با دکمه‌ی «تازه‌سازی» اعمال می‌کند.
 function registerServiceWorker() {
   if (!("serviceWorker" in navigator) || !/^https?:$/.test(location.protocol)) return;
+  $("#updateRefreshBtn")?.addEventListener("click", refreshForUpdate);
+  let hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    // فقط وقتی صفحه از قبل کنترل می‌شد: کدِ در حال اجرا ممکن است از نسخه‌ی کنونی سرویس‌ورکر عقب باشد
+    if (hadController) showUpdateBanner();
+    hadController = true;
+  });
   navigator.serviceWorker.register("sw.js").then(
     (reg) => {
       reg.addEventListener("updatefound", () => {
         const worker = reg.installing;
         worker?.addEventListener("statechange", () => {
           if (worker.state === "installed" && navigator.serviceWorker.controller) {
-            toast("نسخه‌ی جدید دوخت‌یار آماده است؛ با بارگذاری مجدد اعمال می‌شود.");
+            toast("نسخه‌ی جدید دوخت‌یار آماده است؛ با تازه‌سازی اعمال می‌شود.");
+            showUpdateBanner();
           }
         });
       });
     },
     () => {}
   );
+}
+
+function showUpdateBanner() {
+  const banner = $("#updateBanner");
+  if (banner) banner.hidden = false;
+}
+
+// مواردی که با بارگذاری مجدد از بین می‌روند؛ اگر چیزی باشد، کاربر باید صریح تأیید کند
+function unsavedWorkReasons() {
+  const reasons = [];
+  const st = LocalStore.getStatus();
+  if ($("#modalBackdrop").classList.contains("open")) reasons.push("فرم باز");
+  if (orderPhotoDrafts.length > 0) reasons.push(`${toFaDigits(orderPhotoDrafts.length)} عکس انتخاب‌شده`);
+  const pending = LocalStore.pendingCount();
+  if (pending > 0) reasons.push(`${toFaDigits(pending)} تغییر در انتظار ذخیره`);
+  if (st.sessionDirty) reasons.push("تغییرهای حالت موقت که ذخیره نشده‌اند");
+  return reasons;
+}
+
+async function refreshForUpdate() {
+  // ابتدا نوشتن‌های در صف تمام می‌شوند؛ سپس موارد باقی‌مانده فهرست می‌شوند
+  try { await LocalStore.flush(); } catch (_) {}
+  const reasons = unsavedWorkReasons();
+  if (reasons.length > 0 && !confirm(`با تازه‌سازی این موارد از بین می‌روند: ${reasons.join("، ")}. ادامه می‌دهید؟`)) return;
+  location.reload();
 }
 
 function bindConnectionStatus() {
