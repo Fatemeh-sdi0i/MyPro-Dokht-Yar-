@@ -5,7 +5,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const playwright = require("playwright");
-const { installSimulation } = require("./engine-capabilities.js");
+const { installSimulation, assertFallbackAllowed } = require("./engine-capabilities.js");
 
 const ROOT = path.resolve(__dirname, "../..");
 const ENGINE = process.env.BROWSER || "chromium";
@@ -234,6 +234,13 @@ test("پرداخت باطل‌شده بعد از بارگذاری مجدد صف�
   await page.reload();
   await page.waitForSelector("body[data-ready]", { timeout: 15000 });
   await page.waitForFunction(() => LocalStore.isReady(), null, { timeout: 15000 });
+  // موتوری که کلید ماندگار ندارد (WebKit در بعضی شرایط) داده را پس از بارگذاری مجدد نگه نمی‌دارد؛
+  // در آن حالت فقط رفتار امن «فقط‌نشست» بررسی می‌شود، همان قراردادی که آزمون‌های دیگر دارند
+  const persistent = await page.evaluate(() => LocalStore.getStatus().persistent === true);
+  if (!persistent) {
+    assertFallbackAllowed("cryptoKeyIdb", "پرداخت باطل‌شده بعد از بارگذاری مجدد");
+    return;
+  }
   await openDetailFor(page, o.id);
   assert.match(await page.textContent(".pay-list"), /باطل‌شده/);
   assert.match(await page.textContent(".pay-list"), /ثبت دوباره/);
