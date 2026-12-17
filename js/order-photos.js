@@ -216,8 +216,80 @@
     }
   }
 
+  /**
+   * مدل خواندن معتبر (R3b). فقط این تابع برای شمارش یا خلاصه‌ی عکس سفارش‌ها مجاز است.
+   * هر سفارش فقط وقتی «ok» است که همه‌ی این شرط‌ها برقرار باشد:
+   *   - uid آن در state تثبیت‌شده باشد (سفارش واقعاً وجود دارد)؛
+   *   - هر ارجاع attempt=null داشته باشد (ثبت نهایی شده و در journal معلق نیست)؛
+   *   - ردیف هر عکس موجود، نسخه‌ی ۲ و با ownerUid همان uid باشد؛
+   *   - ردیف با AAD درست رمزگشایی شود.
+   * ردیف‌های بدون ارجاع (یتیم) و ردیف‌های نسخه‌ی ۱ در شمارش نمی‌آیند و فقط گزارش می‌شوند.
+   * هیچ داده‌ای نوشته یا حذف نمی‌شود.
+   */
+  async function readModel({ LocalStore, PhotoStore }) {
+    try {
+      return await LocalStore.runExclusive(async (tx) => {
+        const refs = await tx.readRefs();
+        const committed = await tx.committedUids();
+        // state خوانده‌شده باید JSON معتبر با آرایه‌ی orders باشد؛ وگرنه فهرست سفارش‌ها معتبر نیست
+        // و نباید از آن «صفر عکس» ساخت.
+        const st = await tx.state();
+        if (st && st.text !== null) {
+          let parsed = null;
+          try { parsed = JSON.parse(st.text); } catch (e) { parsed = null; }
+          if (!parsed || !Array.isArray(parsed.orders)) {
+            return { ok: false, code: "state_unreadable", orders: {}, orphanIds: [] };
+          }
+        }
+        const orders = {};
+        const referenced = new Set();
+        for (const uid of Object.keys(refs.entries)) {
+          const reasons = [];
+          if (!committed.has(uid)) reasons.push("order_missing");
+          let good = 0;
+          for (const p of refs.entries[uid].photos) {
+            referenced.add(p.id);
+            if (p.attempt !== null) { reasons.push("not_final"); continue; }
+            const row = await PhotoStore.getRow(p.id);
+            if (!row) { reasons.push("row_missing"); continue; }
+            if (row.v !== 2 || row.ownerUid !== uid) { reasons.push("owner_mismatch"); continue; }
+            try {
+              await PhotoStore.decryptRow(row);
+            } catch (err) {
+              reasons.push("decrypt_failed");
+              continue;
+            }
+            good += 1;
+          }
+          const ok = reasons.length === 0;
+          orders[uid] = { state: ok ? "ok" : "invalid", count: ok ? good : null, reasons: [...new Set(reasons)].sort() };
+        }
+        // سفارش ثبت‌شده‌ی معتبر که هیچ ارجاعی ندارد: یعنی هیچ عکسی ندارد و شمارش آن صفر است
+        for (const uid of committed) {
+          if (!isUid(uid) || Object.prototype.hasOwnProperty.call(orders, uid)) continue;
+          orders[uid] = { state: "ok", count: 0, reasons: [] };
+        }
+        const orphanIds = (await PhotoStore.scanRows())
+          .filter((r) => !referenced.has(r.id))
+          .map((r) => ({ id: r.id, v: r.v, ownerUid: r.ownerUid }));
+        return { ok: true, orders, orphanIds };
+      });
+    } catch (err) {
+      return { ok: false, code: err && err.code ? err.code : "storage_error", orders: {}, orphanIds: [] };
+    }
+  }
+
+  // شمارش عکس‌های یک سفارش فقط از مدل معتبر.
+  // عدد صفر یعنی سفارش ثبت‌شده‌ی معتبر بدون عکس؛ null یعنی مدل ناموفق، uid نامعتبر،
+  // سفارشی که در state ثبت نشده، یا سفارشی که ارجاع/ردیف نامعتبر دارد (شمارش قابل اتکا نیست).
+  function photoCount(model, orderUid) {
+    if (!model || !model.ok || !isUid(orderUid)) return null;
+    const o = model.orders[orderUid];
+    return o && o.state === "ok" ? o.count : null;
+  }
+
   root.OrderPhotos = {
-    saveOrderPhotos, recoverPending, messageFor, capacity, isUid,
+    saveOrderPhotos, recoverPending, readModel, photoCount, messageFor, capacity, isUid,
     LIMIT, MESSAGES,
   };
 })(typeof window !== "undefined" ? window : globalThis);
