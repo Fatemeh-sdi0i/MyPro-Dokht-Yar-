@@ -77,3 +77,59 @@ test("پیام‌های عددی با ارقام فارسی و جداکننده�
   assert.equal(P.money(1234567), "۱٬۲۳۴٬۵۶۷");
   assert.match(P.checkNewPayment(order(1000000, [300000]), 900000).error, /۷۰۰٬۰۰۰/);
 });
+
+// ---- ابطال پرداخت و جمع مشتری ----
+test("پرداخت باطل‌شده از مجموع پرداخت‌شده و مانده حذف می‌شود، اما در فهرست می‌ماند", () => {
+  const o = order(1000000, [300000, 200000]);
+  const target = o.payments[1];
+  P.markVoided(target, { date: "۱۴۰۵/۰۹/۲۱", reason: "مبلغ اشتباه" });
+  assert.equal(o.payments.length, 2, "رکورد حذف نشده است");
+  assert.equal(target.amount, 200000, "مبلغ اصلی دست‌نخورده است");
+  assert.equal(P.paidTotal(o), 300000);
+  assert.equal(P.balance(o), 700000);
+  assert.equal(P.statusOf(o), "partial");
+  assert.equal(P.voidedPayments(o).length, 1);
+  assert.equal(P.activePayments(o).length, 1);
+  assert.equal(target.voidReason, "مبلغ اشتباه");
+});
+
+test("باطل کردن می‌تواند وضعیت را از تسویه‌شده به ناقص برگرداند", () => {
+  const o = order(500000, [300000, 200000]);
+  assert.equal(P.statusOf(o), "settled");
+  P.markVoided(o.payments[1], { date: "d", reason: "اشتباه" });
+  assert.equal(P.statusOf(o), "partial");
+  assert.equal(P.balance(o), 200000);
+});
+
+test("پرداخت باطل‌شده دوباره باطل نمی‌شود و شناسه‌ی ناموجود رد می‌شود", () => {
+  const o = { price: 1000, payments: [{ id: "p1", amount: 100 }] };
+  assert.equal(P.findVoidable(o, "p1").payment.id, "p1");
+  P.markVoided(o.payments[0], { date: "d", reason: "اشتباه" });
+  assert.match(P.findVoidable(o, "p1").error, /قبلاً باطل/);
+  assert.match(P.findVoidable(o, "p9").error, /پیدا نشد/);
+});
+
+test("دلیل باطل کردن الزامی و در بازه‌ی مجاز است", () => {
+  assert.ok(P.parseVoidReason("").error);
+  assert.ok(P.parseVoidReason("  ab  ").error, "کمتر از حداقل");
+  assert.ok(P.parseVoidReason("x".repeat(P.VOID_REASON_MAX + 1)).error);
+  assert.deepEqual(P.parseVoidReason("  مبلغ   اشتباه "), { value: "مبلغ اشتباه" });
+});
+
+test("جمع مشتری: مجموع مبلغ، پرداخت‌شده، مانده و تعداد بدهکارها از داده‌ی سفارش‌ها", () => {
+  const orders = [
+    order(1000000, [300000]),      // ناقص
+    order(500000, [500000]),       // تسویه
+    order(200000, []),             // پرداخت‌نشده
+    order(400000, [100000]),       // ناقص با پرداخت باطل‌شده‌ی بعدی
+  ];
+  P.markVoided(orders[3].payments[0], { date: "d", reason: "اشتباه" });
+  const s = P.summarize(orders);
+  assert.deepEqual(s, { count: 4, total: 2100000, paid: 800000, balance: 1300000, owing: 3 });
+  assert.deepEqual(P.summarize([]), { count: 0, total: 0, paid: 0, balance: 0, owing: 0 });
+});
+
+test("سفارش قدیمی بدون فیلد پرداخت در جمع مشتری بدهی کل قیمت است", () => {
+  const s = P.summarize([{ price: 750000 }]);
+  assert.deepEqual(s, { count: 1, total: 750000, paid: 0, balance: 750000, owing: 1 });
+});
