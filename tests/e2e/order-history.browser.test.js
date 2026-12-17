@@ -202,6 +202,8 @@ test("تاریخچه در پشتیبان است و پس از بازگردانی 
   await page.click("#backupCheckBtn");
   await page.waitForFunction(() => document.body.textContent.includes("فایل ساده معتبر است"), null, { timeout: 15000 });
   await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
+  // دکمه‌ی بازگردانی پس از بررسی فعال می‌شود؛ در WebKit کمی دیرتر از پیام موفقیت
+  await page.waitForFunction(() => !document.getElementById("backupRestoreBtn").disabled, null, { timeout: 15000 });
   await page.click("#backupRestoreBtn");
   await page.waitForFunction(() => document.body.textContent.includes("بازگردانی شد"), null, { timeout: 15000 });
   assert.equal(JSON.stringify((await orderOf(page, "تاریخچه-۵")).history), expected, "تاریخچه پس از بازگردانی همان است");
