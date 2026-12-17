@@ -43,7 +43,8 @@ function setMoreOpen(open) {
 function go(page) {
   setMoreOpen(false);
   // صفحه‌ی جزئیات سفارش زیرمجموعه‌ی «سفارش‌ها» است و زبانه‌ی آن فعال می‌ماند
-  const navPage = page === "orderDetail" ? "orders" : page;
+  const NAV_PARENT = { orderDetail: "orders", staffDetail: "coworkers" };
+  const navPage = NAV_PARENT[page] || page;
   $$(".page").forEach((p) => p.classList.toggle("active", p.id === page));
   $$(".nav-item").forEach((n) => n.classList.toggle("active", n.dataset.page === navPage));
   $$(".more-item").forEach((n) => n.classList.toggle("active", n.dataset.page === navPage));
@@ -59,6 +60,7 @@ function renderPage(page) {
     orderDetail: renderOrderDetail,
     customers: renderCustomers,
     coworkers: renderStaff,
+    staffDetail: renderStaffDetail,
     finance: renderFinance,
     reports: renderReports,
     settings: () => { renderSettings(); renderPhotoCheck(); },
@@ -841,6 +843,7 @@ function renderOrderDetail() {
       </section>
       ${measureCard}
       ${paymentCard}
+      ${REMOTE ? "" : assignmentCardHtml(o, locked)}
       ${orderPhotoCardHtml(o.orderUid)}
     </div>
     <aside class="od-side">
@@ -967,7 +970,7 @@ function renderStaff() {
           <td>${esc(s.role)}</td>
           <td>${esc(s.phone)}</td>
           <td><span class="status ${s.active ? "delivered" : "waiting"}">${s.active ? "فعال" : "غیرفعال"}</span></td>
-          <td><button class="chip" data-toggle-staff="${esc(s.id)}">${s.active ? "غیرفعال کردن" : "فعال کردن"}</button> <button class="chip" data-delete-staff="${esc(s.id)}">حذف</button></td>
+          <td>${REMOTE ? "" : `<button class="chip" data-staff-detail="${esc(s.id)}">جزئیات</button> <button class="chip" data-edit-staff="${esc(s.id)}">ویرایش</button> `}<button class="chip" data-toggle-staff="${esc(s.id)}">${s.active ? "غیرفعال کردن" : "فعال کردن"}</button> <button class="chip" data-delete-staff="${esc(s.id)}">حذف</button></td>
         </tr>`
       )
       .join("") || '<tr><td colspan="6">همکاری ثبت نشده است.</td></tr>';
@@ -985,6 +988,348 @@ async function toggleStaff(id) {
   if (!(await persist())) { s.active = prevActive; renderStaff(); return; }
   renderStaff();
   toast(s.active ? "همکار فعال شد." : "همکار غیرفعال شد.");
+}
+
+/* ---------- همکاران: ویرایش، تخصیص سفارش و دستمزد (حالت محلی) ---------- */
+
+let staffEditId = null;        // همکاری که در فرم ویرایش است؛ null یعنی افزودن
+let staffDetailId = null;      // همکار صفحه‌ی جزئیات
+let wageStaffId = null;        // همکار فرم پرداخت دستمزد
+let wageBusy = false;
+let assignOrderUid = null;     // کلید سفارشی که تخصیصش تغییر می‌کند (StaffWages.orderKey)
+let assignEditStaffId = null;  // null یعنی افزودن تخصیص جدید؛ وگرنه همکار تخصیص موجود
+let assignBusy = false;
+
+function swById(id) {
+  return state.staff.find((x) => String(x.id) === String(id)) || null;
+}
+
+function swOrderByKey(key) {
+  return state.orders.find((o) => StaffWages.orderKey(o) === String(key)) || null;
+}
+
+function swSetErr(formId, name, message) {
+  const form = $("#" + formId);
+  const el = form.querySelector(`[data-err-for="${name}"]`);
+  if (el) el.textContent = message || "";
+  const input = form.elements[name];
+  if (input) input.setAttribute("aria-invalid", message ? "true" : "false");
+}
+
+function swClearErrs(formId) {
+  $$("#" + formId + " [data-err-for]").forEach((el) => swSetErr(formId, el.dataset.errFor, ""));
+}
+
+// تاریخ شمسی فیلد پرداخت → متن ذخیره‌شده؛ خطا اگر خالی یا نامعتبر باشد
+function swParseDate(raw) {
+  const v = String(raw || "").trim();
+  if (!v) return { error: "تاریخ پرداخت را وارد کنید." };
+  const iso = Jalali.jalaliStringToISO(v);
+  if (!iso) return { error: "تاریخ پرداخت باید معتبر و به شکل ۱۴۰۵/۰۹/۲۰ باشد." };
+  return { value: toFaDigits(Jalali.isoToJalaliString(iso)) };
+}
+
+// بازنشانی و هماهنگی نمایش همکاران پس از هر تغییر
+function refreshStaffViews() {
+  renderStaff();
+  const active = document.querySelector(".page.active")?.id;
+  if (active === "staffDetail") renderStaffDetail();
+  if (active === "orderDetail") renderOrderDetail();
+}
+
+function openStaffForm(s) {
+  const f = $("#staffForm");
+  f.reset();
+  staffEditId = s ? s.id : null;
+  $("#staffFormTitle").textContent = s ? "ویرایش همکار" : "افزودن همکار";
+  $("#staffSubmitBtn").textContent = s ? "ذخیره تغییرات" : "ذخیره همکار";
+  if (s) {
+    f.elements.name.value = s.name || "";
+    f.elements.role.value = s.role && s.role !== "—" ? s.role : "";
+    f.elements.phone.value = s.phone || "";
+  }
+  openModal("staff");
+}
+
+async function saveStaffEdit(name, role, phone) {
+  const s = swById(staffEditId);
+  if (!s || s.deletedAt) { toast("این همکار پیدا نشد."); closeModal(); return; }
+  const prev = { name: s.name, role: s.role, phone: s.phone };
+  s.name = name;
+  s.role = role || "—";
+  s.phone = phone ? toFaDigits(phone) : "";
+  if (!(await persist())) { Object.assign(s, prev); return; }
+  closeModal();
+  refreshStaffViews();
+  toast("اطلاعات همکار ذخیره شد.");
+}
+
+/* ----- صفحه‌ی جزئیات همکار ----- */
+
+function openStaffDetail(id) {
+  if (REMOTE) return;
+  const s = swById(id);
+  if (!s) { toast("همکار پیدا نشد."); return; }
+  staffDetailId = s.id;
+  go("staffDetail");
+}
+
+function renderStaffDetail() {
+  const body = $("#staffDetailBody");
+  if (!body) return;
+  const s = swById(staffDetailId);
+  if (!s) {
+    $("#sdTitle").textContent = "همکار پیدا نشد";
+    body.innerHTML = '<div class="panel od-empty"><p>این همکار پیدا نشد.</p></div>';
+    return;
+  }
+  const t = StaffWages.totals(s, state.orders);
+  const items = StaffWages.staffAssignments(state.orders, s.id);
+  const pays = StaffWages.wagePaymentsOf(s);
+  $("#sdTitle").textContent = s.name;
+  const orderRows = items.map(({ order: o, assignment: a }) => {
+    const c = customerForOrder(o);
+    const cust = (c && c.name) || o.customer || "—";
+    const wage = typeof a.wage === "number" ? `${formatMoney(a.wage)} تومان` : "بدون دستمزد توافق‌شده";
+    const tag = o.deletedAt ? ' <span class="pay-badge voided">سفارش حذف‌شده</span>' : "";
+    return `<li class="as-row"><button class="cf-open" type="button" data-sd-order="${esc(o.id)}"><b>${esc(o.id)}</b> <span>${esc(cust)} · ${esc(o.desc || "")}</span><small>${wage}</small></button>${tag}</li>`;
+  }).join("");
+  const payRows = pays.slice().reverse().map((p) => `<li class="as-row"><div><b>${formatMoney(p.amount)} تومان</b><small>${esc(p.date || "")}${p.note ? " · " + esc(p.note) : ""}</small></div></li>`).join("");
+  body.innerHTML = `
+    <div class="od-layout">
+      <div class="od-main">
+        <section class="panel od-card">
+          <div class="cf-metrics">
+            <div>سفارش‌ها<b>${toFaDigits(t.orders)}</b></div>
+            <div>دستمزد توافق‌شده<b>${formatMoney(t.agreed)}</b></div>
+            <div>پرداخت‌شده<b>${formatMoney(t.paid)}</b></div>
+            <div>باقی‌مانده<b>${formatMoney(t.remaining)}</b></div>
+          </div>
+          ${t.unset ? `<p class="od-muted">${toFaDigits(t.unset)} سفارش هنوز دستمزد توافق‌شده ندارد.</p>` : ""}
+        </section>
+        <section class="panel od-card">
+          <h2 class="od-h">سفارش‌های این همکار</h2>
+          ${items.length ? `<ul class="as-list">${orderRows}</ul>` : '<p class="od-muted">هنوز سفارشی به این همکار اختصاص داده نشده است.</p>'}
+        </section>
+        <section class="panel od-card">
+          <h2 class="od-h">سابقه‌ی پرداخت دستمزد</h2>
+          ${pays.length ? `<ul class="as-list">${payRows}</ul>` : '<p class="od-muted">هنوز پرداخت دستمزدی ثبت نشده است.</p>'}
+        </section>
+      </div>
+      <aside class="od-side">
+        <section class="panel od-card">
+          <h2 class="od-h">اطلاعات همکار</h2>
+          <dl class="od-facts">
+            <div><dt>نقش</dt><dd>${esc(s.role || "—")}</dd></div>
+            <div><dt>شماره تماس</dt><dd dir="ltr">${esc(s.phone || "—")}</dd></div>
+            <div><dt>وضعیت</dt><dd>${s.active ? "فعال" : "غیرفعال"}</dd></div>
+          </dl>
+        </section>
+        <section class="panel od-card">
+          <h2 class="od-h">عملیات</h2>
+          <button class="primary-btn od-cta" type="button" data-sd-pay>ثبت پرداخت دستمزد</button>
+          <button class="secondary-btn od-edit" type="button" data-sd-edit>ویرایش اطلاعات</button>
+          <button class="secondary-btn od-edit" type="button" data-sd-toggle>${s.active ? "غیرفعال کردن همکار" : "فعال کردن همکار"}</button>
+          <p class="od-muted">غیرفعال‌کردن، سوابق سفارش و پرداخت را نگه می‌دارد و فقط تخصیص سفارش جدید را می‌بندد.</p>
+        </section>
+      </aside>
+    </div>`;
+}
+
+/* ----- پرداخت دستمزد ----- */
+
+function openWagePayForm(s) {
+  if (REMOTE || !s) return;
+  const t = StaffWages.totals(s, state.orders);
+  if (t.remaining <= 0) { toast("دستمزد باقی‌مانده‌ای برای پرداخت وجود ندارد؛ ابتدا دستمزد توافق‌شده را ثبت کنید."); return; }
+  const f = $("#wagePayForm");
+  f.reset();
+  swClearErrs("wagePayForm");
+  wageStaffId = s.id;
+  $("#wagePayTitle").textContent = `پرداخت دستمزد به ${s.name}`;
+  $("#wagePayBalance").textContent = `دستمزد باقی‌مانده: ${formatMoney(t.remaining)} تومان`;
+  f.elements.date.value = todayJalaliText();
+  openModal("wage");
+}
+
+async function submitWagePayment(e) {
+  e.preventDefault();
+  if (wageBusy) return;
+  wageBusy = true;
+  const btn = $("#wagePaySubmitBtn");
+  btn.disabled = true;
+  try {
+    await saveWagePayment(e);
+  } finally {
+    wageBusy = false;
+    btn.disabled = false;
+  }
+}
+
+// پرداخت دستمزد فقط روی همان همکار ثبت می‌شود و هرگز از مانده‌ی توافق‌شده بیشتر نیست
+async function saveWagePayment(e) {
+  swClearErrs("wagePayForm");
+  const d = new FormData(e.target);
+  const s = swById(wageStaffId);
+  if (!s || s.deletedAt) { toast("این همکار پیدا نشد."); closeModal(); return; }
+
+  const errors = {};
+  const amount = StaffWages.parsePayment(d.get("amount"));
+  if (amount.error) errors.amount = amount.error;
+  else {
+    const fits = StaffWages.checkNewPayment(StaffWages.totals(s, state.orders), amount.value);
+    if (fits.error) errors.amount = fits.error;
+  }
+  const date = swParseDate(d.get("date"));
+  if (date.error) errors.date = date.error;
+  const note = StaffWages.parseNote(d.get("note"));
+  if (note.error) errors.note = note.error;
+
+  const names = Object.keys(errors);
+  if (names.length) {
+    names.forEach((n) => swSetErr("wagePayForm", n, errors[n]));
+    $("#wagePayForm").elements[names[0]]?.focus();
+    return;
+  }
+
+  const hadField = Object.prototype.hasOwnProperty.call(s, "wagePayments");
+  const before = hadField ? s.wagePayments : undefined;
+  const payment = StaffWages.makePayment(s, { amount: amount.value, date: date.value, note: note.value });
+  s.wagePayments = [...StaffWages.wagePaymentsOf(s), payment];
+  if (!(await persist())) {
+    if (hadField) s.wagePayments = before;
+    else delete s.wagePayments;
+    return; // فرم با مقدارهای واردشده باز می‌ماند
+  }
+  closeModal();
+  refreshStaffViews();
+  toast(`پرداخت ${formatMoney(amount.value)} تومان ثبت شد.`);
+}
+
+/* ----- تخصیص سفارش به همکار و دستمزد ----- */
+
+function assignmentCardHtml(o, locked) {
+  const list = StaffWages.assignmentsOf(o);
+  const editable = !locked && !o.deletedAt;
+  const rows = list.map((a) => {
+    const s = swById(a.staffId);
+    const wage = typeof a.wage === "number" ? `${formatMoney(a.wage)} تومان` : "هنوز توافق نشده";
+    const btns = editable
+      ? `<span class="as-actions"><button class="chip" type="button" data-as-edit="${esc(a.staffId)}">دستمزد</button> <button class="chip" type="button" data-as-remove="${esc(a.staffId)}">حذف</button></span>`
+      : "";
+    return `<li class="as-row"><div><b>${esc(s ? s.name : "همکار")}</b><small>${wage}</small></div>${btns}</li>`;
+  }).join("");
+  const note = editable ? "" : '<p class="od-note">سفارش یا مشتری آن حذف شده است؛ تا بازگردانی، همکاران قابل تغییر نیستند.</p>';
+  return `<section class="panel od-card">
+        <h2 class="od-h">همکاران این سفارش</h2>
+        ${list.length ? `<ul class="as-list">${rows}</ul>` : '<p class="od-muted">هنوز همکاری به این سفارش اختصاص داده نشده است.</p>'}
+        ${editable ? '<button class="secondary-btn od-edit" type="button" data-as-add>افزودن همکار</button>' : ""}
+        ${note}
+      </section>`;
+}
+
+function openAssignForm(o, editStaffId) {
+  if (REMOTE || !o) return;
+  if (o.deletedAt || isOrderLocked(o)) { toast("این سفارش قابل تغییر نیست؛ ابتدا سفارش یا مشتری آن را بازگردانید."); return; }
+  if (migrationBlocked()) return refuseMigration();
+  const f = $("#assignForm");
+  f.reset();
+  swClearErrs("assignForm");
+  assignOrderUid = StaffWages.orderKey(o);
+  assignEditStaffId = editStaffId ?? null;
+  const sel = f.elements.staffId;
+  if (assignEditStaffId === null) {
+    const taken = new Set(StaffWages.assignmentsOf(o).map((a) => String(a.staffId)));
+    const options = liveStaff().filter((s) => s.active && !taken.has(String(s.id)));
+    if (!options.length) { toast("همکار فعال و آزادی برای این سفارش وجود ندارد."); return; }
+    sel.innerHTML = options.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("");
+    sel.disabled = false;
+    $("#assignTitle").textContent = `افزودن همکار به سفارش ${o.id}`;
+  } else {
+    const s = swById(assignEditStaffId);
+    const a = StaffWages.findAssignment(o, assignEditStaffId);
+    if (!s || !a) { toast("این تخصیص پیدا نشد."); return; }
+    sel.innerHTML = `<option value="${esc(s.id)}">${esc(s.name)}</option>`;
+    sel.disabled = true;
+    f.elements.wage.value = typeof a.wage === "number" ? toFaDigits(String(a.wage)) : "";
+    $("#assignTitle").textContent = `دستمزد ${s.name} در سفارش ${o.id}`;
+  }
+  openModal("assign");
+}
+
+async function submitAssignment(e) {
+  e.preventDefault();
+  if (assignBusy) return;
+  assignBusy = true;
+  const btn = $("#assignSubmitBtn");
+  btn.disabled = true;
+  try {
+    await saveAssignment(e);
+  } finally {
+    assignBusy = false;
+    btn.disabled = false;
+  }
+}
+
+async function saveAssignment(e) {
+  swClearErrs("assignForm");
+  const d = new FormData(e.target);
+  const order = swOrderByKey(assignOrderUid);
+  if (!order || order.deletedAt) { toast("این سفارش پیدا نشد یا حذف شده است."); closeModal(); return; }
+  if (isOrderLocked(order)) { toast("مشتری این سفارش حذف شده است؛ ابتدا او را بازگردانید."); return; }
+  if (migrationBlocked()) return refuseMigration();
+
+  const editing = assignEditStaffId !== null;
+  const s = swById(editing ? assignEditStaffId : d.get("staffId"));
+  const errors = {};
+  if (!s || s.deletedAt) errors.staffId = "همکار انتخاب‌شده پیدا نشد.";
+  else if (editing && !StaffWages.findAssignment(order, s.id)) errors.staffId = "این تخصیص پیدا نشد.";
+  else if (!editing && !s.active) errors.staffId = "همکار غیرفعال را نمی‌توان به سفارش تخصیص داد.";
+  else if (!editing && StaffWages.findAssignment(order, s.id)) errors.staffId = "این همکار قبلاً به این سفارش تخصیص داده شده است.";
+  const wage = StaffWages.parseWage(d.get("wage"));
+  if (wage.error) errors.wage = wage.error;
+
+  const names = Object.keys(errors);
+  if (names.length) {
+    names.forEach((n) => swSetErr("assignForm", n, errors[n]));
+    $("#assignForm").elements[names[0]]?.focus();
+    return;
+  }
+
+  // بررسی پیش از ذخیره: دستمزد جدید نباید پرداخت‌های همکار را بیشتر از توافق کند
+  const change = { orderUid: StaffWages.orderKey(order), staffId: s.id, wage: wage.value };
+  const check = StaffWages.checkChange(StaffWages.totals(s, state.orders, change));
+  if (check.error) { swSetErr("assignForm", "wage", check.error); return; }
+
+  const hadField = Object.prototype.hasOwnProperty.call(order, "assignments");
+  const before = hadField ? order.assignments : undefined;
+  const current = StaffWages.assignmentsOf(order);
+  order.assignments = editing
+    ? current.map((a) => (String(a.staffId) === String(s.id) ? { staffId: s.id, wage: wage.value } : a))
+    : [...current, { staffId: s.id, wage: wage.value }];
+  if (!(await persist())) {
+    if (hadField) order.assignments = before;
+    else delete order.assignments;
+    return; // فرم با مقدارهای واردشده باز می‌ماند
+  }
+  closeModal();
+  refreshStaffViews();
+  toast(editing ? "دستمزد به‌روز شد." : "همکار به سفارش اضافه شد.");
+}
+
+async function removeAssignment(order, staffId) {
+  if (REMOTE || !order) return;
+  if (order.deletedAt || isOrderLocked(order)) { toast("این سفارش قابل تغییر نیست."); return; }
+  const s = swById(staffId);
+  if (!s || !StaffWages.findAssignment(order, s.id)) { toast("این تخصیص پیدا نشد."); return; }
+  if (!confirm(`«${s.name}» از این سفارش حذف شود؟ دستمزد توافق‌شده‌ی این سفارش از حساب او کم می‌شود.`)) return;
+  const check = StaffWages.checkChange(StaffWages.totals(s, state.orders, { orderUid: StaffWages.orderKey(order), staffId: s.id, remove: true }));
+  if (check.error) { toast(check.error); return; }
+  const before = order.assignments;
+  order.assignments = StaffWages.assignmentsOf(order).filter((a) => String(a.staffId) !== String(s.id));
+  if (!(await persist())) { order.assignments = before; return; }
+  refreshStaffViews();
+  toast("همکار از این سفارش حذف شد.");
 }
 
 /* ---------- امور مالی ---------- */
@@ -1164,6 +1509,8 @@ async function deleteStaffRecord(id) {
   if (!REMOTE) {
     const s = state.staff.find((x) => String(x.id) === String(id));
     if (!s || s.deletedAt) return;
+    const can = StaffWages.canDelete(s, state.orders);
+    if (can.error) { toast(can.error); return; }
     if (!confirm(`همکار «${s.name}» حذف شود؟ از بخش «حذف‌شده‌ها» بازگردانی می‌شود.`)) return;
     if (!(await setLocalDeleted(s, true))) return;
     toast("همکار حذف شد. از بخش «حذف‌شده‌ها» می‌توانید بازگردانید.");
@@ -1560,7 +1907,7 @@ async function resetData() {
 
 /* ---------- مودال‌ها ---------- */
 
-const MODALS = { order: "orderForm", payment: "paymentForm", void: "voidForm", customer: "customerForm", staff: "staffForm", tx: "txForm" };
+const MODALS = { order: "orderForm", payment: "paymentForm", void: "voidForm", customer: "customerForm", staff: "staffForm", tx: "txForm", wage: "wagePayForm", assign: "assignForm" };
 
 function openModal(which) {
   $("#modalBackdrop").classList.add("open");
@@ -1578,6 +1925,10 @@ function closeModal() {
   paymentOrderUid = null;
   voidOrderUid = null;
   voidPaymentId = null;
+  staffEditId = null;
+  wageStaffId = null;
+  assignOrderUid = null;
+  assignEditStaffId = null;
   $("#modalBackdrop").classList.remove("open");
   $$(".modal").forEach((m) => {
     m.classList.remove("show");
@@ -2412,13 +2763,19 @@ async function submitStaff(e) {
   const phone = String(d.get("phone") || "").trim();
   if (!name) { toast("نام همکار را وارد کنید."); return; }
 
+  if (!REMOTE) {
+    const ph = StaffWages.parsePhone(phone);
+    if (ph.error) { toast(ph.error); return; }
+    if (staffEditId !== null) return saveStaffEdit(name, role, ph.value);
+  }
+
   if (REMOTE) {
     const ok = await run(() => w("POST", "/staff", { id: Sync.uuid(), name, role_title: role, phone }, { title: `همکار: ${name}`, detail: role || "" }), "همکار جدید اضافه شد.");
     if (ok) { closeModal(); go("coworkers"); }
     return;
   }
 
-  const newStaff = { id: nextId(state.staff), name, role: role || "—", phone: toFaDigits(phone), active: true };
+  const newStaff = { id: nextId(state.staff), name, role: role || "—", phone: toFaDigits(StaffWages.parsePhone(phone).value), active: true };
   state.staff.unshift(newStaff);
   if (!(await persist())) { state.staff = state.staff.filter((x) => x !== newStaff); return; }
   closeModal();
@@ -2647,6 +3004,12 @@ function bindEvents() {
     if (e.target.closest("[data-od-pay]")) openPaymentForm(findOrderByKey(state.detailKey));
     const voidBtn = e.target.closest("[data-pay-void]");
     if (voidBtn) openVoidForm(findOrderByKey(state.detailKey), voidBtn.dataset.payVoid);
+    const od = findOrderByKey(state.detailKey);
+    if (e.target.closest("[data-as-add]")) openAssignForm(od, null);
+    const asEdit = e.target.closest("[data-as-edit]");
+    if (asEdit) openAssignForm(od, asEdit.dataset.asEdit);
+    const asRemove = e.target.closest("[data-as-remove]");
+    if (asRemove) removeAssignment(od, asRemove.dataset.asRemove);
   });
 
   $("#customersBody").addEventListener("click", (e) => {
@@ -2659,6 +3022,10 @@ function bindEvents() {
   });
 
   $("#staffBody").addEventListener("click", (e) => {
+    const det = e.target.closest("[data-staff-detail]");
+    if (det) return openStaffDetail(det.dataset.staffDetail);
+    const ed = e.target.closest("[data-edit-staff]");
+    if (ed) return openStaffForm(swById(ed.dataset.editStaff));
     const del = e.target.closest("[data-delete-staff]");
     if (del) return deleteStaffRecord(del.dataset.deleteStaff);
     const btn = e.target.closest("[data-toggle-staff]");
@@ -2713,7 +3080,17 @@ function bindEvents() {
 
   $("#addOrderBtn").addEventListener("click", () => openModal("order"));
   $("#addCustomerBtn").addEventListener("click", () => openModal("customer"));
-  $("#addStaffBtn").addEventListener("click", () => openModal("staff"));
+  $("#addStaffBtn").addEventListener("click", () => openStaffForm(null));
+  $("#staffDetailBack").addEventListener("click", () => go("coworkers"));
+  $("#staffDetailBody").addEventListener("click", (e) => {
+    if (e.target.closest("[data-sd-edit]")) return openStaffForm(swById(staffDetailId));
+    if (e.target.closest("[data-sd-toggle]")) return toggleStaff(staffDetailId).then(refreshStaffViews);
+    if (e.target.closest("[data-sd-pay]")) return openWagePayForm(swById(staffDetailId));
+    const ord = e.target.closest("[data-sd-order]");
+    if (ord) openOrderDetail(ord.dataset.sdOrder);
+  });
+  $("#wagePayForm").addEventListener("submit", submitWagePayment);
+  $("#assignForm").addEventListener("submit", submitAssignment);
   $("#addTxBtn").addEventListener("click", () => openModal("tx"));
   $$("[data-new-order]").forEach((b) =>
     b.addEventListener("click", () => {
