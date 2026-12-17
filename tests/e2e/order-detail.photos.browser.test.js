@@ -39,7 +39,9 @@ after(async () => {
 });
 
 async function openApp(viewport = { width: 1280, height: 900 }, mobile = false) {
-  const ctx = await browser.newContext({ viewport, isMobile: mobile, hasTouch: mobile });
+  // Firefox isMobile را پشتیبانی نمی‌کند؛ عرض ۳۹۰ برای بررسی سرریز کافی است
+  const touch = mobile && ENGINE !== "firefox";
+  const ctx = await browser.newContext({ viewport, isMobile: touch, hasTouch: touch });
   contexts.push(ctx);
   await installSimulation(ctx); // فقط با DOKHTYAR_SIMULATE_ENGINE_LIMITS؛ در CI استفاده نمی‌شود
   const page = await ctx.newPage();
