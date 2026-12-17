@@ -191,7 +191,8 @@ photoGated("دستگاه دیگر بدون عکس: uid سفارش‌ها و سف
   assert.deepEqual(s.orders.find((o) => o.id === "1405-011"), { id: "1405-011", uid: U1 }, "uid سفارش حفظ شد");
   assert.deepEqual(s.orders.find((o) => o.id === LEG), { id: LEG, uid: null }, "سفارش قدیمی بدون uid ماند");
   assert.deepEqual(s.rows, [], "عکسی منتقل نشده (عکس‌ها محلی‌اند)");
-  assert.deepEqual(s.model, {}, "هیچ ارجاعی بدون عکس ساخته نمی‌شود");
+  assert.deepEqual(s.refsEntries, [], "هیچ ارجاعی بدون عکس ساخته نمی‌شود");
+  assert.deepEqual(s.model, { [U1]: { state: "ok", count: 0, reasons: [] } }, "سفارش معتبر بدون عکس شمارش صفر دارد؛ سفارش بدون uid در مدل نیست (R3b)");
   assert.equal(await dst.page.evaluate(() => document.querySelector("#photoCheckCard").hidden), true, "پنل بررسی وقتی کاری نیست پنهان است");
   assert.deepEqual(src.errors, []);
   assert.deepEqual(dst.errors, []);
