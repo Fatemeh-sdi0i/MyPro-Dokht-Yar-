@@ -1655,7 +1655,7 @@ function financeSectionHtml() {
   const rows = [
     ["مبلغ سفارش‌های ثبت‌شده در بازه", r.orderTotal, "جمع قیمت سفارش‌های زنده که در بازه ثبت شده‌اند"],
     ["منهای دستمزد توافق‌شده همان سفارش‌ها", -r.agreedWages, "دستمزد خالی صفر حساب می‌شود"],
-    ["سود بر اساس توافق", r.agreedMargin, "مبلغ سفارش منهای دستمزد توافق‌شده"],
+    ["سود تخمینی بر اساس توافق", r.agreedMargin, r.unsetWages ? `تخمینی و قطعی نیست: ${toFaDigits(r.unsetWages)} تخصیص دستمزد ندارد؛ این سود از سود واقعی بیشتر نشان داده می‌شود` : "مبلغ سفارش‌ها منهای دستمزد توافق‌شده؛ تخمینی است و هزینه‌های دستی را لحاظ نمی‌کند"],
     ["پرداخت واقعی مشتری‌ها در بازه", r.paymentsIn, "پرداخت‌های باطل‌شده حساب نمی‌شوند"],
     ["درآمد دستی ثبت‌شده در امور مالی", r.manualIncome, "تراکنش‌های نوع درآمد"],
     ["منهای پرداخت واقعی دستمزد در بازه", -r.wagesPaid, "پرداخت‌های دستمزد همکاران"],
@@ -1670,7 +1670,7 @@ function financeSectionHtml() {
   if (r.undatedOrders) notes.push(`${toFaDigits(r.undatedOrders)} سفارش تاریخ ثبت معتبر ندارد و در هیچ بازه‌ای نیست.`);
   if (r.undatedPayments) notes.push(`${toFaDigits(r.undatedPayments)} پرداخت تاریخ معتبر ندارد و در هیچ بازه‌ای نیست.`);
   if (r.undatedWagePayments) notes.push(`${toFaDigits(r.undatedWagePayments)} پرداخت دستمزد تاریخ معتبر ندارد و در هیچ بازه‌ای نیست.`);
-  if (r.unsetWages) notes.push(`${toFaDigits(r.unsetWages)} تخصیص در بازه دستمزد توافق‌شده ندارد؛ سود بر اساس توافق ممکن است بیش از واقعیت باشد.`);
+  if (r.unsetWages) notes.push(`${toFaDigits(r.unsetWages)} تخصیص در بازه دستمزد توافق‌شده ندارد. سود تخمینی قطعی نیست و ممکن است بیشتر از سود واقعی نشان داده شود.`);
   return `
     <section class="panel fin-report">
       <h2 class="panel-title">گزارش مالی و عملکرد خیاطی</h2>
