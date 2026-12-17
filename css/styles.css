@@ -278,3 +278,7 @@ tr.urg-today td:first-child,tr.urg-near td:first-child{box-shadow:inset 3px 0 0 
 
 /* خطای فیلد فرم سفارش: زیر هر فیلد، با رنگ هشدار و بدون حرکت طرح */
 .field-err{display:block;min-height:0;color:#b3261e;font-size:10px;line-height:1.5}.field-err:empty{display:none}.form-grid input[aria-invalid="true"],.form-grid select[aria-invalid="true"]{border-color:#b3261e;outline-color:#b3261e}
+.field-note{font-size:11px;color:#61565a;line-height:1.7;margin:8px 0 0}.field-note:empty,.field-note[hidden]{display:none}.measure-field{margin:0 0 16px}.measure-field[hidden],#orderMeasureInputs[hidden]{display:none}.od-measures{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}.od-measures div{background:#fff;border-radius:12px;padding:9px 10px}.od-measures dt{font-size:10px;color:#75665e}.od-measures dd{margin:3px 0 0;font-weight:700}.od-edit{margin-top:4px}
+#orderStatusField[hidden]{display:none}
+/* فرم بلند (مثلاً ثبت سفارش دوخت با اندازه‌ها در تلفن): کل فرم قابل پیمایش است و بالا یا پایین آن بریده نمی‌شود */
+.modal-backdrop{overflow-y:auto;overscroll-behavior:contain}.modal-backdrop .modal{margin:auto}

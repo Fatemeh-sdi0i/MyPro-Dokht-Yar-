@@ -382,8 +382,13 @@
 </div>
 <div class="modal-backdrop" id="modalBackdrop">
   <form class="modal" id="orderForm" novalidate>
-    <button type="button" class="modal-close" data-close>×</button><p class="eyebrow">اطلاعات سفارش</p><h2>ثبت سفارش جدید</h2>
-    <div class="form-grid"><label>نام مشتری<input name="customer" required aria-describedby="orderErr-customer" placeholder="مثلاً مریم احمدی"><small class="field-err" id="orderErr-customer" data-err-for="customer" role="alert"></small></label><label>نوع سفارش<select name="type"><option value="sewing">دوخت لباس</option><option value="repair">تعمیرات</option></select></label><label>شرح سفارش<input name="description" required aria-describedby="orderErr-description" placeholder="مثلاً دوخت مانتو"><small class="field-err" id="orderErr-description" data-err-for="description" role="alert"></small></label><label>تاریخ تحویل<input name="due" type="text" inputmode="numeric" aria-describedby="orderErr-due" placeholder="۱۴۰۵/۰۹/۲۰"><small class="field-err" id="orderErr-due" data-err-for="due" role="alert"></small></label><label>مبلغ کل (تومان)<input name="price" type="number" min="0" inputmode="numeric" aria-describedby="orderErr-price" placeholder="۰"><small class="field-err" id="orderErr-price" data-err-for="price" role="alert"></small></label><label>وضعیت<select name="status"><option value="waiting">در انتظار شروع</option><option value="progress">در حال دوخت</option><option value="ready">آماده تحویل</option><option value="delivered">تحویل شده</option></select></label></div>
+    <button type="button" class="modal-close" data-close>×</button><p class="eyebrow">اطلاعات سفارش</p><h2 id="orderFormTitle">ثبت سفارش جدید</h2>
+    <div class="form-grid"><label>نام مشتری<input name="customer" required aria-describedby="orderErr-customer" placeholder="مثلاً مریم احمدی"><small class="field-err" id="orderErr-customer" data-err-for="customer" role="alert"></small></label><label>نوع سفارش<select name="type"><option value="sewing">دوخت لباس</option><option value="repair">تعمیرات</option></select></label><label>شرح سفارش<input name="description" required aria-describedby="orderErr-description" placeholder="مثلاً دوخت مانتو"><small class="field-err" id="orderErr-description" data-err-for="description" role="alert"></small></label><label>تاریخ تحویل<input name="due" type="text" inputmode="numeric" aria-describedby="orderErr-due" placeholder="۱۴۰۵/۰۹/۲۰"><small class="field-err" id="orderErr-due" data-err-for="due" role="alert"></small></label><label>مبلغ کل (تومان)<input name="price" type="number" min="0" inputmode="numeric" aria-describedby="orderErr-price" placeholder="۰"><small class="field-err" id="orderErr-price" data-err-for="price" role="alert"></small></label><label id="orderStatusField">وضعیت<select name="status"><option value="waiting">در انتظار شروع</option><option value="progress">در حال دوخت</option><option value="ready">آماده تحویل</option><option value="delivered">تحویل شده</option></select></label></div>
+    <section class="measure-field" id="orderMeasureField" aria-labelledby="orderMeasureTitle" hidden>
+      <div class="photo-head"><h3 id="orderMeasureTitle">اندازه‌ها (سانتی‌متر، اختیاری)</h3></div>
+      <div class="form-grid" id="orderMeasureInputs"><label>دورسینه<input name="m_bust" type="text" inputmode="decimal" aria-describedby="orderErr-m_bust" placeholder="مثلاً ۹۰"><small class="field-err" id="orderErr-m_bust" data-err-for="m_bust" role="alert"></small></label><label>دور کمر<input name="m_waist" type="text" inputmode="decimal" aria-describedby="orderErr-m_waist" placeholder="مثلاً ۷۰"><small class="field-err" id="orderErr-m_waist" data-err-for="m_waist" role="alert"></small></label><label>دور باسن<input name="m_hip" type="text" inputmode="decimal" aria-describedby="orderErr-m_hip" placeholder="مثلاً ۹۵"><small class="field-err" id="orderErr-m_hip" data-err-for="m_hip" role="alert"></small></label><label>قد لباس<input name="m_length" type="text" inputmode="decimal" aria-describedby="orderErr-m_length" placeholder="مثلاً ۱۱۰"><small class="field-err" id="orderErr-m_length" data-err-for="m_length" role="alert"></small></label></div>
+      <p class="field-note" id="orderMeasureNote" hidden></p>
+    </section>
     <section class="photo-field" id="orderPhotoField" aria-labelledby="orderPhotoTitle" hidden>
       <div class="photo-head"><h3 id="orderPhotoTitle">تصاویر سفارش</h3><span class="photo-count" id="orderPhotoCount">۰ از ۵</span></div>
       <label class="photo-pick"><span class="photo-pick-icon" aria-hidden="true">+</span><span><b>افزودن عکس</b><small id="orderPhotoRoom">ظرفیت باقی‌مانده: ۵</small></span><input id="orderPhotoInput" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
@@ -391,7 +396,7 @@
       <ul class="photo-grid" id="orderPhotoGrid" hidden></ul>
       <p class="photo-msg" id="orderPhotoMsg" role="status" aria-live="polite" data-error="false"></p>
     </section>
-    <button class="primary-btn full" type="submit">ثبت سفارش</button>
+    <button class="primary-btn full" id="orderSubmitBtn" type="submit">ثبت سفارش</button>
   </form>
   <form class="modal" id="customerForm">
     <button type="button" class="modal-close" data-close>×</button><p class="eyebrow">دفتر مشتریان</p><h2>افزودن مشتری جدید</h2>
@@ -434,6 +439,7 @@
 <script src="js/photo-store.js"></script>
 <script src="js/image-prep.js"></script>
 <script src="js/order-photos.js"></script>
+<script src="js/order-measures.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
