@@ -35,7 +35,7 @@
     "test:order-photos-cleanup": "node --test order-photos.cleanup.browser.test.js",
     "test:export-server": "node --test server.export.test.js server.export.real.test.js",
     "test:compat": "node --test browser.compat.test.js",
-    "test:compat-local": "node --test --test-concurrency=1 persistence.browser.test.js local-encryption.test.js",
+    "test:compat-local": "node --test --test-concurrency=1 persistence.browser.test.js local-encryption.test.js photo-store.browser.test.js photo-store.concurrency.browser.test.js image-prep.browser.test.js order-photos.browser.test.js order-photos.cleanup.browser.test.js",
     "test:restore-server": "node --test server.restore.test.js server.restore.real.test.js",
     "test:undo": "node --test transactions.undo.test.js",
     "test:undo-server": "node --test server.undo.test.js",

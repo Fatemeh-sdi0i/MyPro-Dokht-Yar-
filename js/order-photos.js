@@ -1,47 +1,48 @@
 /*
- * منطق ثبت سفارش همراه با عکس (PR C) و پاک‌سازی عکس‌های باقی‌مانده. بدون DOM؛ وابستگی‌ها تزریق می‌شوند تا در Node آزموده شود.
+ * منطق ثبت سفارش همراه با عکس و بازیابی ثبت‌های نیمه‌کاره (R3a). بدون DOM؛ وابستگی‌ها تزریق می‌شوند.
  *
- * ترتیب ثبت (فقط حالت محلی، همیشه زیر قفل مشترک بین تب‌ها اگر Web Locks باشد):
- *   ۱. اگر برای شناسه‌ی سفارش عکسی باقی مانده، ثبت متوقف می‌شود؛ هیچ‌چیز حذف نمی‌شود.
- *      (این بررسی برای سفارش بدون عکس هم انجام می‌شود تا عکس یتیم به سفارش جدید وصل نشود.)
- *   ۲. عکس‌ها یکی‌یکی با PhotoStore.putPhoto ذخیره می‌شوند؛ اگر یکی شکست بخورد، عکس‌های همین ثبت حذف می‌شوند.
- *   ۳. سفارش با commitOrder نوشته می‌شود (که خودش در صورت شکست، سفارش را از state برمی‌دارد).
- *   ۴. اگر commitOrder ناموفق باشد، عکس‌های همین ثبت حذف می‌شوند تا یتیم نماند.
+ * مالکیت: هر سفارش جدید uid تصادفی دارد. عکس‌ها با uid مالک می‌شوند و دفتر refs (LocalStore) این پیوند را ثبت می‌کند.
+ * شماره‌ی سفارش هیچ نقشی در مالکیت ندارد.
  *
- * پاک‌سازی عکس باقی‌مانده (فقط با تأیید صریح کاربر و فقط برای یک شماره‌ی مشخص):
- *   - هیچ سفارشی، فعال یا حذف‌شده‌ی نرم، با همان شماره نباشد. فهرست از ذخیره‌ی تأییدشده خوانده می‌شود.
- *   - داده‌ی سفارش‌ها کامل و معتبر خوانده شده باشد (loadKnownIds در غیر این صورت null می‌دهد).
- *   - قفل مشترک با ifAvailable گرفته شود؛ اگر Web Locks نباشد یا قفل آزاد نباشد، هیچ حذفی انجام نمی‌شود.
- *   - حذف با PhotoStore.deleteOrderPhotos در یک تراکنش انجام می‌شود؛ یا همه حذف می‌شوند یا هیچ‌کدام.
+ * ترتیب ثبت (همه داخل LocalStore.runExclusive؛ یک قفل مشترک بین تب‌ها):
+ *   ۱. دفتر journal ثبت را با شناسه‌ی عکس‌ها می‌نویسد (پیش از هر ردیف عکس).
+ *   ۲. ردیف‌های عکس نسخه‌ی ۲ نوشته می‌شوند. اگر یکی شکست بخورد، ردیف‌های همین ثبت حذف می‌شوند.
+ *   ۳. دفتر refs نوشته می‌شود (پیش از state).
+ *   ۴. state با applyState نوشته می‌شود؛ این نقطه‌ی تثبیت است. اگر ناموفق باشد refs و ردیف‌ها برمی‌گردند.
+ *   ۵. attempt در refs و journal نهایی می‌شود (اگر این مرحله شکست بخورد، بازیابی بعدی انجام می‌دهد).
+ *
+ * بازیابی (هنگام راه‌اندازی): برای هر attempt در journal:
+ *   - اگر سفارش آن uid در state تثبیت شده باشد، attempt نهایی می‌شود.
+ *   - وگرنه، فقط همان ردیف‌های همان attempt (با شرط مالک) و همان refs برگردانده می‌شوند.
+ * هیچ عکسی بدون این مسیر حذف یا به سفارش دیگری متصل نمی‌شود.
  */
 (function (root) {
   const LIMIT = 5;
-  // نام قفل مشترک بین تب‌ها: ثبت سفارش با عکس و پاک‌سازی عکس باقی‌مانده را سریال می‌کند
-  const LOCK_NAME = "dokhtyar-order-photos";
 
   const MESSAGES = {
     too_many: "حداکثر ۵ عکس برای هر سفارش مجاز است",
     total_exceeded: "فضای ذخیره‌ی عکس‌ها پر است؛ عکس دیگری اضافه نمی‌شود",
-    leftover: "برای این شماره‌ی سفارش از ثبت قبلی عکس مانده است؛ ثبت متوقف شد و چیزی حذف نشد. برای پاک‌سازی آن، از بخش زیر فرم استفاده کنید.",
+    journal_pending: "یک ثبت عکس نیمه‌کاره مانده است. صفحه را تازه کنید تا بازیابی انجام شود؛ چیزی ثبت نشد.",
+    uid_has_photos: "این سفارش قبلاً عکس دارد؛ ثبت تکراری انجام نشد.",
     photo_failed: "ذخیره‌ی عکس انجام نشد؛ سفارش ثبت نشد و عکس‌های این ثبت حذف شدند.",
     save_failed: "ذخیره‌ی سفارش انجام نشد؛ عکس‌های این ثبت حذف شدند و چیزی تغییر نکرد.",
-    cleanup_failed: "بعضی عکس‌های ناتمام حذف نشدند؛ پیش از ثبت دوباره همین شماره، باید بررسی شوند.",
+    cleanup_failed: "بعضی عکس‌های ناتمام حذف نشدند؛ این موارد در بازیابی بعدی بررسی می‌شوند.",
     storage_unavailable: "ذخیره‌سازی عکس در این مرورگر در دسترس نیست",
-    storage_error: "خواندن عکس‌های ذخیره‌شده انجام نشد؛ ثبت متوقف شد و چیزی تغییر نکرد.",
-    no_lock: "پاک‌سازی عکس‌های باقی‌مانده در این مرورگر امن نیست و انجام نشد. داده‌ها تغییری نکردند.",
-    busy: "در تب دیگری ثبت یا پاک‌سازی در جریان است؛ کمی صبر کنید و دوباره تلاش کنید. چیزی حذف نشد.",
-    state_unverified: "داده‌ی سفارش‌ها کامل و معتبر خوانده نشد؛ پاک‌سازی انجام نشد.",
-    order_exists: "برای این شماره‌ی سفارش، سفارشی در داده‌ها وجود دارد؛ این عکس‌ها یتیم نیستند و حذف نشدند.",
-    none: "عکس باقی‌مانده‌ای برای این شماره پیدا نشد.",
-    id_taken: "این شماره‌ی سفارش قبلاً برای یک سفارش ثبت‌شده استفاده شده و این صفحه آن را نمی‌بیند. برای ثبت، صفحه را تازه کنید. تا آن موقع چیزی ثبت یا حذف نشده است.",
-    cleanup_delete_failed: "حذف عکس‌های باقی‌مانده انجام نشد؛ هیچ عکسی حذف نشد و عکس‌های معتبر دست‌نخورده ماندند.",
+    storage_error: "خواندن یا نوشتن عکس‌ها انجام نشد؛ چیزی تغییر نکرد.",
+    no_locks: "این مرورگر قفل مشترک ندارد؛ عکس‌ها ذخیره نمی‌شوند و چیزی تغییر نکرد.",
+    not_persistent: "ذخیره‌ی دائمی فعال نیست؛ عکس ذخیره نمی‌شود.",
+    aux_unreadable: "دفتر عکس‌ها قابل خواندن نیست؛ ثبت عکس متوقف شد و چیزی تغییر نکرد.",
+    aux_invalid: "دفتر عکس‌ها ساختار نامعتبر دارد؛ ثبت عکس متوقف شد و چیزی تغییر نکرد.",
+    refs_conflict: "دفتر عکس‌ها در تب دیگری تغییر کرده؛ صفحه را تازه کنید.",
+    bad_input: "عکس یا سفارش نامعتبر است",
     default: "ذخیره‌ی عکس انجام نشد",
   };
 
-  // پیام فارسی برای کد خطای PhotoStore یا ImagePrep
+  // پیام فارسی برای کد خطای PhotoStore، LocalStore یا ImagePrep
   function messageFor(code, prepMessages) {
     if (prepMessages && prepMessages[code]) return prepMessages[code];
     if (MESSAGES[code]) return MESSAGES[code];
+    if (root.PhotoStore && root.PhotoStore.MESSAGES && root.PhotoStore.MESSAGES[code]) return root.PhotoStore.MESSAGES[code];
     if (code === "key_missing" || code === "vault_unavailable" || code === "no_vault" || code === "no_webcrypto") return MESSAGES.storage_unavailable;
     return MESSAGES.default;
   }
@@ -51,155 +52,172 @@
     return Math.max(0, limit - Math.max(0, count));
   }
 
-  async function cleanup(PhotoStore, ids) {
-    const failed = [];
-    for (const id of ids) {
-      try { await PhotoStore.deletePhoto(id); } catch (e) { failed.push(id); }
+  function isUid(v) {
+    return typeof v === "string" && /^u[0-9a-f]{32}$/.test(v);
+  }
+
+  // حذف عکس‌های یک attempt از refs و ردیف‌ها و journal؛ فقط ردیف‌های همین مالک و همین attempt
+  async function rollbackAttempt(tx, PhotoStore, attempt, ownerUid, photoIds) {
+    const refs = await tx.readRefs();
+    const entry = refs.entries[ownerUid];
+    if (entry) {
+      const keep = entry.photos.filter((p) => p.attempt !== attempt);
+      const entries = { ...refs.entries };
+      if (keep.length === 0) delete entries[ownerUid];
+      else entries[ownerUid] = { photos: keep };
+      if (keep.length !== entry.photos.length) await tx.writeRefs({ entries }, refs.refsRev);
     }
-    return failed;
+    await PhotoStore.deleteRows(photoIds.map((id) => ({ id, ownerUid })));
+    const j = await tx.readJournal();
+    if (j.attempts[attempt]) {
+      delete j.attempts[attempt];
+      await tx.writeJournal(j);
+    }
   }
 
-  function hasLocks(locks) {
-    return Boolean(locks && typeof locks.request === "function");
-  }
-
-  // اجرای fn زیر قفل مشترک. بدون Web Locks، fn بدون قفل اجرا می‌شود؛ در آن حالت پاک‌سازی هم انجام نمی‌شود.
-  function withLock(locks, fn) {
-    if (!hasLocks(locks)) return fn();
-    return locks.request(LOCK_NAME, () => fn());
-  }
-
-  /**
-   * توضیح یک توقف «leftover» برای کاربر: آیا شماره را سفارش معتبری دارد (کاربر باید صفحه را تازه کند)،
-   * یا واقعاً عکس یتیم است (پاک‌سازی تأییدشده ممکن است)، یا وضعیت قابل تشخیص نیست.
-   */
-  async function explainLeftover({ orderId, PhotoStore, loadKnownIds }) {
-    const r = await inspectLeftover({ orderId, PhotoStore, loadKnownIds });
-    if (r.code === "order_exists") return { kind: "id_taken", message: MESSAGES.id_taken };
-    if (r.ok) return { kind: "orphan", message: MESSAGES.leftover };
-    if (r.code === "none") return { kind: "gone", message: MESSAGES.none };
-    return { kind: "unknown", message: MESSAGES.leftover };
-  }
-
-  // بررسی مالکیت فقط خواندنی: یتیم است اگر هیچ سفارشی (فعال یا حذف‌شده) با این شماره نباشد
-  async function ownershipCheck(orderId, PhotoStore, loadKnownIds) {
-    const known = await loadKnownIds();
-    if (!known || typeof known.has !== "function") return { code: "state_unverified" };
-    if (known.has(orderId)) return { code: "order_exists" };
-    const rows = await PhotoStore.listPhotos(orderId);
-    if (rows.length === 0) return { code: "none" };
-    const bytes = rows.reduce((s, r) => s + (Number(r.size) || 0), 0);
-    return { count: rows.length, bytes };
-  }
-
-  function failure(code) {
-    return { ok: false, code, message: MESSAGES[code] || MESSAGES.default, count: 0, bytes: 0 };
-  }
-
-  // فقط برای نمایش تعداد و حجم پیش از تأیید کاربر؛ چیزی حذف نمی‌کند
-  async function inspectLeftover({ orderId, PhotoStore, loadKnownIds, locks }) {
-    // بدون قفل مشترک حتی نمایش هم معنا ندارد: پاک‌سازی در این مرورگر انجام نمی‌شود، پس پیام همان را می‌گوید
-    if (locks !== undefined && !hasLocks(locks)) return failure("no_lock");
-    try {
-      const c = await ownershipCheck(orderId, PhotoStore, loadKnownIds);
-      if (c.code) return failure(c.code);
-      return { ok: true, code: "", message: "", count: c.count, bytes: c.bytes };
-    } catch (err) {
-      return failure("storage_error");
+  // نهایی‌کردن attempt پس از تثبیت سفارش: attempt در refs پاک می‌شود و از journal حذف می‌شود
+  async function finalizeAttempt(tx, ownerUid, attempt) {
+    const refs = await tx.readRefs();
+    const entry = refs.entries[ownerUid];
+    if (entry && entry.photos.some((p) => p.attempt === attempt)) {
+      const entries = { ...refs.entries };
+      entries[ownerUid] = { photos: entry.photos.map((p) => (p.attempt === attempt ? { id: p.id, attempt: null } : p)) };
+      await tx.writeRefs({ entries }, refs.refsRev);
+    }
+    const j = await tx.readJournal();
+    if (j.attempts[attempt]) {
+      delete j.attempts[attempt];
+      await tx.writeJournal(j);
     }
   }
 
   /**
-   * پاک‌سازی عکس‌های باقی‌مانده‌ی یک شماره‌ی سفارش. فقط پس از تأیید صریح کاربر فراخوانده شود.
+   * ثبت یک سفارش جدید همراه با عکس‌ها.
    * @param {object} args
-   * @param {string} args.orderId
+   * @param {object} args.LocalStore  runExclusive و نوشتن state را فراهم می‌کند
    * @param {object} args.PhotoStore
-   * @param {object} args.locks  navigator.locks (اگر نباشد، انجام نمی‌شود)
-   * @param {() => Promise<Set<string>|null>} args.loadKnownIds  شماره‌های همه‌ی سفارش‌ها از ذخیره‌ی تأییدشده؛ null یعنی نامعتبر
+   * @param {string} args.ownerUid  uid سفارش؛ باید از پیش ساخته شده باشد
+   * @param {Uint8Array[]} args.photos
+   * @param {(tx: object) => Promise<void>} args.applyState  سفارش را به state اضافه و با tx.commit می‌نویسد؛ اگر ناموفق باشد خطا می‌دهد و خودش برمی‌گرداند
    */
-  async function clearLeftover({ orderId, PhotoStore, locks, loadKnownIds }) {
-    if (!hasLocks(locks)) return failure("no_lock");
-    let result = failure("busy");
+  async function saveOrderPhotos({ LocalStore, PhotoStore, ownerUid, photos, applyState, limit = LIMIT }) {
+    const fail = (code, cleanupFailed = false) => ({
+      ok: false,
+      code,
+      message: messageFor(code) + (cleanupFailed ? " " + MESSAGES.cleanup_failed : ""),
+      photoIds: [],
+    });
+    if (!isUid(ownerUid) || typeof applyState !== "function") return fail("bad_input");
+    if (!Array.isArray(photos) || photos.length === 0) return fail("bad_input");
+    if (photos.length > limit) return fail("too_many");
+
     try {
-      await locks.request(LOCK_NAME, { ifAvailable: true }, async (lock) => {
-        if (!lock) return; // قفل آزاد نبود: هیچ‌چیز انجام نمی‌شود
-        let check;
+      return await LocalStore.runExclusive(async (tx) => {
+        const journal = await tx.readJournal(); // دفتر غیرقابل‌خواندن خطا می‌دهد
+        if (Object.keys(journal.attempts).length > 0) return fail("journal_pending");
+        const refs = await tx.readRefs();
+        if (refs.entries[ownerUid]) return fail("uid_has_photos");
+
+        const attempt = PhotoStore.newPhotoId();
+        const ids = photos.map(() => PhotoStore.newPhotoId());
+        journal.attempts[attempt] = { ownerUid, photoIds: ids, createdAt: Date.now() };
+        await tx.writeJournal(journal); // ۱
+
+        const rollback = async () => {
+          try {
+            await rollbackAttempt(tx, PhotoStore, attempt, ownerUid, ids);
+            return false;
+          } catch (err) {
+            return true; // باقی‌مانده در journal است و بازیابی بعدی آن را حل می‌کند
+          }
+        };
+
         try {
-          check = await ownershipCheck(orderId, PhotoStore, loadKnownIds);
+          for (let i = 0; i < photos.length; i += 1) {
+            await PhotoStore.putOwnedPhoto({ id: ids[i], ownerUid, bytes: photos[i] }); // ۲
+          }
         } catch (err) {
-          result = failure("storage_error");
-          return;
+          const left = await rollback();
+          return fail(err && err.code === "total_exceeded" ? "total_exceeded" : "photo_failed", left);
         }
-        if (check.code) { result = failure(check.code); return; }
+
         try {
-          const count = await PhotoStore.deleteOrderPhotos(orderId); // یک تراکنش: همه یا هیچ
-          result = { ok: true, code: "", message: "", count, bytes: check.bytes };
+          const entries = { ...refs.entries, [ownerUid]: { photos: ids.map((id) => ({ id, attempt })) } };
+          await tx.writeRefs({ entries }, refs.refsRev); // ۳
         } catch (err) {
-          result = failure("cleanup_delete_failed");
+          const left = await rollback();
+          return fail("save_failed", left);
         }
+
+        try {
+          await applyState(tx); // ۴: نقطه‌ی تثبیت
+        } catch (err) {
+          // applyState خودش state حافظه را برمی‌گرداند؛ اینجا refs و ردیف‌ها برمی‌گردند
+          const refsLeft = await (async () => {
+            try {
+              const r = await tx.readRefs();
+              const e = r.entries[ownerUid];
+              if (e) {
+                const entries = { ...r.entries };
+                delete entries[ownerUid];
+                await tx.writeRefs({ entries }, r.refsRev);
+              }
+              return false;
+            } catch (e2) { return true; }
+          })();
+          const left = await rollback();
+          return fail("save_failed", refsLeft || left);
+        }
+
+        try {
+          await finalizeAttempt(tx, ownerUid, attempt); // ۵
+        } catch (err) {
+          // سفارش تثبیت شده است؛ attempt باقی‌مانده در بازیابی بعدی نهایی می‌شود
+        }
+        return { ok: true, code: "", message: "", photoIds: ids };
       });
     } catch (err) {
-      return failure("no_lock");
+      const code = err && err.code ? err.code : "storage_error";
+      return fail(code);
     }
-    return result;
   }
 
   /**
-   * @param {object} args
-   * @param {string} args.orderId  شناسه‌ی سفارش (پیش از ذخیره مشخص است)
-   * @param {Uint8Array[]} args.photos  خروجی آماده‌شده‌ی ImagePrep
-   * @param {object} args.PhotoStore
-   * @param {() => Promise<boolean>} args.commitOrder  سفارش را می‌نویسد؛ false یعنی نوشته نشد و خودش برگردانده است
-   * @returns {Promise<{ok: boolean, code?: string, message: string, photoIds: string[], cleanupFailed: string[]}>}
+   * بازیابی ثبت‌های نیمه‌کاره در راه‌اندازی. فقط داخل قفل مشترک.
+   * committedUids از state تثبیت‌شده خوانده می‌شود؛ هیچ داده‌ی دیگری لمس نمی‌شود.
    */
-  async function saveOrderWithPhotos({ orderId, photos, PhotoStore, commitOrder, limit = LIMIT }) {
-    const fail = (code, extra = {}) => {
-      const cleanupFailed = extra.cleanupFailed || [];
-      const message = messageFor(code) + (cleanupFailed.length ? " " + MESSAGES.cleanup_failed : "");
-      return { ok: false, code, message, photoIds: [], cleanupFailed };
-    };
-    if (!Array.isArray(photos) || photos.length > limit) return fail("too_many");
-
-    // عکس باقی‌مانده حتی برای سفارش بدون عکس ثبت را متوقف می‌کند، تا به سفارش جدید وصل نشود
-    let leftover = [];
+  async function recoverPending({ LocalStore, PhotoStore }) {
     try {
-      leftover = await PhotoStore.listPhotos(orderId);
+      return await LocalStore.runExclusive(async (tx) => {
+        const journal = await tx.readJournal();
+        const attempts = Object.keys(journal.attempts);
+        const report = { ok: true, finalized: 0, rolledBack: 0, failed: [] };
+        if (attempts.length === 0) return report;
+        const committed = await tx.committedUids();
+        for (const attempt of attempts) {
+          const at = journal.attempts[attempt];
+          try {
+            if (committed.has(at.ownerUid)) {
+              await finalizeAttempt(tx, at.ownerUid, attempt);
+              report.finalized += 1;
+            } else {
+              await rollbackAttempt(tx, PhotoStore, attempt, at.ownerUid, at.photoIds);
+              report.rolledBack += 1;
+            }
+          } catch (err) {
+            report.failed.push(attempt);
+            report.ok = false;
+          }
+        }
+        return report;
+      });
     } catch (err) {
-      // بدون ذخیره‌ساز در دسترس، عکسی هم وجود ندارد که به سفارش وصل شود: سفارش بدون عکس ادامه می‌یابد
-      if (photos.length === 0 && err && err.code === "storage_unavailable") leftover = [];
-      else return fail(err && err.code ? err.code : "storage_error");
+      return { ok: false, code: err && err.code ? err.code : "storage_error", finalized: 0, rolledBack: 0, failed: [] };
     }
-    if (leftover.length > 0) return fail("leftover");
-
-    if (photos.length === 0) {
-      const committed = await commitOrder();
-      return committed ? { ok: true, message: "", photoIds: [], cleanupFailed: [] } : fail("save_failed");
-    }
-
-    const ids = [];
-    for (const bytes of photos) {
-      try {
-        ids.push(await PhotoStore.putPhoto(orderId, bytes));
-      } catch (err) {
-        const failed = await cleanup(PhotoStore, ids);
-        return fail(err && err.code === "total_exceeded" ? "total_exceeded" : "photo_failed", { cleanupFailed: failed });
-      }
-    }
-
-    let committed = false;
-    try {
-      committed = await commitOrder();
-    } catch (err) {
-      committed = false;
-    }
-    if (committed) return { ok: true, message: "", photoIds: ids, cleanupFailed: [] };
-
-    const failed = await cleanup(PhotoStore, ids);
-    return fail("save_failed", { cleanupFailed: failed });
   }
 
   root.OrderPhotos = {
-    saveOrderWithPhotos, inspectLeftover, explainLeftover, clearLeftover, withLock, messageFor, capacity,
-    LIMIT, LOCK_NAME, MESSAGES,
+    saveOrderPhotos, recoverPending, messageFor, capacity, isUid,
+    LIMIT, MESSAGES,
   };
 })(typeof window !== "undefined" ? window : globalThis);

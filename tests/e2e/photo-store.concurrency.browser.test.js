@@ -1,9 +1,11 @@
-// آزمون‌های مرورگری PR A: همزمانی دو تب (سقف تعداد و حجم)، شکست رمزنگاری بدون رکورد ناقص،
-// AAD نامطابق بدون تغییر رکورد، و اینکه عکس هرگز کلید Vault جدید نمی‌سازد.
+// آزمون‌های مرورگری R3a: همزمانی دو تب (سقف تعداد و حجم برای مالک)، شکست رمزنگاری بدون رکورد ناقص،
+// مالک یا AAD نامطابق بدون تغییر رکورد، و اینکه عکس هرگز کلید Vault جدید نمی‌سازد.
 const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const http = require("http"), fs = require("fs"), path = require("path");
-const { chromium } = require("playwright");
+const playwright = require("playwright");
+const { probeCapabilities, runGated } = require("./engine-capabilities.js");
+const ENGINE = process.env.BROWSER || "chromium"; // chromium | firefox | webkit (CI: browser-compat)
 const ROOT = process.env.DOKHTYAR_ROOT || path.resolve(__dirname, "../..");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css" };
 let server, base, browser; const contexts = [];
@@ -15,7 +17,8 @@ before(async () => {
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   base = `http://127.0.0.1:${server.address().port}`;
-  browser = await chromium.launch();
+  browser = await playwright[ENGINE].launch();
+  CAPS = await probeCapabilities(browser, base);
 });
 after(async () => { for (const c of contexts) await c.close().catch(() => {}); await browser?.close(); server?.close(); });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -29,72 +32,76 @@ async function boot(page) {
 }
 async function newCtx() { const ctx = await browser.newContext(); contexts.push(ctx); return ctx; }
 
-test("دو تب هم‌زمان: سقف ۵ عکس برای یک سفارش حفظ می‌شود", async () => {
+const OWNER = "u" + "3".repeat(32);
+const OWNER_B = "u" + "4".repeat(32);
+// ثبت یک عکس نسخه‌ی ۲ داخل صفحه؛ نتیجه‌ی ok یا کد خطا
+const putIn = (p, owner, n, size = 32) => p.evaluate(({ owner, n, size }) => PhotoStore.putOwnedPhoto({ id: PhotoStore.newPhotoId(), ownerUid: owner, bytes: new Uint8Array(size).fill(n) }).then(() => "ok", (e) => e.code), { owner, n, size });
+async function rowsFor(p, owner) { return (await p.evaluate(() => PhotoStore.scanRows())).filter((r) => r.ownerUid === owner); }
+
+// قابلیت‌های موتور: اگر نباشد، آزمون انتظار امن را اجرا می‌کند (skip نمی‌شود)
+let CAPS = { cryptoKeyIdb: false, jpegCanvas: false };
+function photoGated(name, needs, durable) {
+  test(name, () => runGated(name, needs, durable, { caps: CAPS, browser, base }));
+}
+
+photoGated("دو تب هم‌زمان: سقف ۵ عکس برای یک مالک حفظ می‌شود", ["key"], async () => {
   const ctx = await newCtx();
   const a = await ctx.newPage(), b = await ctx.newPage();
   await boot(a); await boot(b);
-  const put = (p, n) => p.evaluate((n) => PhotoStore.putPhoto("order-race", new Uint8Array(32).fill(n)).then(() => "ok", (e) => e.code), n);
-  const results = await Promise.all([...Array(4).keys()].flatMap((i) => [put(a, i), put(b, i + 10)]));
-  const ok = results.filter((r) => r === "ok").length;
-  const tooMany = results.filter((r) => r === "too_many").length;
-  assert.equal(ok, 5, "پذیرفته‌شده‌ها: " + JSON.stringify(results));
-  assert.equal(tooMany, 3);
-  assert.equal((await a.evaluate(() => PhotoStore.listPhotos("order-race"))).length, 5);
+  const results = await Promise.all([...Array(4).keys()].flatMap((i) => [putIn(a, OWNER, i), putIn(b, OWNER, i + 10)]));
+  assert.equal(results.filter((r) => r === "ok").length, 5, "پذیرفته‌شده‌ها: " + JSON.stringify(results));
+  assert.equal(results.filter((r) => r === "too_many").length, 3);
+  assert.equal((await rowsFor(a, OWNER)).length, 5);
 });
 
-test("دو تب هم‌زمان: سقف ۱۰۰ مگابایت کل پابرجاست", async () => {
+photoGated("دو تب هم‌زمان: سقف ۱۰۰ مگابایت کل پابرجاست", ["key"], async () => {
   const ctx = await newCtx();
   const a = await ctx.newPage(), b = await ctx.newPage();
   await boot(a); await boot(b);
   const MB5 = 5 * 1024 * 1024;
-  // ۱۹ عکس ۵ مگابایتی (۹۵ مگابایت) روی چهار سفارش
+  // ۱۹ عکس ۵ مگابایتی (۹۵ مگابایت) برای چهار مالک؛ هر مالک حداکثر ۵ عکس
+  const ownerOf = (k) => "u" + k.toString(16).repeat(32);
   for (let i = 0; i < 19; i += 1) {
-    await a.evaluate(async ([o, n]) => PhotoStore.putPhoto(o, new Uint8Array(n).fill(1)), [`o${Math.floor(i / 5)}`, MB5]);
+    assert.equal(await putIn(a, ownerOf(1 + Math.floor(i / 5)), 1, MB5), "ok", "پیش‌زمینه‌ی عکس " + i);
   }
-  const st = await a.evaluate(() => PhotoStore.stats());
-  assert.equal(st.totalBytes, 19 * MB5);
-  const res = await Promise.all([
-    a.evaluate(async (n) => PhotoStore.putPhoto("x1", new Uint8Array(n)).then(() => "ok", (e) => e.code), MB5),
-    b.evaluate(async (n) => PhotoStore.putPhoto("x2", new Uint8Array(n)).then(() => "ok", (e) => e.code), MB5),
-  ]);
+  const total = await a.evaluate(async () => (await PhotoStore.scanRows()).reduce((s, r) => s + r.size, 0));
+  assert.equal(total, 19 * MB5);
+  const res = await Promise.all([putIn(a, ownerOf(9), 1, MB5), putIn(b, ownerOf(10), 2, MB5)]); // مالکان تازه: فقط سقف حجم مطرح است
   assert.deepEqual(res.sort(), ["ok", "total_exceeded"], "نتیجه: " + JSON.stringify(res));
-  assert.equal((await a.evaluate(() => PhotoStore.stats())).totalBytes, 100 * 1024 * 1024);
+  const after = await a.evaluate(async () => (await PhotoStore.scanRows()).reduce((s, r) => s + r.size, 0));
+  assert.equal(after, 100 * 1024 * 1024);
 });
 
-test("شکست رمزنگاری: هیچ رکورد ناقصی نوشته نمی‌شود", async () => {
+photoGated("شکست رمزنگاری: هیچ ردیف ناقصی نوشته نمی‌شود", ["key"], async () => {
   const ctx = await newCtx(); const p = await ctx.newPage(); await boot(p);
-  await p.evaluate(() => PhotoStore.putPhoto("o-ok", new Uint8Array(10)));
-  const before = await p.evaluate(() => PhotoStore.stats());
-  const code = await p.evaluate(async () => {
+  assert.equal(await putIn(p, OWNER, 1, 10), "ok");
+  const before = await p.evaluate(() => PhotoStore.scanRows());
+  const msg = await p.evaluate(async (owner) => {
     const orig = LocalStore.sealBytes;
     LocalStore.sealBytes = () => Promise.reject(new Error("خطای رمزنگاری (آزمون)"));
-    try { await PhotoStore.putPhoto("o-fail", new Uint8Array(10)); return "ok"; }
+    try { await PhotoStore.putOwnedPhoto({ id: PhotoStore.newPhotoId(), ownerUid: owner, bytes: new Uint8Array(10) }); return "ok"; }
     catch (e) { return e.message; } finally { LocalStore.sealBytes = orig; }
-  });
-  assert.equal(code, "خطای رمزنگاری (آزمون)");
-  assert.deepEqual(await p.evaluate(() => PhotoStore.stats()), before);
-  assert.equal((await p.evaluate(() => PhotoStore.listPhotos("o-fail"))).length, 0);
+  }, OWNER);
+  assert.equal(msg, "خطای رمزنگاری (آزمون)");
+  assert.deepEqual(await p.evaluate(() => PhotoStore.scanRows()), before);
 });
 
-test("شکست رمزگشایی یا AAD نامطابق: رکورد اصلی دست‌نخورده می‌ماند", async () => {
+photoGated("مالک یا AAD نامطابق: رمزگشایی شکست می‌خورد و ردیف اصلی دست‌نخورده می‌ماند", ["key"], async () => {
   const ctx = await newCtx(); const p = await ctx.newPage(); await boot(p);
-  const id = await p.evaluate(() => PhotoStore.putPhoto("order-d", new Uint8Array([1, 2, 3, 4, 5])));
-  // دستکاری مستقیم رکورد در IndexedDB: تغییر orderId (AAD نامطابق)
-  await p.evaluate((photoId) => new Promise((resolve, reject) => {
-    const r = indexedDB.open("dokhtyar-photos", 1);
+  const id = await p.evaluate(({ owner }) => { window.__id = PhotoStore.newPhotoId(); return PhotoStore.putOwnedPhoto({ id: window.__id, ownerUid: owner, bytes: new Uint8Array([1, 2, 3, 4, 5]) }).then(() => window.__id); }, { owner: OWNER });
+  // دستکاری مستقیم رکورد در IndexedDB: تغییر مالک (AAD نامطابق)
+  await p.evaluate(({ photoId, other }) => new Promise((resolve, reject) => {
+    const r = indexedDB.open("dokhtyar-photos");
     r.onsuccess = () => { const db = r.result; const tx = db.transaction("photos", "readwrite"); const s = tx.objectStore("photos");
-      const g = s.get(photoId); g.onsuccess = () => { const rec = g.result; rec.orderId = "order-other"; s.put(rec); }; tx.oncomplete = () => { db.close(); resolve(); }; tx.onerror = () => reject(tx.error); };
-  }), id);
-  const code = await p.evaluate((photoId) => PhotoStore.getPhoto(photoId).then(() => "ok", (e) => e.code), id);
+      const g = s.get(photoId); g.onsuccess = () => { const rec = g.result; rec.ownerUid = other; s.put(rec); }; tx.oncomplete = () => { db.close(); resolve(); }; tx.onerror = () => reject(tx.error); };
+  }), { photoId: id, other: OWNER_B });
+  const code = await p.evaluate((photoId) => PhotoStore.getRow(photoId).then((row) => PhotoStore.decryptRow(row)).then(() => "ok", (e) => e.code), id);
   assert.equal(code, "decrypt_failed");
-  const still = await p.evaluate((photoId) => new Promise((resolve) => {
-    const r = indexedDB.open("dokhtyar-photos", 1);
-    r.onsuccess = () => { const db = r.result; const g = db.transaction("photos").objectStore("photos").get(photoId); g.onsuccess = () => { db.close(); resolve(g.result ? g.result.orderId : null); }; };
-  }), id);
-  assert.equal(still, "order-other", "رکورد نباید بازنویسی یا حذف شده باشد");
+  const still = await p.evaluate((photoId) => PhotoStore.getRow(photoId).then((r) => r.ownerUid), id);
+  assert.equal(still, OWNER_B, "رکورد نباید بازنویسی یا حذف شده باشد");
 });
 
-test("خواندن و نوشتن عکس هرگز کلید Vault جدید نمی‌سازد", async () => {
+photoGated("خواندن و نوشتن عکس هرگز کلید Vault جدید نمی‌سازد", ["key"], async () => {
   const ctx = await newCtx(); const p = await ctx.newPage();
   await p.goto(base + "/index.html");
   await waitFor(() => p.evaluate(() => Boolean(window.LocalStore && LocalStore.isReady())), "ready");
@@ -106,8 +113,7 @@ test("خواندن و نوشتن عکس هرگز کلید Vault جدید نمی�
     r.onerror = () => resolve(-1);
   }));
   const before = await countKeys();
-  const code = await p.evaluate(() => PhotoStore.putPhoto("order-nokey", new Uint8Array(4)).then(() => "ok", (e) => e.code));
-  const after = await countKeys();
+  const code = await putIn(p, OWNER, 0, 4);
   assert.equal(code, "ok", "کلید از بوت برنامه موجود است و نوشتن باید انجام شود");
-  assert.equal(after, before, "عکس نباید کلید جدید بسازد");
+  assert.equal(await countKeys(), before, "عکس نباید کلید جدید بسازد");
 });

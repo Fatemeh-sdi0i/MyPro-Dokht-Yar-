@@ -213,16 +213,16 @@ test("دو سفارش با uid یکسان نوشته نمی‌شوند", async (
   const storage = fakeStorage();
   await start(storage);
   const order = (uid, number) => ({ orderUid: uid, number, customer: "x", items: [], status: "new" });
-  await LS.saveAsync({ ...seed(), orders: [order("uA", 1)] });
+  await LS.saveAsync({ ...seed(), orders: [order("u" + "e".repeat(32), 1)] });
   const before = storage.map.get(LS.V3_KEY);
-  assert.equal(await LS.saveAsync({ ...seed(), orders: [order("uB", 2), order("uB", 3)] }), false);
+  assert.equal(await LS.saveAsync({ ...seed(), orders: [order("u" + "f".repeat(32), 2), order("u" + "f".repeat(32), 3)] }), false);
   assert.equal(storage.map.get(LS.V3_KEY), before);
 });
 
 test("حذف uid از یک سفارش موجود نوشته نمی‌شود، مگر در مسیر صریح بازیابی", async () => {
   const storage = fakeStorage();
   await start(storage);
-  const order = { orderUid: "uKeep", number: 1, customer: "x", items: [], status: "new" };
+  const order = { orderUid: "u" + "c".repeat(32), number: 1, customer: "x", items: [], status: "new" };
   await LS.saveAsync({ ...seed(), orders: [order] });
   const before = storage.map.get(LS.V3_KEY);
   const without = { ...order };
@@ -236,7 +236,7 @@ test("بازیابی بکاپ با uid تکراری رد می‌شود و داد
   await start(storage);
   await LS.saveAsync(withCustomer("فعلی"));
   const before = storage.map.get(LS.V3_KEY);
-  const dupOrder = (n) => ({ orderUid: "uSame", number: n, customer: "x", items: [], status: "new" });
+  const dupOrder = (n) => ({ orderUid: "u" + "d".repeat(32), number: n, customer: "x", items: [], status: "new" });
   await assert.rejects(LS.restoreBackup({ ...seed(), orders: [dupOrder(1), dupOrder(2)] }));
   assert.equal(storage.map.get(LS.V3_KEY), before);
 });
