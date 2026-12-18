@@ -125,7 +125,7 @@ test('payments: two simultaneous payments for the full remaining amount cannot b
 
 test('wage change: lowering below what is already paid is refused; raising is allowed', async () => {
   const s = await newStaff();
-  const a = (await assign(orderA, s, 300000)).json().items[0];
+  const a = (await assign(orderA, s, 300000)).json().items.find((x) => x.staff_id === s);
   await call('POST', `/api/v1/staff/${s}/wage-payments`, { amount: 200000 });
   const low = await call('PATCH', `/api/v1/orders/${orderA}/assignments/${a.id}`, { wage: 100000 });
   assert.equal(low.statusCode, 400);
@@ -137,7 +137,7 @@ test('wage change: lowering below what is already paid is refused; raising is al
 
 test('wage change: a stale version is refused', async () => {
   const s = await newStaff();
-  const a = (await assign(orderB, s, 10000)).json().items[0];
+  const a = (await assign(orderB, s, 10000)).json().items.find((x) => x.staff_id === s);
   const res = await call('PATCH', `/api/v1/orders/${orderB}/assignments/${a.id}`, { wage: 20000, version: a.version + 9 });
   assert.equal(res.statusCode, 409);
   assert.equal(res.json().error, 'version_conflict');
@@ -145,7 +145,7 @@ test('wage change: a stale version is refused', async () => {
 
 test('removal: blocked when it would leave payments above the agreed total; allowed otherwise and keeps history', async () => {
   const s = await newStaff();
-  const a = (await assign(orderA, s, 100000)).json().items[0];
+  const a = (await assign(orderA, s, 100000)).json().items.find((x) => x.staff_id === s);
   await call('POST', `/api/v1/staff/${s}/wage-payments`, { amount: 60000, note: 'بیعانه' });
   const blocked = await call('DELETE', `/api/v1/orders/${orderA}/assignments/${a.id}`);
   assert.equal(blocked.statusCode, 400);
