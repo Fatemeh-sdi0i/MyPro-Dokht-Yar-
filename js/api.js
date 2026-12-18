@@ -54,6 +54,11 @@
     orders: () => request("GET", "/orders"),
     createOrder: (body) => request("POST", "/orders", body),
     setOrderStatus: (id, to) => request("POST", `/orders/${id}/status`, { to }),
+    // ویرایش، پرداخت و باطل‌کردن پرداخت فقط آنلاین‌اند (مانده را سرور زیر قفل بررسی می‌کند)
+    patchOrder: (id, body) => request("PATCH", `/orders/${id}`, body),
+    orderPayments: (id) => request("GET", `/orders/${id}/payments`),
+    addOrderPayment: (id, body) => request("POST", `/orders/${id}/payments`, body),
+    voidOrderPayment: (id, pid, body) => request("POST", `/orders/${id}/payments/${pid}/void`, body),
 
     staff: () => request("GET", "/staff"),
     createStaff: (body) => request("POST", "/staff", body),

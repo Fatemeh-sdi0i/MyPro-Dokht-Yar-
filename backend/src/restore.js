@@ -23,9 +23,18 @@ async function insertAll(c, shopId, data) {
   }
   for (const r of data.orders) {
     await c.query(
-      `INSERT INTO orders (id, shop_id, order_no, customer_id, type, description, status, price, created_on, due_on, deleted_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-      [r.id, shopId, r.order_no, r.customer_id, r.type, r.description, r.status, r.price, r.created_on, r.due_on, r.deleted_at]
+      `INSERT INTO orders (id, shop_id, order_no, customer_id, type, description, status, price, created_on, due_on, deleted_at,
+                           measure_bust, measure_waist, measure_hip, measure_length)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+      [r.id, shopId, r.order_no, r.customer_id, r.type, r.description, r.status, r.price, r.created_on, r.due_on, r.deleted_at,
+        r.measures.bust, r.measures.waist, r.measures.hip, r.measures.length]
+    );
+  }
+  for (const r of data.payments) {
+    await c.query(
+      `INSERT INTO order_payments (id, shop_id, order_id, amount, paid_on, note, created_at, voided_at, void_reason)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+      [r.id, shopId, r.order_id, r.amount, r.paid_on, r.note, r.created_at, r.voided_at, r.void_reason]
     );
   }
   for (const r of data.transactions) {
@@ -81,6 +90,7 @@ async function replaceShopData(pool, shopId, userId, body, opts = {}) {
           orders: data.orders.length,
           staff: data.staff.length,
           transactions: data.transactions.length,
+          payments: data.payments.length,
         },
       };
     });
