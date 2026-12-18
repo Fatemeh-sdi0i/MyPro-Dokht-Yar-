@@ -159,7 +159,8 @@ test("اندازه‌ی پروفایل پیش از ثبت، خالی‌کردن 
   await page.fill("#orderForm [name=customer]", "سارا محمدی تست");
   await page.waitForFunction(() => !document.getElementById("orderCustomerInfo").hidden);
   assert.equal(await page.inputValue("#orderForm [name=m_length]"), "۱۱۰", "قد لباس از پروفایل آمده");
-  await page.click("[data-close]");
+  await page.click("#orderForm [data-close]");
+  await page.waitForFunction(() => !document.getElementById("orderForm").classList.contains("show"), null, { timeout: 15000 });
 
   await editProfile(page, "سارا محمدی تست", { m_length: "" });
   const profile = await page.evaluate(() => state.customers.find((c) => c.name === "سارا محمدی تست").measures);
