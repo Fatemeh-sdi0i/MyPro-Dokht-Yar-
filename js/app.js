@@ -114,6 +114,10 @@ function mapOrder(o) {
     due: o.due_on ? faDate(o.due_on) : "تعیین نشده",
     status: o.status,
     price: o.price,
+    measures: o.measures || { bust: null, waist: null, hip: null, length: null },
+    paid: Number(o.paid) || 0,
+    balance: Number(o.balance) || 0,
+    pending: Boolean(o._pending),
   };
 }
 
@@ -844,13 +848,15 @@ function renderOrderDetail() {
   $("#odTitle").textContent = `سفارش ${o.id}`;
   const typeLabel = esc(ORDER_TYPE[o.type] ?? "—");
   const locked = isOrderLocked(o);
-  const measureCard = !REMOTE && o.type === "sewing" ? measuresCardHtml(o.measures) : "";
-  const paymentCard = REMOTE ? "" : paymentCardHtml(o, locked);
-  const editCard = REMOTE ? "" : `<section class="panel od-card">
+  const measureCard = o.type === "sewing" ? measuresCardHtml(o.measures) : "";
+  const paymentCard = REMOTE ? remotePaymentCardHtml(o, locked) : paymentCardHtml(o, locked);
+  const editCard = `<section class="panel od-card">
         <h2 class="od-h">ویرایش سفارش</h2>
         ${locked
           ? '<p class="od-note">مشتری این سفارش حذف شده است؛ تا بازگردانی مشتری، ویرایش ممکن نیست.</p>'
-          : '<button class="secondary-btn od-edit" type="button" data-od-edit>ویرایش اطلاعات و اندازه‌ها</button>'}
+          : o.pending
+            ? '<p class="od-note">این سفارش هنوز همگام نشده است؛ پس از اتصال به اینترنت ویرایش ممکن می‌شود.</p>'
+            : '<button class="secondary-btn od-edit" type="button" data-od-edit>ویرایش اطلاعات و اندازه‌ها</button>'}
       </section>`;
   body.innerHTML = `
     <header class="od-hero">
@@ -899,6 +905,7 @@ function renderOrderDetail() {
       </section>
     </aside>`;
   if (orderPhotosEnabled() && OrderPhotos.isUid(o.orderUid)) loadOrderPhotos(o.orderUid);
+  if (REMOTE) loadRemotePayments();
 }
 
 /* ---------- مشتریان ---------- */
@@ -2148,7 +2155,8 @@ function orderByUid(uid) {
 function syncOrderMeasureSection(type) {
   const stored = orderByUid(orderFormEditUid);
   const keepsStored = type !== "sewing" && OrderMeasures.hasAny(stored && stored.measures);
-  $("#orderMeasureField").hidden = REMOTE || !(type === "sewing" || keepsStored);
+  // در حالت سرور اندازه فقط در ویرایش سفارش ثبت می‌شود (فرم ثبت جدید آن را نمی‌فرستد)
+  $("#orderMeasureField").hidden = (REMOTE && !orderFormEditUid) || !(type === "sewing" || keepsStored);
   $("#orderMeasureInputs").hidden = type !== "sewing";
   const note = $("#orderMeasureNote");
   note.hidden = !keepsStored;
@@ -2160,7 +2168,9 @@ function syncOrderMeasureSection(type) {
 // حالت فرم: ثبت جدید (null) یا ویرایش یک سفارش محلی. وضعیت و عکس‌ها در ویرایش دیده نمی‌شوند
 function setOrderFormMode(order) {
   const editing = Boolean(order);
-  orderFormEditUid = editing ? order.orderUid : null;
+  orderFormEditUid = editing ? (REMOTE ? order.uuid : order.orderUid) : null;
+  // در حالت سرور تغییر مشتری یک سفارش موجود پشتیبانی نمی‌شود؛ نام فقط نمایش داده می‌شود
+  $("#orderForm").elements.customer.readOnly = editing && REMOTE;
   $("#orderFormTitle").textContent = editing ? `ویرایش سفارش ${order.id}` : "ثبت سفارش جدید";
   $("#orderSubmitBtn").textContent = editing ? "ذخیره تغییرات" : "ثبت سفارش";
   $("#orderStatusField").hidden = editing;
@@ -2169,10 +2179,13 @@ function setOrderFormMode(order) {
 }
 
 // پر کردن فرم با داده‌ی سفارش موجود؛ همان فرم ثبت استفاده می‌شود
+const PENDING_ORDER_MSG = "این سفارش هنوز همگام نشده است؛ پس از اتصال به اینترنت ویرایش و پرداخت فعال می‌شود.";
+
 function openOrderEdit(o) {
-  if (REMOTE || !o) return;
+  if (!o) return;
+  if (o.pending) { toast(PENDING_ORDER_MSG); return; }
   if (isOrderLocked(o)) { toast("مشتری این سفارش حذف شده است؛ ابتدا او را بازگردانید."); return; }
-  if (migrationBlocked()) return refuseMigration();
+  if (!REMOTE && migrationBlocked()) return refuseMigration();
   const f = $("#orderForm");
   f.reset();
   setOrderFormMode(o);
@@ -2181,6 +2194,7 @@ function openOrderEdit(o) {
   f.elements.description.value = o.desc || "";
   f.elements.due.value = o.due && o.due !== "تعیین نشده" ? o.due : "";
   f.elements.price.value = o.price ?? "";
+  if (REMOTE) f.elements.status.value = o.status; // در ویرایش دیده نمی‌شود؛ فقط برای سازگاری با فرم
   OrderMeasures.FIELDS.forEach((fd) => {
     const v = o.measures && o.measures[fd.key];
     f.elements[fd.input].value = typeof v === "number" ? toFaDigits(String(v)) : "";
@@ -2236,7 +2250,7 @@ async function saveOrderForm(e) {
     }
   }
   let measures = {};
-  if (!REMOTE && type === "sewing") {
+  if (type === "sewing" && (!REMOTE || orderFormEditUid)) {
     const parsed = OrderMeasures.fromInputs((name) => d.get(name));
     Object.assign(errors, parsed.errors);
     measures = parsed.values;
@@ -2248,6 +2262,8 @@ async function saveOrderForm(e) {
     return;
   }
   if (!REMOTE && migrationBlocked()) return refuseMigration();
+
+  if (REMOTE && orderFormEditUid) return saveRemoteOrderEdit({ description, type, price, dueIso, measures });
 
   if (REMOTE) {
     const ok = await run(async () => {
@@ -2373,7 +2389,8 @@ function clearPayErrors() {
 }
 
 function openPaymentForm(o) {
-  if (REMOTE || !o) return;
+  if (!o) return;
+  if (REMOTE) return openRemotePaymentForm(o);
   if (isOrderLocked(o)) { toast("مشتری این سفارش حذف شده است؛ ابتدا او را بازگردانید."); return; }
   if (migrationBlocked()) return refuseMigration();
   if (OrderPayments.balance(o) <= 0) { toast("این سفارش تسویه شده است؛ پرداخت دیگری لازم نیست."); return; }
@@ -2404,6 +2421,7 @@ async function submitPayment(e) {
 // ثبت پرداخت: فقط به همان سفارش اضافه می‌شود؛ اگر ذخیره ناموفق باشد، فهرست پرداخت‌ها به حالت قبل برمی‌گردد و فرم باز می‌ماند
 async function savePayment(e) {
   clearPayErrors();
+  if (REMOTE) return saveRemotePayment(e);
   const d = new FormData(e.target);
   const order = orderByUid(paymentOrderUid);
   if (!order || order.deletedAt) {
@@ -2484,7 +2502,8 @@ function clearVoidErrors() {
 }
 
 function openVoidForm(o, paymentId) {
-  if (REMOTE || !o) return;
+  if (!o) return;
+  if (REMOTE) return openRemoteVoidForm(o, paymentId);
   if (isOrderLocked(o)) { toast("مشتری این سفارش حذف شده است؛ ابتدا او را بازگردانید."); return; }
   if (migrationBlocked()) return refuseMigration();
   const found = OrderPayments.findVoidable(o, paymentId);
@@ -2516,6 +2535,7 @@ async function submitVoid(e) {
 // ذخیره‌ی باطل کردن: اگر ناموفق باشد، پرداخت دقیقاً به حالت قبل برمی‌گردد و فرم با دلیل باز می‌ماند
 async function saveVoid(e) {
   clearVoidErrors();
+  if (REMOTE) return saveRemoteVoid(e);
   const d = new FormData(e.target);
   const o = orderByUid(voidOrderUid);
   if (!o || o.deletedAt) {
@@ -2589,10 +2609,193 @@ function paymentCardHtml(o, locked) {
 
 // خط کوتاه وضعیت پرداخت در فهرست سفارش‌ها (فقط حالت محلی)
 function orderPayLineHtml(o) {
-  if (REMOTE) return "";
+  if (REMOTE) {
+    const paid = Number(o.paid) || 0;
+    const left = Number(o.balance) || 0;
+    const rst = paid <= 0 ? "unpaid" : (left > 0 ? "partial" : "settled");
+    return `<span class="pay-line ${rst}">${OrderPayments.STATUS_LABEL[rst]}${left > 0 ? " · مانده " + formatMoney(left) : ""}</span>`;
+  }
   const st = OrderPayments.statusOf(o);
   const left = OrderPayments.balance(o);
   return `<span class="pay-line ${st}">${OrderPayments.STATUS_LABEL[st]}${left > 0 ? " · مانده " + formatMoney(left) : ""}</span>`;
+}
+
+/* ---------- اندازه، پرداخت و باطل‌کردن در حالت سرور (فقط آنلاین) ----------
+ * این عملیات مستقیم به API می‌روند و از صف آفلاین نمی‌گذرند: مانده و قفل را سرور زیر تراکنش بررسی می‌کند. */
+
+// خطای ارسال مستقیم را به پیام فارسی تبدیل می‌کند؛ موفق بودن یعنی داده تازه شده و true
+async function remoteDirect(action, okMsg) {
+  try {
+    await action();
+  } catch (err) {
+    if (err && err.status === 401) {
+      showGate();
+      toast("نشست شما پایان یافته است؛ دوباره وارد شوید.");
+    } else if (Sync.isNetworkError(err)) {
+      toast("اتصال به سرور برقرار نیست؛ این تغییر ذخیره نشد. پس از اتصال دوباره تلاش کنید.");
+    } else {
+      toast((err && err.message) || "خطا در ارتباط با سرور");
+    }
+    return false;
+  }
+  try { await loadRemote(); renderAll(); } catch (err) { /* تغییر ثبت شده؛ بازخوانی بعدی داده‌ی تازه را می‌آورد */ }
+  toast(okMsg);
+  return true;
+}
+
+let remotePayItems = [];
+let remotePayToken = 0;
+
+function remotePaymentCardHtml(o, locked) {
+  const paid = Number(o.paid) || 0;
+  const left = Number(o.balance) || 0;
+  const st = paid <= 0 ? "unpaid" : (left > 0 ? "partial" : "settled");
+  const action = o.pending ? '<p class="od-muted">پس از همگام‌شدن سفارش، پرداخت ثبت می‌شود.</p>' : locked ? "" : (left > 0
+    ? '<button class="primary-btn od-pay" type="button" data-od-pay>ثبت پرداخت</button>'
+    : '<p class="od-muted">این سفارش تسویه شده است.</p>');
+  return `<section class="panel od-card">
+        <h2 class="od-h">پرداخت‌ها</h2>
+        <span class="pay-badge ${st}">${OrderPayments.STATUS_LABEL[st]}</span>
+        <dl class="pay-sum" style="margin-top:12px">
+          <div><dt>مبلغ کل</dt><dd>${formatMoney(o.price)}</dd></div>
+          <div><dt>پرداخت‌شده</dt><dd>${formatMoney(paid)}</dd></div>
+          <div><dt>مانده</dt><dd>${formatMoney(left)}</dd></div>
+        </dl>
+        <div id="odRemotePayBody" aria-live="polite"><p class="od-muted">در حال بارگذاری سابقه‌ی پرداخت…</p></div>
+        ${action}
+      </section>`;
+}
+
+function remotePaymentRowHtml(p, locked) {
+  const when = p.paid_on ? toFaDigits(Jalali.isoToJalaliString(p.paid_on)) : "";
+  const note = p.note ? " · " + esc(p.note) : "";
+  if (p.voided_at) {
+    return `<li class="voided"><div><b>${formatMoney(p.amount)} <i>تومان</i></b> <span class="pay-badge voided">باطل‌شده</span><small>${esc(when)}${note} · دلیل: ${esc(p.void_reason || "")}</small></div></li>`;
+  }
+  const btn = locked ? "" : `<button class="chip" type="button" data-pay-void="${esc(p.id)}">باطل کردن</button>`;
+  return `<li><div><b>${formatMoney(p.amount)} <i>تومان</i></b><small>${esc(when)}${note}</small></div>${btn}</li>`;
+}
+
+// سابقه‌ی پرداخت از سرور؛ توکن جلوی پاسخ دیرهنگام یک سفارش قبلی را می‌گیرد
+async function loadRemotePayments() {
+  const token = ++remotePayToken;
+  const o = findOrderByKey(state.detailKey);
+  const body = $("#odRemotePayBody");
+  if (!o || !body) return;
+  if (o.pending) { body.innerHTML = '<p class="od-muted">سابقه‌ی پرداخت پس از همگام‌شدن سفارش نمایش داده می‌شود.</p>'; return; }
+  try {
+    const res = await Api.orderPayments(o.uuid);
+    if (token !== remotePayToken) return;
+    remotePayItems = res.items;
+    const locked = isOrderLocked(o);
+    const voided = res.items.filter((p) => p.voided_at).length;
+    const list = res.items.length
+      ? `<ul class="pay-list">${res.items.map((p) => remotePaymentRowHtml(p, locked)).join("")}</ul>`
+      : '<p class="od-muted">هنوز پرداختی ثبت نشده است.</p>';
+    const note = voided ? `<p class="od-muted">${toFaDigits(String(voided))} پرداخت باطل‌شده در سابقه ثبت است و در جمع‌ها حساب نمی‌شود.</p>` : "";
+    body.innerHTML = list + note;
+  } catch (err) {
+    if (token !== remotePayToken) return;
+    body.innerHTML = '<p class="od-note" role="status">سابقه‌ی پرداخت الان در دسترس نیست. مبلغ‌های بالا از آخرین داده‌ی همگام‌شده است.</p>';
+  }
+}
+
+function openRemotePaymentForm(o) {
+  if (o.pending) { toast(PENDING_ORDER_MSG); return; }
+  if (isOrderLocked(o)) { toast("مشتری این سفارش حذف شده است؛ ابتدا او را بازگردانید."); return; }
+  if ((Number(o.balance) || 0) <= 0) { toast("این سفارش تسویه شده است؛ پرداخت دیگری لازم نیست."); return; }
+  const f = $("#paymentForm");
+  f.reset();
+  clearPayErrors();
+  paymentOrderUid = o.uuid;
+  $("#paymentTitle").textContent = `ثبت پرداخت برای سفارش ${o.id}`;
+  $("#paymentBalance").textContent = `مانده‌ی حساب: ${formatMoney(o.balance)} تومان`;
+  f.elements.date.value = todayJalaliText();
+  openModal("payment");
+}
+
+async function saveRemotePayment(e) {
+  const d = new FormData(e.target);
+  const o = state.orders.find((x) => x.uuid === paymentOrderUid);
+  if (!o) { toast("این سفارش پیدا نشد یا حذف شده است."); closeModal(); return; }
+  if (isOrderLocked(o)) { toast("مشتری این سفارش حذف شده است؛ ابتدا او را بازگردانید."); return; }
+  const errors = {};
+  const amount = OrderPayments.parseAmount(d.get("amount"));
+  if (amount.error) errors.amount = amount.error;
+  else if (amount.value > o.balance) errors.amount = `مبلغ بیشتر از مانده‌ی حساب است (مانده: ${OrderPayments.money(o.balance)} تومان).`;
+  const dateRaw = String(d.get("date") || "").trim();
+  let paidOn = null;
+  if (!dateRaw) errors.date = "تاریخ پرداخت را وارد کنید.";
+  else {
+    paidOn = Jalali.jalaliStringToISO(dateRaw);
+    if (!paidOn) errors.date = "تاریخ پرداخت باید معتبر و به شکل ۱۴۰۵/۰۹/۲۰ باشد.";
+  }
+  const note = OrderPayments.parseNote(d.get("note"));
+  if (note.error) errors.note = note.error;
+  const names = Object.keys(errors);
+  if (names.length) {
+    names.forEach((n) => setPayFieldError(n, errors[n]));
+    const input = $("#paymentForm").elements[names[0]];
+    if (input) input.focus();
+    return;
+  }
+  const ok = await remoteDirect(
+    () => Api.addOrderPayment(o.uuid, { amount: amount.value, paid_on: paidOn, note: note.value, version: o.version }),
+    `پرداخت ${formatMoney(amount.value)} تومان ثبت شد.`
+  );
+  if (ok) closeModal();
+}
+
+function openRemoteVoidForm(o, paymentId) {
+  const p = remotePayItems.find((x) => x.id === paymentId);
+  if (!p || p.voided_at) { toast("این پرداخت پیدا نشد یا قبلاً باطل شده است."); return; }
+  if (isOrderLocked(o)) { toast("مشتری این سفارش حذف شده است؛ ابتدا او را بازگردانید."); return; }
+  const f = $("#voidForm");
+  f.reset();
+  clearVoidErrors();
+  voidOrderUid = o.uuid;
+  voidPaymentId = p.id;
+  const when = p.paid_on ? toFaDigits(Jalali.isoToJalaliString(p.paid_on)) : "";
+  $("#voidSummary").innerHTML = `سفارش <b>${esc(o.id)}</b> — پرداخت <b>${formatMoney(p.amount)} تومان</b> به تاریخ ${esc(when)}${p.note ? "، یادداشت: " + esc(p.note) : ""}`;
+  openModal("void");
+}
+
+async function saveRemoteVoid(e) {
+  const d = new FormData(e.target);
+  const errors = {};
+  const reason = OrderPayments.parseVoidReason(d.get("reason"));
+  if (reason.error) errors.reason = reason.error;
+  if (!d.get("confirm")) errors.confirm = "برای باطل کردن، تأیید را علامت بزنید.";
+  const names = Object.keys(errors);
+  if (names.length) {
+    names.forEach((n) => setVoidFieldError(n, errors[n]));
+    const input = $("#voidForm").elements[names[0]];
+    if (input) input.focus();
+    return;
+  }
+  const o = state.orders.find((x) => x.uuid === voidOrderUid);
+  if (!o) { toast("این سفارش پیدا نشد یا حذف شده است."); closeModal(); return; }
+  if (isOrderLocked(o)) { toast("مشتری این سفارش حذف شده است؛ ابتدا او را بازگردانید."); return; }
+  const ok = await remoteDirect(
+    () => Api.voidOrderPayment(o.uuid, voidPaymentId, { reason: reason.value, version: o.version }),
+    "پرداخت باطل شد."
+  );
+  if (ok) closeModal();
+}
+
+// ویرایش سفارش در حالت سرور: نام مشتری و وضعیت تغییر نمی‌کنند؛ اندازه‌ها فقط برای دوخت فرستاده می‌شوند
+async function saveRemoteOrderEdit({ description, type, price, dueIso, measures }) {
+  const o = state.orders.find((x) => x.uuid === orderFormEditUid);
+  if (!o) { toast("این سفارش پیدا نشد یا حذف شده است."); closeModal(); return; }
+  if (isOrderLocked(o)) { toast("مشتری این سفارش حذف شده است؛ ابتدا او را بازگردانید."); return; }
+  const body = { description, type, price, due_on: dueIso, version: o.version };
+  if (type === "sewing") {
+    body.measures = {};
+    for (const f of OrderMeasures.FIELDS) {
+      body.measures[f.key] = typeof measures[f.key] === "number" ? measures[f.key] : null;
+    }
+  }
+  if (await remoteDirect(() => Api.patchOrder(o.uuid, body), "اطلاعات سفارش ذخیره شد.")) closeModal();
 }
 
 /* ---------- عکس‌های فرم سفارش (PR C، فقط حالت محلی) ---------- */

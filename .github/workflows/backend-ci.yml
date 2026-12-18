@@ -242,6 +242,10 @@ jobs:
         working-directory: tests/e2e
         run: npm run test:settings-redesign
 
+      - name: Run server order edit, measurements and payments browser tests (mocked API, over-payment, void, offline)
+        working-directory: tests/e2e
+        run: npm run test:order-finance
+
       - name: Run order detail page browser tests (local and mocked server, three-dot opens details, stable keys)
         working-directory: tests/e2e
         run: npm run test:order-detail

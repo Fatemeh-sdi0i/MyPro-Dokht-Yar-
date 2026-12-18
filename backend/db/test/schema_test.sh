@@ -84,6 +84,35 @@ expect_ok "حذف مزون، داده‌های وابسته را پاک می‌�
   "DELETE FROM shops WHERE id='$SHOP'"
 expect_eq "پس از حذف مزون، مشتری‌ای نمانده" "SELECT count(*) FROM customers" "0"
 
+echo "اندازه و پرداخت سفارش (مهاجرت ۰۰۳):"
+FSHOP=$(q "INSERT INTO shops (name) VALUES ('مزون پرداخت') RETURNING id")
+FCUST=$(q "INSERT INTO customers (shop_id,name) VALUES ('$FSHOP','مشتری پرداخت') RETURNING id")
+FORD=$(q "INSERT INTO orders (shop_id,order_no,customer_id,type,description,price) VALUES ('$FSHOP',1,'$FCUST','sewing','کت',100000) RETURNING id")
+FORD2=$(q "INSERT INTO orders (shop_id,order_no,customer_id,type,description,price) VALUES ('$FSHOP',2,'$FCUST','repair','زیپ',50000) RETURNING id")
+expect_ok "اندازه‌ی معتبر با یک رقم اعشار" \
+  "UPDATE orders SET measure_bust=92.5 WHERE id='$FORD'"
+expect_fail "اندازه‌ی بیش از ۳۰۰ رد شود" \
+  "UPDATE orders SET measure_waist=301 WHERE id='$FORD'"
+expect_fail "اندازه‌ی صفر رد شود" \
+  "UPDATE orders SET measure_hip=0 WHERE id='$FORD'"
+expect_eq "سفارش بدون اندازه مقدار NULL دارد (سازگار با داده‌ی قدیمی)" \
+  "SELECT (measure_bust IS NULL AND measure_length IS NULL)::text FROM orders WHERE id='$FORD2'" "true"
+expect_ok "پرداخت معتبر با یادداشت" \
+  "INSERT INTO order_payments (shop_id,order_id,amount,note) VALUES ('$FSHOP','$FORD',5000,'بیعانه')"
+expect_fail "پرداخت صفر رد شود" \
+  "INSERT INTO order_payments (shop_id,order_id,amount) VALUES ('$FSHOP','$FORD',0)"
+expect_fail "یادداشت بیش از ۸۰ نویسه رد شود" \
+  "INSERT INTO order_payments (shop_id,order_id,amount,note) VALUES ('$FSHOP','$FORD',1,repeat('ا',81))"
+expect_fail "باطل‌شده بدون دلیل رد شود" \
+  "UPDATE order_payments SET voided_at=now() WHERE order_id='$FORD'"
+expect_fail "دلیل باطل‌کردن کوتاه‌تر از ۳ نویسه رد شود" \
+  "UPDATE order_payments SET voided_at=now(), void_reason='ab' WHERE order_id='$FORD'"
+expect_ok "باطل‌کردن با دلیل معتبر" \
+  "UPDATE order_payments SET voided_at=now(), void_reason='ثبت اشتباه' WHERE order_id='$FORD'"
+expect_ok "حذف مزون، پرداخت‌ها را هم پاک می‌کند" \
+  "DELETE FROM shops WHERE id='$FSHOP'"
+expect_eq "پس از حذف مزون، پرداختی باقی نمانده" "SELECT count(*) FROM order_payments" "0"
+
 echo ""
 echo "نتیجه: $pass موفق، $fail ناموفق"
 [ "$fail" -eq 0 ]

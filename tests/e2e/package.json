@@ -27,6 +27,7 @@
     "test:dashboard-scope": "node --test dashboard.scope.browser.test.js",
     "test:settings-redesign": "node --test settings.redesign.browser.test.js",
     "test:order-detail": "node --test order-detail.browser.test.js order-detail.remote.mock.test.js",
+    "test:order-finance": "node --test order-finance.remote.mock.test.js",
     "test:order-detail-photos": "node --test order-detail.photos.browser.test.js",
     "test:order-form": "node --test order-form.browser.test.js",
     "test:order-edit": "node --test order-edit.browser.test.js",

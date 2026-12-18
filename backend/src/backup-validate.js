@@ -53,6 +53,17 @@ function wholeNumber(c, where, value, { min, max, field }) {
   return value;
 }
 
+// اندازه‌ی لباس (سانتی‌متر): خالی یعنی ثبت‌نشده؛ عدد یا رشته‌ی عددی بین ۱ تا ۳۰۰ با حداکثر یک رقم اعشار
+function measure(c, where, value, field) {
+  if (value === undefined || value === null || value === '') return null;
+  const n = typeof value === 'string' && /^\d{1,3}(\.\d)?$/.test(value.trim()) ? Number(value.trim()) : value;
+  if (typeof n !== 'number' || !Number.isFinite(n) || n < 1 || n > 300 || Math.abs(n * 10 - Math.round(n * 10)) > 1e-9) {
+    c.add(where, `«${field}» باید عدد بین ۱ تا ۳۰۰ با حداکثر یک رقم اعشار باشد`);
+    return null;
+  }
+  return n;
+}
+
 function date(c, where, value, { required, field }) {
   if (value === undefined || value === null || value === '') {
     if (required) c.add(where, `«${field}» لازم است`);
@@ -191,6 +202,13 @@ function validateBackup(body) {
       created_on: date(c, where, r.created_on, { required: true, field: 'تاریخ ثبت' }),
       due_on: date(c, where, r.due_on, { required: false, field: 'تاریخ تحویل' }),
       deleted_at: timestamp(c, where, r.deleted_at, 'حذف شده در'),
+      // پشتیبان‌های قدیمی بدون ستون اندازه، همه‌ی اندازه‌ها را خالی دارند
+      measures: {
+        bust: measure(c, where, r.measure_bust, 'دورسینه'),
+        waist: measure(c, where, r.measure_waist, 'دور کمر'),
+        hip: measure(c, where, r.measure_hip, 'دور باسن'),
+        length: measure(c, where, r.measure_length, 'قد لباس'),
+      },
     };
   }).filter(Boolean);
   orders.forEach((o) => { if (o.id) orderIds.add(o.id); });
@@ -227,11 +245,43 @@ function validateBackup(body) {
     };
   }).filter(Boolean);
 
+  // ---- پرداخت‌های مشتری (اختیاری؛ پشتیبان‌های قدیمی بدون این فهرست پذیرفته می‌شوند) ----
+  const payments = rows(c, 'payments', body.payments).map((r, i) => {
+    const where = `پرداخت ${i + 1}`;
+    if (!isObj(r)) { c.add(where, 'ردیف نامعتبر است'); return null; }
+    const voidedAt = timestamp(c, where, r.voided_at, 'باطل‌شده در');
+    const voidReason = r.void_reason === undefined || r.void_reason === null
+      ? null
+      : text(c, where, r.void_reason, { min: 3, max: 120, field: 'دلیل باطل کردن' });
+    if (Boolean(voidedAt) !== Boolean(voidReason)) c.add(where, 'دلیل باطل کردن و زمان آن باید با هم باشند');
+    const orderId = uuid(c, where, r.order_id, 'شناسه‌ی سفارش');
+    if (orderId && !orderIds.has(orderId)) c.add(where, 'سفارش این پرداخت در فایل نیست');
+    return {
+      id: uuid(c, where, r.id, 'شناسه'),
+      order_id: orderId,
+      amount: wholeNumber(c, where, r.amount, { min: 1, max: 1000000000000, field: 'مبلغ' }),
+      paid_on: date(c, where, r.paid_on, { required: true, field: 'تاریخ پرداخت' }),
+      note: text(c, where, r.note ?? '', { max: 80, field: 'یادداشت' }),
+      created_at: timestamp(c, where, r.created_at, 'زمان ثبت') || new Date().toISOString(),
+      voided_at: voidedAt || null,
+      void_reason: voidReason || null,
+    };
+  }).filter(Boolean);
+  unique(c, 'پرداخت‌ها', payments.map((x) => x.id), 'شناسه');
+  // جمع پرداخت‌های باطل‌نشده نباید از قیمت سفارش بیشتر باشد (همان قاعده‌ی سرور)
+  const paidByOrder = new Map();
+  for (const p of payments) {
+    if (!p.voided_at && p.order_id) paidByOrder.set(p.order_id, (paidByOrder.get(p.order_id) || 0) + p.amount);
+  }
+  for (const o of orders) {
+    if ((paidByOrder.get(o.id) || 0) > o.price) c.add(`سفارش شماره ${o.order_no}`, 'جمع پرداخت‌ها از قیمت سفارش بیشتر است');
+  }
+
   if (c.count > 0) {
     const more = c.count > c.messages.length ? `؛ و ${c.count - c.messages.length} مورد دیگر` : '';
     throw new HttpError(400, 'invalid_backup', `فایل پشتیبان نامعتبر است: ${c.messages.join('؛ ')}${more}`);
   }
-  return { shop, customers, staff, orders, transactions, statusLog };
+  return { shop, customers, staff, orders, transactions, statusLog, payments };
 }
 
 module.exports = { validateBackup, MAX_ROWS };

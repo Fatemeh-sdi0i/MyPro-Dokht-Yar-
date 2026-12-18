@@ -6,16 +6,63 @@ const ORDER_STATUSES = ['waiting', 'progress', 'ready', 'delivered'];
 const VERSION_QUERY = { type: 'object', properties: { version: { type: 'integer', minimum: 1 } } };
 const versionConflict = () => new HttpError(409, 'version_conflict', 'این سفارش هم‌زمان تغییر کرده است؛ صفحه را تازه کنید');
 
+// اندازه‌ها (سانتی‌متر): numeric از پایگاه داده به رشته می‌آید، پس عدد می‌شود
+const MEASURE_KEYS = ['bust', 'waist', 'hip', 'length'];
+const MEASURE_COLS = { bust: 'measure_bust', waist: 'measure_waist', hip: 'measure_hip', length: 'measure_length' };
+const num = (v) => (v === null || v === undefined ? null : Number(v));
+
 const orderOut = (o) => ({
   id: o.id, order_no: o.order_no, customer_id: o.customer_id, customer_name: o.customer_name,
   customer_deleted: Boolean(o.customer_deleted),
-  type: o.type, description: o.description, status: o.status, price: o.price,
+  type: o.type, description: o.description, status: o.status, price: Number(o.price),
   created_on: o.created_on, due_on: o.due_on, version: o.version, updated_at: o.updated_at,
+  measures: {
+    bust: num(o.measure_bust), waist: num(o.measure_waist), hip: num(o.measure_hip), length: num(o.measure_length),
+  },
+  // پرداخت‌شده فقط از پرداخت‌های باطل‌نشده؛ مانده همیشه نامنفی است چون قیمت کمتر از پرداخت‌شده پذیرفته نمی‌شود
+  paid: Number(o.paid) || 0,
+  balance: Number(o.price) - (Number(o.paid) || 0),
+});
+
+const paymentOut = (p) => ({
+  id: p.id, amount: Number(p.amount), paid_on: p.paid_on, note: p.note,
+  created_at: p.created_at, voided_at: p.voided_at || null, void_reason: p.void_reason || null,
 });
 
 const baseSelect = `
-  SELECT o.*, c.name AS customer_name, (c.deleted_at IS NOT NULL) AS customer_deleted
+  SELECT o.*, c.name AS customer_name, (c.deleted_at IS NOT NULL) AS customer_deleted,
+         COALESCE((SELECT SUM(p.amount) FROM order_payments p WHERE p.order_id = o.id AND p.voided_at IS NULL), 0)::bigint AS paid
     FROM orders o JOIN customers c ON c.id = o.customer_id`;
+
+// مقدار یک اندازه: null یعنی پاک‌کردن؛ عدد باید بین ۱ تا ۳۰۰ و حداکثر یک رقم اعشار باشد
+function measureValue(raw) {
+  if (raw === null) return null;
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return undefined;
+  if (raw < 1 || raw > 300) return undefined;
+  if (Math.abs(raw * 10 - Math.round(raw * 10)) > 1e-9) return undefined;
+  return raw;
+}
+
+// تاریخ واقعی YYYY-MM-DD (نه فقط شکل آن)
+function validDay(v) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+}
+
+// مانده‌ی حساب زیر قفل سفارش (پرداخت‌ها فقط زیر همین قفل نوشته می‌شوند)
+async function paidUnderLock(tx, orderId) {
+  const { rows } = await tx.query(
+    'SELECT COALESCE(SUM(amount), 0)::bigint AS paid FROM order_payments WHERE order_id = $1 AND voided_at IS NULL',
+    [orderId]
+  );
+  return Number(rows[0].paid);
+}
+
+// هر نوشتن مالی، ردیف سفارش را به‌روز می‌کند تا نسخه‌ی سفارش (version) جلو برود و تعارض دیده شود
+async function touchOrder(tx, orderId) {
+  await tx.query('UPDATE orders SET deleted_at = deleted_at WHERE id = $1', [orderId]);
+}
 
 // پیام ثابت برای هر سه عملیات نوشتن روی سفارش مشتری حذف‌شده
 const CUSTOMER_DELETED_WRITE = 'مشتری این سفارش حذف شده است؛ تا بازگردانی مشتری، این سفارش فقط قابل مشاهده است';
@@ -25,7 +72,7 @@ const CUSTOMER_DELETED_WRITE = 'مشتری این سفارش حذف شده اس�
 // ترتیب قفل (اول سفارش، بعد مشتری) با بازگردانی سفارش یکی است تا بن‌بست پیش نیاید.
 async function lockOrderForWrite(tx, shopId, id) {
   const { rows } = await tx.query(
-    `SELECT o.id, o.customer_id, o.status, o.version
+    `SELECT o.id, o.customer_id, o.status, o.version, o.type, o.price
        FROM orders o
       WHERE o.id = $1 AND o.shop_id = $2 AND o.deleted_at IS NULL
       FOR UPDATE OF o`,
@@ -35,6 +82,7 @@ async function lockOrderForWrite(tx, shopId, id) {
   if (!order) throw new HttpError(404, 'not_found', 'سفارش پیدا نشد');
   const cust = await tx.query('SELECT deleted_at FROM customers WHERE id = $1 FOR SHARE', [order.customer_id]);
   if (!cust.rows[0] || cust.rows[0].deleted_at) throw new HttpError(409, 'customer_deleted', CUSTOMER_DELETED_WRITE);
+  order.paid = await paidUnderLock(tx, order.id);
   return order;
 }
 
@@ -169,6 +217,17 @@ module.exports = async function ordersRoutes(app, { db }) {
           price: { type: 'integer', minimum: 0, maximum: 1000000000000 },
           due_on: { type: ['string', 'null'] },
           version: { type: 'integer', minimum: 1 },
+          // فقط کلیدهای فرستاده‌شده تغییر می‌کنند؛ null یعنی پاک‌کردن
+          measures: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              bust: { type: ['number', 'null'], minimum: 1, maximum: 300 },
+              waist: { type: ['number', 'null'], minimum: 1, maximum: 300 },
+              hip: { type: ['number', 'null'], minimum: 1, maximum: 300 },
+              length: { type: ['number', 'null'], minimum: 1, maximum: 300 },
+            },
+          },
         },
       },
     },
@@ -185,11 +244,34 @@ module.exports = async function ordersRoutes(app, { db }) {
       const add = (col, val) => { vals.push(val); sets.push(`${col} = $${vals.length}`); };
       if (req.body.type !== undefined) add('type', req.body.type);
       if (req.body.description !== undefined) add('description', req.body.description.trim());
-      if (req.body.price !== undefined) add('price', req.body.price);
+      if (req.body.price !== undefined) {
+        // قیمت نباید از مبلغ پرداخت‌شده کمتر شود؛ مبلغ زیر قفل سفارش خوانده می‌شود
+        if (req.body.price < current.paid) {
+          throw new HttpError(400, 'price_below_paid', 'قیمت نمی‌تواند کمتر از مبلغ پرداخت‌شده باشد');
+        }
+        add('price', req.body.price);
+      }
       if (req.body.due_on !== undefined) {
         const due = isoDate(req.body.due_on);
         if (due === undefined) throw new HttpError(400, 'invalid_date', 'تاریخ تحویل معتبر نیست');
         add('due_on', due);
+      }
+      if (req.body.measures !== undefined) {
+        const m = req.body.measures;
+        const values = {};
+        for (const key of MEASURE_KEYS) {
+          if (m[key] === undefined) continue;
+          const v = measureValue(m[key]);
+          if (v === undefined) throw new HttpError(400, 'invalid_measure', 'اندازه باید عدد بین ۱ تا ۳۰۰ با حداکثر یک رقم اعشار باشد');
+          values[key] = v;
+        }
+        // اندازه‌ی واقعی فقط برای دوخت؛ اگر نوع همین درخواست عوض شود، نوع تازه معتبر است
+        const finalType = req.body.type !== undefined ? req.body.type : current.type;
+        const hasValue = Object.values(values).some((v) => typeof v === 'number');
+        if (hasValue && finalType !== 'sewing') {
+          throw new HttpError(400, 'measures_sewing_only', 'اندازه‌ها فقط برای سفارش دوخت ثبت می‌شوند');
+        }
+        for (const key of Object.keys(values)) add(MEASURE_COLS[key], values[key]);
       }
       if (sets.length) {
         vals.push(id, shopId);
@@ -197,6 +279,100 @@ module.exports = async function ordersRoutes(app, { db }) {
           `UPDATE orders SET ${sets.join(', ')} WHERE id = $${vals.length - 1} AND shop_id = $${vals.length}`, vals
         );
       }
+    });
+    return orderOut(await loadOrder(db, shopId, id));
+  });
+
+  // پرداخت‌های یک سفارش (شامل باطل‌شده‌ها، برای نمایش سابقه)
+  app.get('/orders/:id/payments', { schema: { params: idParam } }, async (req) => {
+    const shopId = req.user.shop_id;
+    await loadOrder(db, shopId, req.params.id);
+    const { rows } = await db.query(
+      `SELECT id, amount, paid_on, note, created_at, voided_at, void_reason
+         FROM order_payments WHERE order_id = $1 AND shop_id = $2 ORDER BY created_at, id`,
+      [req.params.id, shopId]
+    );
+    return { items: rows.map(paymentOut) };
+  });
+
+  // ثبت پرداخت: مبلغ نباید از مانده بیشتر باشد؛ بررسی و درج زیر قفل سفارش انجام می‌شود تا دو پرداخت هم‌زمان از مانده رد نشوند
+  app.post('/orders/:id/payments', {
+    schema: {
+      params: idParam,
+      body: {
+        type: 'object',
+        required: ['amount'],
+        additionalProperties: false,
+        properties: {
+          amount: { type: 'integer', minimum: 1, maximum: 1000000000000 },
+          paid_on: { type: 'string' },
+          note: { type: 'string', maxLength: 80 },
+          version: { type: 'integer', minimum: 1 },
+        },
+      },
+    },
+  }, async (req, reply) => {
+    const shopId = req.user.shop_id;
+    const id = req.params.id;
+    const paidOn = req.body.paid_on === undefined ? null : req.body.paid_on;
+    if (paidOn !== null && !validDay(paidOn)) throw new HttpError(400, 'invalid_date', 'تاریخ پرداخت باید به شکل YYYY-MM-DD باشد');
+    const note = (req.body.note || '').replace(/\s+/g, ' ').trim();
+    await withTx(db, async (tx) => {
+      const order = await lockOrderForWrite(tx, shopId, id);
+      if (req.body.version !== undefined && req.body.version !== order.version) throw versionConflict();
+      const remaining = Number(order.price) - order.paid;
+      if (remaining <= 0) throw new HttpError(400, 'already_settled', 'این سفارش تسویه شده است؛ پرداخت دیگری لازم نیست');
+      if (req.body.amount > remaining) {
+        throw new HttpError(400, 'over_payment', `مبلغ بیشتر از مانده‌ی حساب است (مانده: ${remaining.toLocaleString('en-US')} تومان)`);
+      }
+      await tx.query(
+        `INSERT INTO order_payments (shop_id, order_id, amount, paid_on, note, created_by)
+         VALUES ($1, $2, $3, COALESCE($4::date, current_date), $5, $6)`,
+        [shopId, id, req.body.amount, paidOn, note, req.user.id]
+      );
+      await touchOrder(tx, id);
+    });
+    reply.code(201);
+    return orderOut(await loadOrder(db, shopId, id));
+  });
+
+  // باطل‌کردن پرداخت: رکورد نمی‌ماند مگر علامت باطل‌شده؛ هیچ‌چیز حذف نمی‌شود و دلیل الزامی است
+  app.post('/orders/:id/payments/:pid/void', {
+    schema: {
+      params: {
+        type: 'object',
+        properties: { id: { type: 'string', format: 'uuid' }, pid: { type: 'string', format: 'uuid' } },
+      },
+      body: {
+        type: 'object',
+        required: ['reason'],
+        additionalProperties: false,
+        properties: {
+          reason: { type: 'string', maxLength: 300 },
+          version: { type: 'integer', minimum: 1 },
+        },
+      },
+    },
+  }, async (req) => {
+    const shopId = req.user.shop_id;
+    const { id, pid } = req.params;
+    const reason = req.body.reason.replace(/\s+/g, ' ').trim();
+    const len = [...reason].length;
+    if (len < 3 || len > 120) throw new HttpError(400, 'invalid_reason', 'دلیل باطل کردن باید بین ۳ تا ۱۲۰ نویسه باشد');
+    await withTx(db, async (tx) => {
+      const order = await lockOrderForWrite(tx, shopId, id);
+      if (req.body.version !== undefined && req.body.version !== order.version) throw versionConflict();
+      const { rows } = await tx.query(
+        'SELECT id, voided_at FROM order_payments WHERE id = $1 AND order_id = $2 AND shop_id = $3 FOR UPDATE',
+        [pid, id, shopId]
+      );
+      if (!rows[0]) throw new HttpError(404, 'not_found', 'این پرداخت پیدا نشد');
+      if (rows[0].voided_at) throw new HttpError(409, 'already_voided', 'این پرداخت قبلاً باطل شده است');
+      await tx.query(
+        'UPDATE order_payments SET voided_at = now(), voided_by = $2, void_reason = $3 WHERE id = $1',
+        [pid, req.user.id, reason]
+      );
+      await touchOrder(tx, id);
     });
     return orderOut(await loadOrder(db, shopId, id));
   });
