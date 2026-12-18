@@ -17,9 +17,20 @@ const ORDER_STATUS = {
   progress: "در حال دوخت",
   ready: "آماده تحویل",
   delivered: "تحویل شده",
+  cancelled: "لغو شده",
 };
 
 const ORDER_TYPE = { sewing: "دوخت لباس", repair: "تعمیرات" };
+
+// گردش حالت محلی: فقط یک قدم به جلو، لغو، و بازگشت صریح (با تأیید) از «تحویل شده» و «لغو شده».
+// حالت سرور همچنان از NEXT_STATUS استفاده می‌کند و تغییری نکرده است.
+const LOCAL_STATUS_ACTIONS = {
+  waiting: { next: "progress", cancel: "cancelled" },
+  progress: { next: "ready", cancel: "cancelled" },
+  ready: { next: "delivered", cancel: "cancelled" },
+  delivered: { reopen: "ready" },
+  cancelled: { restore: "waiting" },
+};
 
 const NEXT_STATUS = {
   waiting: "progress",
