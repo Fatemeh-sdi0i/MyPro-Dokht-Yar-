@@ -10,6 +10,9 @@
 (function (root) {
   "use strict";
 
+  // تطبیق نام (ی/ي، ک/ك و فاصله‌ی اضافه) از customer-match.js؛ در Node از require گرفته می‌شود
+  const Match = root.CustomerMatch || (typeof require === "function" ? require("./customer-match.js") : null);
+
   function isObj(x) { return x !== null && typeof x === "object" && !Array.isArray(x); }
   function list(x) { return Array.isArray(x) ? x : []; }
   function hasId(x) { return x !== undefined && x !== null && x !== ""; }
@@ -119,9 +122,9 @@
    * اگر وجود نداشته باشد، مشتری تازه با شناسه‌ی جدید ساخته و به data اضافه می‌شود.
    */
   function resolveCustomerForOrder(data, rawName, newId) {
-    const name = String(rawName || "").trim();
+    const name = Match.clean(rawName);
     if (!name) return { error: "نام مشتری را وارد کنید." };
-    const same = list(data.customers).filter((c) => c.name === name);
+    const same = Match.sameName(data.customers, name);
     if (same.some((c) => c.deletedAt)) {
       return { error: "این مشتری حذف شده است؛ ابتدا او را از بخش «حذف‌شده‌ها» بازگردانید." };
     }
@@ -137,17 +140,34 @@
    * نام تازه نباید با مشتری دیگری (فعال یا حذف‌شده) یکی باشد.
    */
   function renameCustomer(data, id, rawName) {
-    const name = String(rawName || "").trim();
+    const name = Match.clean(rawName);
     if (!name) return { ok: false, reason: "نام مشتری را وارد کنید." };
     const c = list(data.customers).find((x) => x.id === id);
     if (!c) return { ok: false, reason: "مشتری پیدا نشد." };
-    if (list(data.customers).some((x) => x !== c && x.name === name)) {
+    if (Match.sameName(data.customers, name).some((x) => x !== c)) {
       return { ok: false, reason: "مشتری دیگری با این نام وجود دارد." };
     }
     const oldName = c.name;
     c.name = name;
     list(data.orders).forEach((o) => { if (o.customerId === id) o.customer = name; });
     return { ok: true, oldName };
+  }
+
+  /**
+   * ذخیره‌ی اندازه‌های پروفایل مشتری. فقط خود مشتری تغییر می‌کند؛ اندازه‌های سفارش‌های قبلی دست‌نخورده می‌مانند.
+   * measures همان ساختار order-measures است (کلیدهای عددی). اگر هیچ عددی نباشد، پروفایل پاک می‌شود.
+   * خروجی prev برای برگرداندن در صورت خطای ذخیره است.
+   */
+  const PROFILE_KEYS = ["bust", "waist", "hip", "length"];
+  function setCustomerMeasures(data, id, measures) {
+    const c = list(data.customers).find((x) => x.id === id);
+    if (!c) return { ok: false, reason: "مشتری پیدا نشد." };
+    const prev = Object.prototype.hasOwnProperty.call(c, "measures") ? { ...c.measures } : undefined;
+    const values = {};
+    PROFILE_KEYS.forEach((k) => { if (measures && typeof measures[k] === "number") values[k] = measures[k]; });
+    if (Object.keys(values).length) c.measures = values;
+    else delete c.measures;
+    return { ok: true, prev };
   }
 
   /**
@@ -158,5 +178,6 @@
     return status === "legacy" && Boolean(migratedBefore) && !explicit;
   }
 
-  root.CustomerLink = { plan, prepareRestore, isOrderLocked, customerOf, resolveCustomerForOrder, renameCustomer, staleWriteBlocked };
+  root.CustomerLink = { plan, prepareRestore, isOrderLocked, customerOf, resolveCustomerForOrder, renameCustomer, setCustomerMeasures, staleWriteBlocked };
+  if (typeof module !== "undefined" && module.exports) module.exports = root.CustomerLink;
 })(typeof window !== "undefined" ? window : globalThis);

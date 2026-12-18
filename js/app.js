@@ -1029,7 +1029,17 @@ function renderCustomerDetail(c) {
   }
   const deletedNote = c.deletedAt ? '<p class="od-note">این مشتری حذف شده است؛ سفارش‌هایش فقط برای مشاهده است.</p>' : "";
   const renameBtn = c.deletedAt ? "" : `<p><button class="chip" type="button" data-rename-customer="${esc(c.id)}">ویرایش نام</button></p>`;
-  $("#customerDetail").innerHTML = `${head}${renameBtn}${deletedNote}${customerFinanceHtml(c)}${note}`;
+  $("#customerDetail").innerHTML = `${head}${renameBtn}${deletedNote}${customerProfileHtml(c)}${customerFinanceHtml(c)}${note}`;
+}
+
+// پروفایل اندازه‌ی مشتری؛ اندازه‌های سفارش‌های قبلی جدا از این هستند و اینجا تغییر نمی‌کنند
+function customerProfileHtml(c) {
+  const rows = OrderMeasures.present(c.measures);
+  const body = rows.length
+    ? `<dl class="od-measures">${rows.map((r) => `<div><dt>${esc(r.label)}</dt><dd>${toFaDigits(String(r.value))}</dd></div>`).join("")}</dl>`
+    : '<p class="od-muted">اندازه‌ای برای این مشتری ذخیره نشده است.</p>';
+  const btn = c.deletedAt ? "" : `<p><button class="chip" type="button" data-edit-measures="${esc(c.id)}">ویرایش اندازه‌ها</button></p>`;
+  return `<div class="cust-measures"><h4 class="cf-title">اندازه‌های مشتری</h4>${body}${btn}</div>`;
 }
 
 // وضعیت مالی مشتری از روی سفارش‌های زنده‌اش محاسبه می‌شود
@@ -2155,12 +2165,12 @@ async function resetData() {
 
 /* ---------- مودال‌ها ---------- */
 
-const MODALS = { order: "orderForm", payment: "paymentForm", void: "voidForm", customer: "customerForm", rename: "renameCustomerForm", staff: "staffForm", tx: "txForm", wage: "wagePayForm", assign: "assignForm" };
+const MODALS = { order: "orderForm", payment: "paymentForm", void: "voidForm", customer: "customerForm", rename: "renameCustomerForm", measures: "customerMeasuresForm", staff: "staffForm", tx: "txForm", wage: "wagePayForm", assign: "assignForm" };
 
 function openModal(which) {
   $("#modalBackdrop").classList.add("open");
   Object.entries(MODALS).forEach(([k, id]) => $("#" + id).classList.toggle("show", k === which));
-  if (which === "order") syncOrderTypeHint();
+  if (which === "order") { refreshCustomerOptions(); syncOrderTypeHint(); }
   $("#" + MODALS[which] + " input, #" + MODALS[which] + " select")?.focus();
 }
 
@@ -2175,6 +2185,7 @@ function closeModal() {
   voidPaymentId = null;
   staffEditId = null;
   renameCustomerId = null;
+  measuresCustomerId = null;
   wageStaffId = null;
   assignOrderUid = null;
   assignEditStaffId = null;
@@ -2247,6 +2258,67 @@ function syncOrderMeasureSection(type) {
   note.textContent = keepsStored
     ? "این سفارش تعمیری است؛ اندازه‌های ثبت‌شده‌ی آن حفظ می‌شوند و در تعمیر نمایش داده نمی‌شوند. اگر دوباره دوخت شود، همان اندازه‌ها برمی‌گردند."
     : "";
+}
+
+/* ---------- انتخاب مشتری موجود در فرم سفارش (حالت محلی) ---------- */
+
+let pickedCustomerId = null; // برای اینکه اندازه‌های پروفایل فقط وقتی انتخاب عوض می‌شود پر شوند
+
+// پیشنهاد نام مشتری‌های زنده در فهرست فرم سفارش
+function refreshCustomerOptions() {
+  pickedCustomerId = null;
+  const dl = $("#orderCustomerOptions");
+  if (!dl) return;
+  if (REMOTE) { dl.innerHTML = ""; return; }
+  dl.innerHTML = liveCustomers().map((c) => `<option value="${esc(c.name)}"></option>`).join("");
+}
+
+// هر وقت نام وارد‌شده با یک مشتری زنده یکی باشد، او انتخاب می‌شود (با تطبیق ی/ي، ک/ك و فاصله)
+function syncCustomerPick() {
+  if (REMOTE) return;
+  const form = $("#orderForm");
+  const info = $("#orderCustomerInfo");
+  const typed = form.elements.customer.value;
+  const hits = CustomerMatch.liveByName(state.customers, typed);
+  if (hits.length > 1) {
+    form.elements.customerId.value = "";
+    info.textContent = "چند مشتری با این نام وجود دارد؛ پیش از ثبت سفارش آن‌ها را بررسی کنید.";
+    info.hidden = false;
+    pickedCustomerId = null;
+    return;
+  }
+  const c = hits[0] || null;
+  form.elements.customerId.value = c ? c.id : "";
+  if (!c) {
+    info.hidden = true;
+    info.textContent = "";
+    pickedCustomerId = null;
+    return;
+  }
+  const count = state.orders.filter((o) => !o.deletedAt && o.customerId === c.id).length;
+  let text = `مشتری موجود: ${c.name}`;
+  if (c.phone) text += ` · ☎ ${toFaDigits(c.phone)}`;
+  text += ` · ${toFaDigits(String(count))} سفارش قبلی`;
+  if (pickedCustomerId !== c.id) {
+    pickedCustomerId = c.id;
+    if (applyProfileToOrderForm(c)) text += ". اندازه‌ها از پروفایل او پر شد؛ می‌توانید تغییر دهید. پروفایل خودش تغییر نمی‌کند.";
+  }
+  info.textContent = text;
+  info.hidden = false;
+}
+
+// پر کردن اندازه‌های فرم سفارش جدید از پروفایل مشتری؛ فقط وقتی فیلدها خالی‌اند و نوع دوخت است
+function applyProfileToOrderForm(c) {
+  if (orderFormEditUid || !OrderMeasures.hasAny(c.measures)) return false;
+  const f = $("#orderForm");
+  if (f.elements.type.value !== "sewing") return false;
+  const empty = OrderMeasures.FIELDS.every((fd) => !String(f.elements[fd.input].value || "").trim());
+  if (!empty) return false;
+  OrderMeasures.FIELDS.forEach((fd) => {
+    const v = c.measures[fd.key];
+    f.elements[fd.input].value = typeof v === "number" ? toFaDigits(String(v)) : "";
+  });
+  return true;
 }
 
 // حالت فرم: ثبت جدید (null) یا ویرایش یک سفارش محلی. وضعیت و عکس‌ها در ویرایش دیده نمی‌شوند
@@ -3404,6 +3476,64 @@ async function recoverPhotosOnBoot() {
 // شناسه و پیوند سفارش‌ها ثابت می‌ماند؛ فقط نام تغییر می‌کند. اگر ذخیره ناموفق باشد، تغییرات برگردانده می‌شوند.
 let renameCustomerId = null;
 
+/* ---------- اندازه‌های پروفایل مشتری (حالت محلی) ---------- */
+
+let measuresCustomerId = null;
+
+function setMeasuresFormError(name, msg) {
+  const el = $(`#customerMeasuresForm [data-err-for="${name}"]`);
+  if (el) el.textContent = msg || "";
+}
+
+function clearMeasuresFormErrors() {
+  $$("#customerMeasuresForm [data-err-for]").forEach((el) => { el.textContent = ""; });
+}
+
+function openCustomerMeasures(id) {
+  if (REMOTE) return;
+  if (migrationBlocked()) return refuseMigration();
+  const c = state.customers.find((x) => x.id === id);
+  if (!c || c.deletedAt) { toast("این مشتری قابل ویرایش نیست."); return; }
+  measuresCustomerId = id;
+  const f = $("#customerMeasuresForm");
+  f.reset();
+  OrderMeasures.FIELDS.forEach((fd) => {
+    const v = c.measures && c.measures[fd.key];
+    f.elements[fd.input].value = typeof v === "number" ? toFaDigits(String(v)) : "";
+  });
+  $("#customerMeasuresTitle").textContent = `اندازه‌های «${c.name}»`;
+  clearMeasuresFormErrors();
+  openModal("measures");
+}
+
+async function submitCustomerMeasures(e) {
+  e.preventDefault();
+  if (REMOTE) return;
+  if (migrationBlocked()) return refuseMigration();
+  const c = state.customers.find((x) => x.id === measuresCustomerId);
+  if (!c || c.deletedAt) { toast("این مشتری قابل ویرایش نیست."); closeModal(); return; }
+  clearMeasuresFormErrors();
+  const parsed = OrderMeasures.fromInputs((name) => new FormData(e.target).get(name));
+  const errorNames = Object.keys(parsed.errors);
+  if (errorNames.length) {
+    errorNames.forEach((name) => setMeasuresFormError(name, parsed.errors[name]));
+    e.target.elements[errorNames[0]].focus();
+    return;
+  }
+  const r = CustomerLink.setCustomerMeasures(state, c.id, parsed.values);
+  if (!r.ok) { toast(r.reason); return; }
+  if (!(await persist())) {
+    // ذخیره نشد: پروفایل به حالت قبل برمی‌گردد و فرم باز می‌ماند
+    if (r.prev === undefined) delete c.measures;
+    else c.measures = r.prev;
+    toast("اندازه‌ها ذخیره نشد؛ دوباره تلاش کنید.");
+    return;
+  }
+  closeModal();
+  refreshCustomerDetail();
+  toast("اندازه‌های مشتری ذخیره شد. اندازه‌های سفارش‌های قبلی تغییر نمی‌کنند.");
+}
+
 function setRenameError(msg) {
   const el = $('#renameCustomerForm [data-err-for="name"]');
   if (el) el.textContent = msg;
@@ -3448,7 +3578,7 @@ async function submitRenameCustomer(e) {
 async function submitCustomer(e) {
   e.preventDefault();
   const d = new FormData(e.target);
-  const name = String(d.get("name")).trim();
+  const name = REMOTE ? String(d.get("name")).trim() : CustomerMatch.clean(d.get("name")); // حالت سرور بدون تغییر
   const phone = String(d.get("phone")).trim();
   const note = String(d.get("note") || "").trim();
   if (!name) { toast("نام مشتری را وارد کنید."); return; }
@@ -3462,7 +3592,7 @@ async function submitCustomer(e) {
   if (migrationBlocked()) return refuseMigration();
   // حالت محلی: نام تکراری (حتی حذف‌شده) ثبت نمی‌شود تا سفارش‌های
   // مشتری حذف‌شده به مشتری فعال تازه وصل نشوند.
-  const same = state.customers.find((c) => c.name === name);
+  const same = CustomerMatch.sameName(state.customers, name)[0];
   if (same) {
     toast(same.deletedAt
       ? "یک مشتری حذف‌شده با همین نام وجود دارد؛ آن را از بخش «حذف‌شده‌ها» بازگردانید."
@@ -3866,6 +3996,9 @@ function bindEvents() {
   });
 
   $("#orderForm").addEventListener("submit", submitOrder);
+  $("#orderForm").elements.customer.addEventListener("input", syncCustomerPick);
+  $("#customerMeasuresForm").addEventListener("submit", submitCustomerMeasures);
+  $("#customerMeasuresForm").addEventListener("input", (e) => { if (e.target.name) setMeasuresFormError(e.target.name, ""); });
   $("#orderForm [name=type]").addEventListener("change", syncOrderTypeHint);
   $("#orderForm").addEventListener("input", (e) => {
     if (e.target.name) setOrderFieldError(e.target.name, "");
@@ -3879,6 +4012,8 @@ function bindEvents() {
   $("#customerDetail").addEventListener("click", (e) => {
     const rn = e.target.closest("[data-rename-customer]");
     if (rn) return openRenameCustomer(rn.dataset.renameCustomer);
+    const em = e.target.closest("[data-edit-measures]");
+    if (em) return openCustomerMeasures(em.dataset.editMeasures);
     const b = e.target.closest("[data-cust-order]");
     if (b) openOrderDetail(b.dataset.custOrder);
   });
