@@ -603,7 +603,7 @@ function dueLabel(due) {
 
 function renderUpcoming() {
   const rows = liveOrders()
-    .filter((o) => o.status !== "delivered")
+    .filter((o) => o.status !== "delivered" && o.status !== "cancelled")
     .slice(0, 3)
     .map(
       (o) => `<div class="upcoming-row">
@@ -646,7 +646,7 @@ function focusOrderRow(key) {
 function renderOutstanding() {
   const line = $("#outstandingLine");
   if (!line) return;
-  const owing = REMOTE ? [] : liveOrders().filter((o) => OrderPayments.balance(o) > 0);
+  const owing = REMOTE ? [] : liveOrders().filter((o) => o.status !== "cancelled" && OrderPayments.balance(o) > 0);
   const total = owing.reduce((sum, o) => sum + OrderPayments.balance(o), 0);
   line.hidden = owing.length === 0;
   line.textContent = `مانده‌ی حساب مشتریان: ${formatMoney(total)} تومان در ${toFaDigits(owing.length)} سفارش`;
@@ -716,7 +716,19 @@ function historyCardHtml(o) {
       </section>`;
 }
 
-async function changeOrderStatus(key) {
+// دکمه‌های تغییر وضعیت حالت محلی فقط اقدام‌های مجاز برای وضعیت فعلی را نشان می‌دهند
+function localStatusActionsHtml(o) {
+  const flow = LOCAL_STATUS_ACTIONS[o.status] || {};
+  const btns = [];
+  if (flow.next) btns.push(`<button class="primary-btn od-cta" id="orderDetailStatusBtn" type="button" data-od-status="next">تغییر وضعیت به «${ORDER_STATUS[flow.next]}»</button>`);
+  if (flow.restore) btns.push(`<button class="primary-btn od-cta" id="orderDetailStatusBtn" type="button" data-od-status="restore">بازگردانی به «${ORDER_STATUS[flow.restore]}»</button>`);
+  if (flow.reopen) btns.push(`<button class="secondary-btn od-cta" type="button" data-od-status="reopen">برگرداندن به «${ORDER_STATUS[flow.reopen]}»</button>`);
+  if (flow.cancel) btns.push(`<button class="secondary-btn od-cta" type="button" data-od-status="cancel">لغو سفارش</button>`);
+  if (!btns.length) return '<p class="od-hint">این سفارش وضعیت بعدی ندارد.</p>';
+  return `<p class="od-hint">${o.status === "delivered" ? "سفارش تحویل شده است." : "وضعیت بعدی در چرخه‌ی سفارش"}</p>${btns.join("")}`;
+}
+
+async function changeOrderStatus(key, action = "next") {
   const o = findOrderByKey(key);
   if (!o) return;
   if (!REMOTE && migrationBlocked()) return refuseMigration();
@@ -724,13 +736,21 @@ async function changeOrderStatus(key) {
     toast("مشتری این سفارش حذف شده است؛ ابتدا مشتری را بازگردانید.");
     return;
   }
-  const to = NEXT_STATUS[o.status];
   if (REMOTE) {
+    const to = NEXT_STATUS[o.status];
     // نسخه‌ی دیده‌شده (با تغییرات وضعیت در صف) همراه تغییر می‌رود؛ اگر سرور جلوتر باشد، ۴۰۹ و بدون بازنویسی
     const version = await Sync.expectedStatusVersion(o.uuid, o.version);
     await run(() => w("POST", `/orders/${o.uuid}/status`, { to, version }, { title: `تغییر وضعیت سفارش ${o.customer || ""}`, detail: `به «${ORDER_STATUS[to]}»` }), "وضعیت سفارش به «" + ORDER_STATUS[to] + "» تغییر کرد.");
     return;
   }
+  const to = (LOCAL_STATUS_ACTIONS[o.status] || {})[action];
+  if (!to) { toast("این تغییر وضعیت برای وضعیت فعلی سفارش مجاز نیست."); return; }
+  if (to === "delivered") {
+    const left = OrderPayments.balance(o);
+    if (left > 0 && !confirm(`هنوز ${formatMoney(left)} تومان از این سفارش باقی مانده است. باز هم «تحویل شده» ثبت شود؟`)) return;
+  }
+  if (to === "cancelled" && !confirm("این سفارش لغو شود؟ از درآمد، مانده‌ی بدهی و دیرکرد خارج می‌شود. پرداخت‌های ثبت‌شده تغییر نمی‌کنند.")) return;
+  if (o.status === "delivered" && !confirm("این سفارش از «تحویل شده» برگردانده شود؟ درآمد آن از گزارش‌ها کم می‌شود.")) return;
   const prevStatus = o.status;
   const hadHistory = Object.prototype.hasOwnProperty.call(o, "history");
   const prevHistory = o.history;
@@ -908,7 +928,9 @@ function renderOrderDetail() {
         <h2 class="od-h">تغییر وضعیت</h2>
         ${locked
           ? '<p class="od-note">مشتری این سفارش حذف شده است؛ تا بازگردانی مشتری، وضعیت قابل تغییر نیست.</p>'
-          : `<p class="od-hint">وضعیت بعدی در چرخه‌ی سفارش</p><button class="primary-btn od-cta" id="orderDetailStatusBtn" type="button" data-od-status>تغییر وضعیت به «${ORDER_STATUS[next]}»</button>`}
+          : (REMOTE
+            ? `<p class="od-hint">وضعیت بعدی در چرخه‌ی سفارش</p><button class="primary-btn od-cta" id="orderDetailStatusBtn" type="button" data-od-status>تغییر وضعیت به «${ORDER_STATUS[next]}»</button>`
+            : localStatusActionsHtml(o))}
       </section>
     </aside>`;
   if (orderPhotosEnabled() && OrderPhotos.isUid(o.orderUid)) loadOrderPhotos(o.orderUid);
@@ -923,7 +945,8 @@ function renderOrderDetail() {
 // آمار مشتری در حالت محلی از سفارش‌های زنده محاسبه می‌شود (مقدار ذخیره‌شده‌ی count/last/state قدیمی است و دیگر خوانده نمی‌شود)
 function localCustomerFigures(c) {
   const orders = state.orders.filter((o) => !o.deletedAt && o.customerId === c.id);
-  const sum = OrderPayments.summarize(orders);
+  const money = OrderPayments.summarize(orders.filter((o) => o.status !== "cancelled"));
+  const sum = { count: orders.length, owing: money.owing };
   let last = "—";
   let lastIso = "";
   orders.forEach((o) => {
@@ -1012,7 +1035,7 @@ function renderCustomerDetail(c) {
 // وضعیت مالی مشتری از روی سفارش‌های زنده‌اش محاسبه می‌شود
 function customerFinanceHtml(c) {
   const orders = state.orders.filter((o) => !o.deletedAt && o.customerId === c.id);
-  const sum = OrderPayments.summarize(orders);
+  const sum = { ...OrderPayments.summarize(orders.filter((o) => o.status !== "cancelled")), count: orders.length };
   const metrics = `<div class="cf-metrics">
       <div>تعداد سفارش‌ها<b>${toFaDigits(sum.count)}</b></div>
       <div>مجموع مبلغ<b>${formatMoney(sum.total)}</b></div>
@@ -2454,6 +2477,7 @@ function openPaymentForm(o) {
   if (REMOTE) return openRemotePaymentForm(o);
   if (isOrderLocked(o)) { toast("مشتری این سفارش حذف شده است؛ ابتدا او را بازگردانید."); return; }
   if (migrationBlocked()) return refuseMigration();
+  if (o.status === "cancelled") { toast("این سفارش لغو شده است؛ پرداخت جدید ثبت نمی‌شود."); return; }
   if (OrderPayments.balance(o) <= 0) { toast("این سفارش تسویه شده است؛ پرداخت دیگری لازم نیست."); return; }
   const f = $("#paymentForm");
   f.reset();
@@ -3727,7 +3751,8 @@ function bindEvents() {
   $("#orderDetailBack").addEventListener("click", () => go("orders"));
   $("#orderDetailBody").addEventListener("click", (e) => {
     if (e.target.closest("[data-od-back]")) return go("orders");
-    if (e.target.closest("[data-od-status]") && state.detailKey) changeOrderStatus(state.detailKey);
+    const stBtn = e.target.closest("[data-od-status]");
+    if (stBtn && state.detailKey) changeOrderStatus(state.detailKey, stBtn.dataset.odStatus || "next");
     if (e.target.closest("[data-od-edit]")) openOrderEdit(findOrderByKey(state.detailKey));
     if (e.target.closest("[data-od-pay]")) openPaymentForm(findOrderByKey(state.detailKey));
     const voidBtn = e.target.closest("[data-pay-void]");

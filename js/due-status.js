@@ -36,7 +36,7 @@
    *   "ok"    بیش از ۳ روز مانده
    */
   function dueStatus(dueText, orderStatus, todayIsoStr) {
-    if (orderStatus === "delivered") return { kind: "done", days: null, iso: null };
+    if (orderStatus === "delivered" || orderStatus === "cancelled") return { kind: "done", days: null, iso: null };
     const iso = Jal.jalaliStringToISO(String(dueText ?? "").trim());
     if (!iso) return { kind: "none", days: null, iso: null };
     const days = dayDiff(iso, todayIsoStr);
