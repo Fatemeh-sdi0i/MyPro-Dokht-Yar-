@@ -245,6 +245,56 @@ function validateBackup(body) {
     };
   }).filter(Boolean);
 
+  // ---- اختصاص سفارش به همکار و پرداخت دستمزد (اختیاری؛ پشتیبان‌های قدیمی بدون این فهرست‌ها پذیرفته می‌شوند) ----
+  const staffIds = new Set(staff.filter(Boolean).map((x) => x.id));
+  const assignments = rows(c, 'assignments', body.assignments).map((r, i) => {
+    const where = `تخصیص ${i + 1}`;
+    if (!isObj(r)) { c.add(where, 'ردیف نامعتبر است'); return null; }
+    const orderId = uuid(c, where, r.order_id, 'شناسه‌ی سفارش');
+    if (orderId && !orderIds.has(orderId)) c.add(where, 'سفارش این تخصیص در فایل نیست');
+    const staffId = uuid(c, where, r.staff_id, 'شناسه‌ی همکار');
+    if (staffId && !staffIds.has(staffId)) c.add(where, 'همکار این تخصیص در فایل نیست');
+    return {
+      id: uuid(c, where, r.id, 'شناسه'),
+      order_id: orderId,
+      staff_id: staffId,
+      agreed_wage: r.agreed_wage === undefined || r.agreed_wage === null
+        ? null
+        : wholeNumber(c, where, r.agreed_wage, { min: 1, max: 1000000000000, field: 'دستمزد' }),
+      created_at: timestamp(c, where, r.created_at, 'زمان ثبت') || new Date().toISOString(),
+      removed_at: timestamp(c, where, r.removed_at, 'حذف شده در'),
+    };
+  }).filter(Boolean);
+  unique(c, 'تخصیص‌ها', assignments.map((x) => x.id), 'شناسه');
+  const activePairs = assignments.filter((a) => !a.removed_at && a.order_id && a.staff_id).map((a) => `${a.order_id}|${a.staff_id}`);
+  unique(c, 'تخصیص‌ها', activePairs, 'همکار فعال در یک سفارش');
+
+  const wagePayments = rows(c, 'wage_payments', body.wage_payments).map((r, i) => {
+    const where = `پرداخت دستمزد ${i + 1}`;
+    if (!isObj(r)) { c.add(where, 'ردیف نامعتبر است'); return null; }
+    const staffId = uuid(c, where, r.staff_id, 'شناسه‌ی همکار');
+    if (staffId && !staffIds.has(staffId)) c.add(where, 'همکار این پرداخت در فایل نیست');
+    return {
+      id: uuid(c, where, r.id, 'شناسه'),
+      staff_id: staffId,
+      amount: wholeNumber(c, where, r.amount, { min: 1, max: 1000000000000, field: 'مبلغ' }),
+      paid_on: date(c, where, r.paid_on, { required: true, field: 'تاریخ پرداخت' }),
+      note: text(c, where, r.note ?? '', { max: 80, field: 'یادداشت' }),
+      created_at: timestamp(c, where, r.created_at, 'زمان ثبت') || new Date().toISOString(),
+    };
+  }).filter(Boolean);
+  unique(c, 'پرداخت‌های دستمزد', wagePayments.map((x) => x.id), 'شناسه');
+  // پرداخت دستمزد هرگز بیشتر از دستمزد توافق‌شده‌ی فعال نیست (همان قاعده‌ی سرور)
+  const agreedBy = new Map();
+  for (const a of assignments) {
+    if (!a.removed_at && a.staff_id && a.agreed_wage !== null) agreedBy.set(a.staff_id, (agreedBy.get(a.staff_id) || 0) + a.agreed_wage);
+  }
+  const paidBy = new Map();
+  for (const w of wagePayments) if (w.staff_id) paidBy.set(w.staff_id, (paidBy.get(w.staff_id) || 0) + w.amount);
+  for (const [sid, paid] of paidBy) {
+    if (paid > (agreedBy.get(sid) || 0)) c.add('دستمزد همکاران', 'جمع پرداخت دستمزد یک همکار از دستمزد توافق‌شده‌ی او بیشتر است');
+  }
+
   // ---- پرداخت‌های مشتری (اختیاری؛ پشتیبان‌های قدیمی بدون این فهرست پذیرفته می‌شوند) ----
   const payments = rows(c, 'payments', body.payments).map((r, i) => {
     const where = `پرداخت ${i + 1}`;
@@ -281,7 +331,7 @@ function validateBackup(body) {
     const more = c.count > c.messages.length ? `؛ و ${c.count - c.messages.length} مورد دیگر` : '';
     throw new HttpError(400, 'invalid_backup', `فایل پشتیبان نامعتبر است: ${c.messages.join('؛ ')}${more}`);
   }
-  return { shop, customers, staff, orders, transactions, statusLog, payments };
+  return { shop, customers, staff, orders, transactions, statusLog, payments, assignments, wage_payments: wagePayments };
 }
 
 module.exports = { validateBackup, MAX_ROWS };

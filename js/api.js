@@ -80,6 +80,14 @@
     deletedStaff: () => request("GET", "/staff/deleted"),
     deleteStaff: (id, version) => request("DELETE", `/staff/${id}` + qs({ version })),
     restoreStaff: (id) => request("POST", `/staff/${id}/restore`),
+    // دستمزد همکاران و تخصیص سفارش (فقط مدیر، آنلاین)
+    staffWages: () => request("GET", "/staff/wages"),
+    staffWageDetail: (id) => request("GET", `/staff/${id}/wages`),
+    addWagePayment: (id, body) => request("POST", `/staff/${id}/wage-payments`, body),
+    orderAssignments: (orderId) => request("GET", `/orders/${orderId}/assignments`),
+    addAssignment: (orderId, body) => request("POST", `/orders/${orderId}/assignments`, body),
+    patchAssignment: (orderId, aid, body) => request("PATCH", `/orders/${orderId}/assignments/${aid}`, body),
+    deleteAssignment: (orderId, aid, version) => request("DELETE", `/orders/${orderId}/assignments/${aid}` + qs({ version })),
 
     settings: () => request("GET", "/settings"),
     saveSettings: (body) => request("PUT", "/settings", body),

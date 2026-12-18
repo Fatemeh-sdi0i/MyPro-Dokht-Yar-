@@ -113,6 +113,33 @@ expect_ok "حذف مزون، پرداخت‌ها را هم پاک می‌کند"
   "DELETE FROM shops WHERE id='$FSHOP'"
 expect_eq "پس از حذف مزون، پرداختی باقی نمانده" "SELECT count(*) FROM order_payments" "0"
 
+echo "دستمزد همکاران (مهاجرت ۰۰۴):"
+WSHOP=$(q "INSERT INTO shops (name) VALUES ('مزون دستمزد') RETURNING id")
+WCUST=$(q "INSERT INTO customers (shop_id,name) VALUES ('$WSHOP','مشتری دستمزد') RETURNING id")
+WORD=$(q "INSERT INTO orders (shop_id,order_no,customer_id,type,description,price) VALUES ('$WSHOP',1,'$WCUST','sewing','کت',100000) RETURNING id")
+WSTF=$(q "INSERT INTO staff (shop_id,name) VALUES ('$WSHOP','خیاط') RETURNING id")
+expect_ok "تخصیص با دستمزد توافق‌شده" \
+  "INSERT INTO order_assignments (shop_id,order_id,staff_id,agreed_wage) VALUES ('$WSHOP','$WORD','$WSTF',30000)"
+expect_fail "تخصیص فعال تکراری برای همان همکار و سفارش رد شود" \
+  "INSERT INTO order_assignments (shop_id,order_id,staff_id,agreed_wage) VALUES ('$WSHOP','$WORD','$WSTF',10)"
+expect_fail "دستمزد صفر رد شود" \
+  "INSERT INTO order_assignments (shop_id,order_id,staff_id,agreed_wage) VALUES ('$WSHOP','$WORD','$WSTF',0)"
+expect_ok "دستمزد خالی (هنوز توافق نشده) مجاز است" \
+  "UPDATE order_assignments SET agreed_wage = NULL WHERE order_id='$WORD'"
+expect_ok "حذف نرم تخصیص" \
+  "UPDATE order_assignments SET removed_at = now() WHERE order_id='$WORD'"
+expect_ok "پس از حذف نرم، همان همکار دوباره اختصاص داده شود" \
+  "INSERT INTO order_assignments (shop_id,order_id,staff_id,agreed_wage) VALUES ('$WSHOP','$WORD','$WSTF',50)"
+expect_fail "پرداخت دستمزد صفر رد شود" \
+  "INSERT INTO staff_wage_payments (shop_id,staff_id,amount) VALUES ('$WSHOP','$WSTF',0)"
+expect_fail "یادداشت بیش از ۸۰ نویسه رد شود" \
+  "INSERT INTO staff_wage_payments (shop_id,staff_id,amount,note) VALUES ('$WSHOP','$WSTF',1,repeat('ا',81))"
+expect_ok "پرداخت دستمزد معتبر" \
+  "INSERT INTO staff_wage_payments (shop_id,staff_id,amount,note) VALUES ('$WSHOP','$WSTF',1000,'اول')"
+expect_ok "حذف مزون، همه‌ی سوابق دستمزد را پاک می‌کند" \
+  "DELETE FROM shops WHERE id='$WSHOP'"
+expect_eq "پس از حذف مزون، پرداخت دستمزدی باقی نمانده" "SELECT count(*) FROM staff_wage_payments" "0"
+
 echo ""
 echo "نتیجه: $pass موفق، $fail ناموفق"
 [ "$fail" -eq 0 ]

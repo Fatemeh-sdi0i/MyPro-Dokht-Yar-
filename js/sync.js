@@ -609,6 +609,8 @@
       deletedOrders: [...(raw.deletedOrders || [])],
       deletedStaff: [...(raw.deletedStaff || [])],
       settings: { ...(raw.settings || {}) },
+      // جمع دستمزد همکاران فقط از سرور می‌آید و در صف تغییری نمی‌کند
+      wages: [...(raw.wages || [])],
     };
     for (const op of ops) {
       const { method, path, body } = op;

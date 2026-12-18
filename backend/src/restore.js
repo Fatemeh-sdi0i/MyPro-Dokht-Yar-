@@ -30,6 +30,20 @@ async function insertAll(c, shopId, data) {
         r.measures.bust, r.measures.waist, r.measures.hip, r.measures.length]
     );
   }
+  for (const r of data.assignments) {
+    await c.query(
+      `INSERT INTO order_assignments (id, shop_id, order_id, staff_id, agreed_wage, created_at, removed_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+      [r.id, shopId, r.order_id, r.staff_id, r.agreed_wage, r.created_at, r.removed_at]
+    );
+  }
+  for (const r of data.wage_payments) {
+    await c.query(
+      `INSERT INTO staff_wage_payments (id, shop_id, staff_id, amount, paid_on, note, created_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+      [r.id, shopId, r.staff_id, r.amount, r.paid_on, r.note, r.created_at]
+    );
+  }
   for (const r of data.payments) {
     await c.query(
       `INSERT INTO order_payments (id, shop_id, order_id, amount, paid_on, note, created_at, voided_at, void_reason)
@@ -91,6 +105,8 @@ async function replaceShopData(pool, shopId, userId, body, opts = {}) {
           staff: data.staff.length,
           transactions: data.transactions.length,
           payments: data.payments.length,
+          assignments: data.assignments.length,
+          wage_payments: data.wage_payments.length,
         },
       };
     });

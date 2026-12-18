@@ -452,3 +452,5 @@ module.exports = async function ordersRoutes(app, { db }) {
     return orderOut(await loadOrder(db, shopId, id));
   });
 };
+
+module.exports.lockOrderForWrite = lockOrderForWrite;

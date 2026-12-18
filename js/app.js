@@ -125,17 +125,18 @@ function mapOrder(o) {
 async function fetchRaw() {
   // فهرست حذف‌شده‌ها: نبود اتصال خطا است؛ خطای دیگر (مثلاً ۴۰۳ برای غیرمدیر) یعنی فهرست خالی
   const optional = (p) => p.catch((err) => (Sync.isNetworkError(err) ? Promise.reject(err) : { items: [] }));
-  const [cust, ords, staff, txs, settings, deleted, custDel, ordDel, staffDel] = await Promise.all([
+  const [cust, ords, staff, txs, settings, deleted, custDel, ordDel, staffDel, wageRes] = await Promise.all([
     Api.customers(), Api.orders(), Api.staff(), Api.transactions(), Api.settings(),
     optional(Api.deletedTransactions()),
     optional(Api.deletedCustomers()),
     optional(Api.deletedOrders()),
     optional(Api.deletedStaff()),
+    optional(Api.staffWages()),
   ]);
   return {
     customers: cust.items, orders: ords.items, staff: staff.items, transactions: txs.items,
     deletedTransactions: deleted.items, deletedCustomers: custDel.items, deletedOrders: ordDel.items,
-    deletedStaff: staffDel.items, settings,
+    deletedStaff: staffDel.items, settings, wages: wageRes.items,
   };
 }
 
@@ -178,7 +179,13 @@ function applyRaw(d) {
   }));
   state.staff = d.staff.map((s) => ({
     id: s.id, version: s.version, name: s.name, role: s.role_title, phone: toFaDigits(s.phone || ""), active: s.active,
+    pending: Boolean(s._pending),
   }));
+  // جمع دستمزد هر همکار (فقط برای مدیر پر می‌شود)
+  state.wageTotals = {};
+  for (const w of d.wages || []) {
+    state.wageTotals[w.id] = { agreed: w.agreed, paid: w.paid, remaining: w.remaining, orders: w.orders, unset: w.unset };
+  }
   // حذف‌شده‌ها فقط برای بازگردانی‌اند و در جمع‌ها و فهرست اصلی نیستند
   state.deletedCustomers = (d.deletedCustomers || []).map((c) => ({
     uuid: c.id, version: c.version, name: c.name, phone: toFaDigits(c.phone || ""), deletedAt: faDate(String(c.deleted_at).slice(0, 10)),
@@ -887,7 +894,7 @@ function renderOrderDetail() {
       </section>
       ${measureCard}
       ${paymentCard}
-      ${REMOTE ? "" : assignmentCardHtml(o, locked)}
+      ${REMOTE ? remoteAssignmentCardHtml(o, locked) : assignmentCardHtml(o, locked)}
       ${REMOTE ? "" : historyCardHtml(o)}
       ${orderPhotoCardHtml(o.orderUid)}
     </div>
@@ -905,7 +912,10 @@ function renderOrderDetail() {
       </section>
     </aside>`;
   if (orderPhotosEnabled() && OrderPhotos.isUid(o.orderUid)) loadOrderPhotos(o.orderUid);
-  if (REMOTE) loadRemotePayments();
+  if (REMOTE) {
+    loadRemotePayments();
+    if (isAdminUser()) loadRemoteAssignments();
+  }
 }
 
 /* ---------- مشتریان ---------- */
@@ -1015,8 +1025,8 @@ function renderStaff() {
           <td>${esc(s.name)}</td>
           <td>${esc(s.role)}</td>
           <td>${esc(s.phone)}</td>
-          <td><span class="status ${s.active ? "delivered" : "waiting"}">${s.active ? "فعال" : "غیرفعال"}</span></td>
-          <td>${REMOTE ? "" : `<button class="chip" data-staff-detail="${esc(s.id)}">جزئیات</button> <button class="chip" data-edit-staff="${esc(s.id)}">ویرایش</button> `}<button class="chip" data-toggle-staff="${esc(s.id)}">${s.active ? "غیرفعال کردن" : "فعال کردن"}</button> <button class="chip" data-delete-staff="${esc(s.id)}">حذف</button></td>
+          <td><span class="status ${s.active ? "delivered" : "waiting"}">${s.active ? "فعال" : "غیرفعال"}</span>${remoteWageLineHtml(s)}</td>
+          <td>${canEditStaff() ? `<button class="chip" data-staff-detail="${esc(s.id)}">جزئیات</button> <button class="chip" data-edit-staff="${esc(s.id)}">ویرایش</button> ` : ""}<button class="chip" data-toggle-staff="${esc(s.id)}">${s.active ? "غیرفعال کردن" : "فعال کردن"}</button> <button class="chip" data-delete-staff="${esc(s.id)}">حذف</button></td>
         </tr>`
       )
       .join("") || '<tr><td colspan="6">همکاری ثبت نشده است.</td></tr>';
@@ -1045,6 +1055,17 @@ let wageBusy = false;
 let assignOrderUid = null;     // کلید سفارشی که تخصیصش تغییر می‌کند (StaffWages.orderKey)
 let assignEditStaffId = null;  // null یعنی افزودن تخصیص جدید؛ وگرنه همکار تخصیص موجود
 let assignBusy = false;
+
+// در فهرست همکاران: ویرایش و جزئیات فقط برای کسانی که اجازه دارند (در حالت محلی همه)
+function canEditStaff() { return !REMOTE || isAdminUser(); }
+
+// مانده‌ی دستمزد همکار در فهرست (فقط حالت سرور و مدیر)
+function remoteWageLineHtml(s) {
+  if (!REMOTE || !isAdminUser()) return "";
+  const t = state.wageTotals && state.wageTotals[s.id];
+  if (!t || !(t.remaining > 0)) return "";
+  return `<small class="pay-line">مانده‌ی دستمزد ${formatMoney(t.remaining)}</small>`;
+}
 
 function swById(id) {
   return state.staff.find((x) => String(x.id) === String(id)) || null;
@@ -1113,7 +1134,7 @@ async function saveStaffEdit(name, role, phone) {
 /* ----- صفحه‌ی جزئیات همکار ----- */
 
 function openStaffDetail(id) {
-  if (REMOTE) return;
+  if (REMOTE && !isAdminUser()) { toast("جزئیات دستمزد همکاران فقط برای مدیر است."); return; }
   const s = swById(id);
   if (!s) { toast("همکار پیدا نشد."); return; }
   staffDetailId = s.id;
@@ -1129,6 +1150,7 @@ function renderStaffDetail() {
     body.innerHTML = '<div class="panel od-empty"><p>این همکار پیدا نشد.</p></div>';
     return;
   }
+  if (REMOTE) return renderRemoteStaffDetail(s);
   const t = StaffWages.totals(s, state.orders);
   const items = StaffWages.staffAssignments(state.orders, s.id);
   const pays = StaffWages.wagePaymentsOf(s);
@@ -1185,7 +1207,8 @@ function renderStaffDetail() {
 /* ----- پرداخت دستمزد ----- */
 
 function openWagePayForm(s) {
-  if (REMOTE || !s) return;
+  if (!s) return;
+  if (REMOTE) return openRemoteWagePayForm(s);
   const t = StaffWages.totals(s, state.orders);
   if (t.remaining <= 0) { toast("دستمزد باقی‌مانده‌ای برای پرداخت وجود ندارد؛ ابتدا دستمزد توافق‌شده را ثبت کنید."); return; }
   const f = $("#wagePayForm");
@@ -1215,6 +1238,7 @@ async function submitWagePayment(e) {
 // پرداخت دستمزد فقط روی همان همکار ثبت می‌شود و هرگز از مانده‌ی توافق‌شده بیشتر نیست
 async function saveWagePayment(e) {
   swClearErrs("wagePayForm");
+  if (REMOTE) return saveRemoteWagePayment(e);
   const d = new FormData(e.target);
   const s = swById(wageStaffId);
   if (!s || s.deletedAt) { toast("این همکار پیدا نشد."); closeModal(); return; }
@@ -1275,7 +1299,8 @@ function assignmentCardHtml(o, locked) {
 }
 
 function openAssignForm(o, editStaffId) {
-  if (REMOTE || !o) return;
+  if (!o) return;
+  if (REMOTE) return openRemoteAssignForm(o, editStaffId);
   if (o.deletedAt || isOrderLocked(o)) { toast("این سفارش قابل تغییر نیست؛ ابتدا سفارش یا مشتری آن را بازگردانید."); return; }
   if (migrationBlocked()) return refuseMigration();
   const f = $("#assignForm");
@@ -1319,6 +1344,7 @@ async function submitAssignment(e) {
 
 async function saveAssignment(e) {
   swClearErrs("assignForm");
+  if (REMOTE) return saveRemoteAssignment(e);
   const d = new FormData(e.target);
   const order = swOrderByKey(assignOrderUid);
   if (!order || order.deletedAt) { toast("این سفارش پیدا نشد یا حذف شده است."); closeModal(); return; }
@@ -1364,7 +1390,8 @@ async function saveAssignment(e) {
 }
 
 async function removeAssignment(order, staffId) {
-  if (REMOTE || !order) return;
+  if (!order) return;
+  if (REMOTE) return removeRemoteAssignment(order, staffId);
   if (order.deletedAt || isOrderLocked(order)) { toast("این سفارش قابل تغییر نیست."); return; }
   const s = swById(staffId);
   if (!s || !StaffWages.findAssignment(order, s.id)) { toast("این تخصیص پیدا نشد."); return; }
@@ -1491,12 +1518,10 @@ function requireOnline(action) {
 }
 
 // اجرای مستقیم یک عملیات سرور؛ پیام خطا همان متن فارسی سرور است
+// خروجی: true یعنی عملیات روی سرور انجام شده و داده تازه شده است
 async function runDirect(action, okMsg) {
   try {
     await action();
-    await loadRemote();
-    renderAll();
-    toast(okMsg);
   } catch (err) {
     if (err.status === 401) {
       showGate();
@@ -1506,7 +1531,11 @@ async function runDirect(action, okMsg) {
     } else {
       toast(err.message || "عملیات انجام نشد.");
     }
+    return false;
   }
+  try { await loadRemote(); renderAll(); } catch (err) { /* تغییر ثبت شده؛ بازخوانی بعدی داده‌ی تازه را می‌آورد */ }
+  toast(okMsg);
+  return true;
 }
 
 // حالت محلی: حذف و بازگردانی نرم و بدون اتصال. تغییر فقط در همین مرورگر ذخیره می‌شود.
@@ -2623,26 +2652,6 @@ function orderPayLineHtml(o) {
 /* ---------- اندازه، پرداخت و باطل‌کردن در حالت سرور (فقط آنلاین) ----------
  * این عملیات مستقیم به API می‌روند و از صف آفلاین نمی‌گذرند: مانده و قفل را سرور زیر تراکنش بررسی می‌کند. */
 
-// خطای ارسال مستقیم را به پیام فارسی تبدیل می‌کند؛ موفق بودن یعنی داده تازه شده و true
-async function remoteDirect(action, okMsg) {
-  try {
-    await action();
-  } catch (err) {
-    if (err && err.status === 401) {
-      showGate();
-      toast("نشست شما پایان یافته است؛ دوباره وارد شوید.");
-    } else if (Sync.isNetworkError(err)) {
-      toast("اتصال به سرور برقرار نیست؛ این تغییر ذخیره نشد. پس از اتصال دوباره تلاش کنید.");
-    } else {
-      toast((err && err.message) || "خطا در ارتباط با سرور");
-    }
-    return false;
-  }
-  try { await loadRemote(); renderAll(); } catch (err) { /* تغییر ثبت شده؛ بازخوانی بعدی داده‌ی تازه را می‌آورد */ }
-  toast(okMsg);
-  return true;
-}
-
 let remotePayItems = [];
 let remotePayToken = 0;
 
@@ -2739,7 +2748,7 @@ async function saveRemotePayment(e) {
     if (input) input.focus();
     return;
   }
-  const ok = await remoteDirect(
+  const ok = await runDirect(
     () => Api.addOrderPayment(o.uuid, { amount: amount.value, paid_on: paidOn, note: note.value, version: o.version }),
     `پرداخت ${formatMoney(amount.value)} تومان ثبت شد.`
   );
@@ -2776,7 +2785,7 @@ async function saveRemoteVoid(e) {
   const o = state.orders.find((x) => x.uuid === voidOrderUid);
   if (!o) { toast("این سفارش پیدا نشد یا حذف شده است."); closeModal(); return; }
   if (isOrderLocked(o)) { toast("مشتری این سفارش حذف شده است؛ ابتدا او را بازگردانید."); return; }
-  const ok = await remoteDirect(
+  const ok = await runDirect(
     () => Api.voidOrderPayment(o.uuid, voidPaymentId, { reason: reason.value, version: o.version }),
     "پرداخت باطل شد."
   );
@@ -2795,7 +2804,254 @@ async function saveRemoteOrderEdit({ description, type, price, dueIso, measures 
       body.measures[f.key] = typeof measures[f.key] === "number" ? measures[f.key] : null;
     }
   }
-  if (await remoteDirect(() => Api.patchOrder(o.uuid, body), "اطلاعات سفارش ذخیره شد.")) closeModal();
+  if (await runDirect(() => Api.patchOrder(o.uuid, body), "اطلاعات سفارش ذخیره شد.")) closeModal();
+}
+
+/* ---------- همکاران و دستمزد در حالت سرور (فقط مدیر، آنلاین) ----------
+ * همه‌ی تغییرها مستقیم به API می‌روند و از صف آفلاین نمی‌گذرند؛ سرور جمع‌ها را زیر قفل بررسی می‌کند. */
+
+let remoteWageToken = 0;
+let remoteWageDetail = null;      // پاسخ /staff/:id/wages برای همکار صفحه‌ی جزئیات
+let remoteAssignState = { orderId: null, items: [] };
+let remoteAssignToken = 0;
+const PENDING_STAFF_MSG = "این همکار هنوز همگام نشده است؛ پس از اتصال به اینترنت این کار فعال می‌شود.";
+
+function isAdminUser() { return currentRole === "admin"; }
+
+function remoteOrderNo(orderNo) {
+  return "۱۴۰۵-" + toFaDigits(pad2(orderNo).padStart(3, "0"));
+}
+
+function renderRemoteStaffDetail(s) {
+  const body = $("#staffDetailBody");
+  const t = (state.wageTotals && state.wageTotals[s.id]) || { agreed: 0, paid: 0, remaining: 0, orders: 0, unset: 0 };
+  $("#sdTitle").textContent = s.name;
+  body.innerHTML = `
+    <div class="od-layout">
+      <div class="od-main">
+        <section class="panel od-card">
+          <div class="cf-metrics">
+            <div>سفارش‌ها<b>${toFaDigits(t.orders)}</b></div>
+            <div>دستمزد توافق‌شده<b>${formatMoney(t.agreed)}</b></div>
+            <div>پرداخت‌شده<b>${formatMoney(t.paid)}</b></div>
+            <div>باقی‌مانده<b>${formatMoney(t.remaining)}</b></div>
+          </div>
+          ${t.unset ? `<p class="od-muted">${toFaDigits(t.unset)} سفارش هنوز دستمزد توافق‌شده ندارد.</p>` : ""}
+        </section>
+        <div id="sdRemoteLists" aria-live="polite"><p class="od-muted">در حال بارگذاری…</p></div>
+      </div>
+      <aside class="od-side">
+        <section class="panel od-card">
+          <h2 class="od-h">اطلاعات همکار</h2>
+          <dl class="od-facts">
+            <div><dt>نقش</dt><dd>${esc(s.role || "—")}</dd></div>
+            <div><dt>شماره تماس</dt><dd dir="ltr">${esc(s.phone || "—")}</dd></div>
+            <div><dt>وضعیت</dt><dd>${s.active ? "فعال" : "غیرفعال"}</dd></div>
+          </dl>
+        </section>
+        <section class="panel od-card">
+          <h2 class="od-h">عملیات</h2>
+          <button class="primary-btn od-cta" type="button" data-sd-pay>ثبت پرداخت دستمزد</button>
+          <button class="secondary-btn od-edit" type="button" data-sd-edit>ویرایش اطلاعات</button>
+          <button class="secondary-btn od-edit" type="button" data-sd-toggle>${s.active ? "غیرفعال کردن همکار" : "فعال کردن همکار"}</button>
+          <p class="od-muted">غیرفعال‌کردن، سوابق سفارش و پرداخت را نگه می‌دارد و فقط تخصیص سفارش جدید را می‌بندد.</p>
+        </section>
+      </aside>
+    </div>`;
+  loadRemoteWageDetail(s.id);
+}
+
+async function loadRemoteWageDetail(staffId) {
+  const token = ++remoteWageToken;
+  const box = $("#sdRemoteLists");
+  if (!box) return;
+  try {
+    const d = await Api.staffWageDetail(staffId);
+    if (token !== remoteWageToken || String(staffDetailId) !== String(staffId)) return;
+    remoteWageDetail = d;
+    const orderRows = d.assignments.map((a) => {
+      const wage = typeof a.agreed_wage === "number" ? `${formatMoney(a.agreed_wage)} تومان` : "بدون دستمزد توافق‌شده";
+      const tag = a.order_deleted ? ' <span class="pay-badge voided">سفارش حذف‌شده</span>' : "";
+      return `<li class="as-row"><button class="cf-open" type="button" data-sd-order="${esc(a.order_id)}"><b>${esc(remoteOrderNo(a.order_no))}</b> <span>${esc(a.customer_name)} · ${esc(a.description)}</span><small>${wage}</small></button>${tag}</li>`;
+    }).join("");
+    const payRows = d.payments.slice().reverse().map((p) => {
+      const when = p.paid_on ? toFaDigits(Jalali.isoToJalaliString(p.paid_on)) : "";
+      return `<li class="as-row"><div><b>${formatMoney(p.amount)} تومان</b><small>${esc(when)}${p.note ? " · " + esc(p.note) : ""}</small></div></li>`;
+    }).join("");
+    box.innerHTML = `
+      <section class="panel od-card">
+        <h2 class="od-h">سفارش‌های این همکار</h2>
+        ${d.assignments.length ? `<ul class="as-list">${orderRows}</ul>` : '<p class="od-muted">هنوز سفارشی به این همکار اختصاص داده نشده است.</p>'}
+      </section>
+      <section class="panel od-card">
+        <h2 class="od-h">سابقه‌ی پرداخت دستمزد</h2>
+        ${d.payments.length ? `<ul class="as-list">${payRows}</ul>` : '<p class="od-muted">هنوز پرداخت دستمزدی ثبت نشده است.</p>'}
+      </section>`;
+  } catch (err) {
+    if (token !== remoteWageToken) return;
+    box.innerHTML = '<p class="od-note" role="status">فهرست سفارش‌ها و پرداخت‌ها الان در دسترس نیست.</p>';
+  }
+}
+
+function openRemoteWagePayForm(s) {
+  if (s.pending) { toast(PENDING_STAFF_MSG); return; }
+  const t = (state.wageTotals && state.wageTotals[s.id]) || { remaining: 0 };
+  if (t.remaining <= 0) { toast("دستمزد باقی‌مانده‌ای برای پرداخت وجود ندارد؛ ابتدا دستمزد توافق‌شده را ثبت کنید."); return; }
+  const f = $("#wagePayForm");
+  f.reset();
+  swClearErrs("wagePayForm");
+  wageStaffId = s.id;
+  $("#wagePayTitle").textContent = `پرداخت دستمزد به ${s.name}`;
+  $("#wagePayBalance").textContent = `دستمزد باقی‌مانده: ${formatMoney(t.remaining)} تومان`;
+  f.elements.date.value = todayJalaliText();
+  openModal("wage");
+}
+
+async function saveRemoteWagePayment(e) {
+  const d = new FormData(e.target);
+  const s = swById(wageStaffId);
+  if (!s) { toast("این همکار پیدا نشد."); closeModal(); return; }
+  const t = (state.wageTotals && state.wageTotals[s.id]) || { remaining: 0 };
+  const errors = {};
+  const amount = StaffWages.parsePayment(d.get("amount"));
+  if (amount.error) errors.amount = amount.error;
+  else if (amount.value > t.remaining) errors.amount = `مبلغ بیشتر از دستمزد باقی‌مانده است (باقی‌مانده: ${StaffWages.money(t.remaining)} تومان).`;
+  const raw = String(d.get("date") || "").trim();
+  let paidOn = null;
+  if (!raw) errors.date = "تاریخ پرداخت را وارد کنید.";
+  else {
+    paidOn = Jalali.jalaliStringToISO(raw);
+    if (!paidOn) errors.date = "تاریخ پرداخت باید معتبر و به شکل ۱۴۰۵/۰۹/۲۰ باشد.";
+  }
+  const note = StaffWages.parseNote(d.get("note"));
+  if (note.error) errors.note = note.error;
+  const names = Object.keys(errors);
+  if (names.length) {
+    names.forEach((n) => swSetErr("wagePayForm", n, errors[n]));
+    $("#wagePayForm").elements[names[0]]?.focus();
+    return;
+  }
+  const ok = await runDirect(
+    () => Api.addWagePayment(s.id, { amount: amount.value, paid_on: paidOn, note: note.value }),
+    `پرداخت ${formatMoney(amount.value)} تومان ثبت شد.`
+  );
+  if (ok) { closeModal(); refreshStaffViews(); }
+}
+
+async function saveRemoteStaffEdit(name, role, phone) {
+  const s = swById(staffEditId);
+  if (!s) { toast("این همکار پیدا نشد."); closeModal(); return; }
+  if (s.pending) { toast(PENDING_STAFF_MSG); return; }
+  if (!requireOnline("ویرایش همکار")) return;
+  const ok = await runDirect(
+    () => Api.patchStaff(s.id, { name, role_title: role, phone: phone || null, version: s.version }),
+    "اطلاعات همکار ذخیره شد."
+  );
+  if (ok) { closeModal(); refreshStaffViews(); }
+}
+
+// تخصیص‌های فعال این سفارش از سرور (فقط مدیر)؛ توکن پاسخ دیرهنگام سفارش قبلی را کنار می‌گذارد
+async function loadRemoteAssignments() {
+  const token = ++remoteAssignToken;
+  const o = findOrderByKey(state.detailKey);
+  const body = $("#odRemoteAsBody");
+  if (!o || !body) return;
+  if (o.pending) { body.innerHTML = '<p class="od-muted">همکاران این سفارش پس از همگام‌شدن نمایش داده می‌شوند.</p>'; return; }
+  try {
+    const res = await Api.orderAssignments(o.uuid);
+    if (token !== remoteAssignToken) return;
+    remoteAssignState = { orderId: o.uuid, items: res.items };
+    const editable = !isOrderLocked(o);
+    const rows = res.items.map((a) => {
+      const wage = typeof a.agreed_wage === "number" ? `${formatMoney(a.agreed_wage)} تومان` : "هنوز توافق نشده";
+      const btns = editable
+        ? `<span class="as-actions"><button class="chip" type="button" data-as-edit="${esc(a.staff_id)}">دستمزد</button> <button class="chip" type="button" data-as-remove="${esc(a.staff_id)}">حذف</button></span>`
+        : "";
+      return `<li class="as-row"><div><b>${esc(a.staff_name || "همکار")}</b><small>${wage}</small></div>${btns}</li>`;
+    }).join("");
+    body.innerHTML = res.items.length ? `<ul class="as-list">${rows}</ul>` : '<p class="od-muted">هنوز همکاری به این سفارش اختصاص داده نشده است.</p>';
+  } catch (err) {
+    if (token !== remoteAssignToken) return;
+    body.innerHTML = '<p class="od-note" role="status">همکاران این سفارش الان در دسترس نیستند.</p>';
+  }
+}
+
+function remoteAssignmentCardHtml(o, locked) {
+  if (!isAdminUser()) return "";
+  const editable = !locked && !o.pending;
+  const note = locked
+    ? '<p class="od-note">سفارش یا مشتری آن حذف شده است؛ تا بازگردانی، همکاران قابل تغییر نیستند.</p>'
+    : (o.pending ? '<p class="od-note">این سفارش هنوز همگام نشده است؛ همکاران پس از همگام‌سازی قابل تغییرند.</p>' : "");
+  return `<section class="panel od-card">
+        <h2 class="od-h">همکاران این سفارش</h2>
+        <div id="odRemoteAsBody" aria-live="polite"><p class="od-muted">در حال بارگذاری…</p></div>
+        ${editable ? '<button class="secondary-btn od-edit" type="button" data-as-add>افزودن همکار</button>' : ""}
+        ${note}
+      </section>`;
+}
+
+function openRemoteAssignForm(o, editStaffId) {
+  if (o.pending) { toast(PENDING_ORDER_MSG); return; }
+  if (isOrderLocked(o)) { toast("این سفارش قابل تغییر نیست؛ ابتدا مشتری آن را بازگردانید."); return; }
+  const f = $("#assignForm");
+  f.reset();
+  swClearErrs("assignForm");
+  assignOrderUid = o.uuid;
+  assignEditStaffId = editStaffId ?? null;
+  const items = remoteAssignState.orderId === o.uuid ? remoteAssignState.items : [];
+  const sel = f.elements.staffId;
+  if (assignEditStaffId === null) {
+    const taken = new Set(items.map((a) => String(a.staff_id)));
+    const options = liveStaff().filter((s) => s.active && !s.pending && !taken.has(String(s.id)));
+    if (!options.length) { toast("همکار فعال و آزادی برای این سفارش وجود ندارد."); return; }
+    sel.innerHTML = options.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("");
+    sel.disabled = false;
+    $("#assignTitle").textContent = `افزودن همکار به سفارش ${o.id}`;
+  } else {
+    const s = swById(assignEditStaffId);
+    const a = items.find((x) => String(x.staff_id) === String(assignEditStaffId));
+    if (!s || !a) { toast("این تخصیص پیدا نشد."); return; }
+    sel.innerHTML = `<option value="${esc(s.id)}">${esc(s.name)}</option>`;
+    sel.disabled = true;
+    f.elements.wage.value = typeof a.agreed_wage === "number" ? toFaDigits(String(a.agreed_wage)) : "";
+    $("#assignTitle").textContent = `دستمزد ${s.name} در سفارش ${o.id}`;
+  }
+  openModal("assign");
+}
+
+async function saveRemoteAssignment(e) {
+  const d = new FormData(e.target);
+  const order = state.orders.find((o) => o.uuid === assignOrderUid);
+  if (!order) { toast("این سفارش پیدا نشد یا حذف شده است."); closeModal(); return; }
+  const editing = assignEditStaffId !== null;
+  const errors = {};
+  const s = swById(editing ? assignEditStaffId : d.get("staffId"));
+  if (!s) errors.staffId = "همکار انتخاب‌شده پیدا نشد.";
+  const wage = StaffWages.parseWage(d.get("wage"));
+  if (wage.error) errors.wage = wage.error;
+  const names = Object.keys(errors);
+  if (names.length) {
+    names.forEach((n) => swSetErr("assignForm", n, errors[n]));
+    $("#assignForm").elements[names[0]]?.focus();
+    return;
+  }
+  let ok;
+  if (editing) {
+    const a = remoteAssignState.items.find((x) => String(x.staff_id) === String(s.id));
+    if (!a) { toast("این تخصیص پیدا نشد."); closeModal(); return; }
+    ok = await runDirect(() => Api.patchAssignment(order.uuid, a.id, { wage: wage.value, version: a.version }), "دستمزد به‌روز شد.");
+  } else {
+    ok = await runDirect(() => Api.addAssignment(order.uuid, { staff_id: s.id, wage: wage.value }), "همکار به سفارش اضافه شد.");
+  }
+  if (ok) { closeModal(); refreshStaffViews(); }
+}
+
+async function removeRemoteAssignment(order, staffId) {
+  const a = remoteAssignState.items.find((x) => String(x.staff_id) === String(staffId));
+  if (!a) { toast("این تخصیص پیدا نشد."); return; }
+  if (!requireOnline("حذف همکار از سفارش")) return;
+  if (!confirm(`«${a.staff_name}» از این سفارش حذف شود؟ دستمزد توافق‌شده‌ی این سفارش از حساب او کم می‌شود.`)) return;
+  await runDirect(() => Api.deleteAssignment(order.uuid, a.id, a.version), "همکار از این سفارش حذف شد.");
 }
 
 /* ---------- عکس‌های فرم سفارش (PR C، فقط حالت محلی) ---------- */
@@ -3134,6 +3390,8 @@ async function submitStaff(e) {
     if (staffEditId !== null) return saveStaffEdit(name, role, ph.value);
   }
 
+  if (REMOTE && staffEditId !== null) return saveRemoteStaffEdit(name, role, phone);
+
   if (REMOTE) {
     const ok = await run(() => w("POST", "/staff", { id: Sync.uuid(), name, role_title: role, phone }, { title: `همکار: ${name}`, detail: role || "" }), "همکار جدید اضافه شد.");
     if (ok) { closeModal(); go("coworkers"); }
@@ -3254,6 +3512,9 @@ async function importLegacy() {
     try { return await fn(); } catch (err) { errors.push(`${label}: ${err.message || "خطا"}`); return null; }
   };
   const customerIdByName = {};
+  const orderIdByKey = {};  // کلید محلی سفارش (StaffWages.orderKey) → شناسه‌ی سرور
+  const staffIdByLocal = {}; // شناسه‌ی محلی همکار → شناسه‌ی سرور
+  const deactivate = [];     // همکاران غیرفعال پس از انتقال تخصیص‌ها و پرداخت‌ها
 
   for (const cu of d.customers || []) {
     const created = await attempt(`مشتری «${cu.name}»`, () => Api.createCustomer({
@@ -3274,7 +3535,7 @@ async function importLegacy() {
     }
     // شماره‌ی اصلی از شناسه‌ی نمایشی «۱۴۰۵-۰۱۷» خوانده می‌شود
     const legacyNo = parseInt(toEnDigits(String(o.id || "")).split("-")[1], 10);
-    await attempt(`سفارش «${o.desc}»`, () => Api.createOrder({
+    const createdOrder = await attempt(`سفارش «${o.desc}»`, () => Api.createOrder({
       customer_id: customerId,
       type: o.type,
       description: String(o.desc || "").trim() || "-",
@@ -3284,6 +3545,7 @@ async function importLegacy() {
       order_no: Number.isInteger(legacyNo) && legacyNo > 0 ? legacyNo : undefined,
       created_on: legacyDateToIso(o.created) || undefined,
     }));
+    if (createdOrder) orderIdByKey[StaffWages.orderKey(o)] = createdOrder.id;
   }
 
   for (const st of d.staff || []) {
@@ -3292,9 +3554,33 @@ async function importLegacy() {
       role_title: st.role || "",
       phone: toEnDigits(st.phone || "") || undefined,
     }));
-    if (created && st.active === false) {
-      await attempt(`غیرفعال‌سازی «${st.name}»`, () => Api.patchStaff(created.id, { active: false }));
+    if (created) staffIdByLocal[String(st.id)] = created.id;
+    if (created && st.active === false) deactivate.push({ id: created.id, name: st.name });
+  }
+
+  // تخصیص‌ها و پرداخت دستمزد پیش از غیرفعال‌کردن همکاران (تخصیص به همکار غیرفعال رد می‌شود)
+  for (const o of d.orders || []) {
+    const orderId = orderIdByKey[StaffWages.orderKey(o)];
+    if (!orderId) continue;
+    for (const a of StaffWages.assignmentsOf(o)) {
+      const staffId = staffIdByLocal[String(a.staffId)];
+      if (!staffId) continue;
+      await attempt(`تخصیص «${o.desc}»`, () => Api.addAssignment(orderId, { staff_id: staffId, wage: a.wage ?? null }));
     }
+  }
+  for (const st of d.staff || []) {
+    const staffId = staffIdByLocal[String(st.id)];
+    if (!staffId) continue;
+    for (const p of StaffWages.wagePaymentsOf(st)) {
+      await attempt(`پرداخت دستمزد «${st.name}»`, () => Api.addWagePayment(staffId, {
+        amount: Math.round(Number(toEnDigits(String(p.amount ?? 0)))),
+        paid_on: legacyDateToIso(p.date) || undefined,
+        note: String(p.note || ""),
+      }));
+    }
+  }
+  for (const st of deactivate) {
+    await attempt(`غیرفعال‌سازی «${st.name}»`, () => Api.patchStaff(st.id, { active: false }));
   }
 
   for (const t of d.transactions || []) {

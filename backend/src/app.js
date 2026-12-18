@@ -4,6 +4,7 @@ const { publicAuthRoutes, protectedAuthRoutes } = require('./routes/auth');
 const customersRoutes = require('./routes/customers');
 const ordersRoutes = require('./routes/orders');
 const businessRoutes = require('./routes/business');
+const wagesRoutes = require('./routes/wages');
 const { HttpError } = require('./util');
 const { serveStatic } = require('./static');
 
@@ -43,6 +44,7 @@ function buildApp({ db, loginMax, trustProxy = process.env.TRUST_PROXY === '1', 
     priv.register(customersRoutes, { db });
     priv.register(ordersRoutes, { db });
     priv.register(businessRoutes, { db });
+    priv.register(wagesRoutes, { db });
   }, { prefix: '/api/v1' });
 
   // اختیاری: سرو فایل‌های سایت از همان مبدأ API (برای آزمون و استقرار ساده)
