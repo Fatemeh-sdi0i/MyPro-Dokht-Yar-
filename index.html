@@ -428,6 +428,12 @@
     <div class="form-grid single"><label>نام و نام خانوادگی<input name="name" required placeholder="نام مشتری"></label><label>شماره تماس<input name="phone" required inputmode="tel" pattern="[0-9۰-۹]{11}" title="شماره موبایل ۱۱ رقمی" placeholder="09xxxxxxxxx"></label><label>یادداشت<input name="note" placeholder="توضیحات دلخواه"></label></div>
     <button class="primary-btn full" type="submit">ذخیره مشتری</button>
   </form>
+  <form class="modal" id="renameCustomerForm" novalidate>
+    <button type="button" class="modal-close" data-close>×</button><p class="eyebrow">دفتر مشتریان</p><h2 id="renameCustomerTitle">ویرایش نام مشتری</h2>
+    <div class="form-grid single"><label>نام جدید<input name="name" required placeholder="نام مشتری"><small class="field-err" data-err-for="name"></small></label></div>
+    <p class="field-note">شماره تماس، یادداشت و سفارش‌های این مشتری بدون تغییر می‌مانند.</p>
+    <button class="primary-btn full" type="submit">ذخیره نام</button>
+  </form>
   <form class="modal" id="staffForm">
     <button type="button" class="modal-close" data-close>×</button><p class="eyebrow">تیم مزون</p><h2 id="staffFormTitle">افزودن همکار</h2>
     <div class="form-grid single"><label>نام و نام خانوادگی<input name="name" required placeholder="نام همکار"></label><label>نقش<input name="role" placeholder="مثلاً خیاط ارشد"></label><label>شماره تماس<input name="phone" inputmode="tel" placeholder="09xxxxxxxxx"></label></div>

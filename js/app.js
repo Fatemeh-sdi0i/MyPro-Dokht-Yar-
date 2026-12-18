@@ -984,7 +984,8 @@ function renderCustomerDetail(c) {
     return;
   }
   const deletedNote = c.deletedAt ? '<p class="od-note">این مشتری حذف شده است؛ سفارش‌هایش فقط برای مشاهده است.</p>' : "";
-  $("#customerDetail").innerHTML = `${head}${deletedNote}${customerFinanceHtml(c)}${note}`;
+  const renameBtn = c.deletedAt ? "" : `<p><button class="chip" type="button" data-rename-customer="${esc(c.id)}">ویرایش نام</button></p>`;
+  $("#customerDetail").innerHTML = `${head}${renameBtn}${deletedNote}${customerFinanceHtml(c)}${note}`;
 }
 
 // وضعیت مالی مشتری از روی سفارش‌های زنده‌اش محاسبه می‌شود
@@ -2003,6 +2004,15 @@ async function checkBackupFile() {
       r = { ...BackupCrypto.parseBackup(text), encrypted: false };
     }
     const c = r.counts;
+    // فایل محلی پیش از نمایش «معتبر است» با همان بررسی بازگردانی سنجیده می‌شود (نام تکراری، سفارش بی‌مشتری و…)
+    if (!REMOTE && r.kind !== "server") {
+      const pre = CustomerLink.prepareRestore(r.data, () => Sync.uuid());
+      if (!pre.ok) {
+        verifiedBackup = null;
+        renderRestoreControls();
+        return setBackupMsg(`این فایل بازگردانی نمی‌شود؛ هیچ داده‌ای تغییر نکرد. دلیل: ${pre.reasons.join("؛")}. ادغام خودکار انجام نمی‌شود.`, true);
+      }
+    }
     const kindText = REMOTE
       ? (r.kind === "server"
         ? "این فایل از پشتیبان همین سرور است و می‌توانید از آن بازگردانی کنید. پیش از بازگردانی، داده‌ی فعلی سرور در نسخه‌ی محافظت‌شده ذخیره می‌شود."
@@ -2101,7 +2111,7 @@ async function resetData() {
 
 /* ---------- مودال‌ها ---------- */
 
-const MODALS = { order: "orderForm", payment: "paymentForm", void: "voidForm", customer: "customerForm", staff: "staffForm", tx: "txForm", wage: "wagePayForm", assign: "assignForm" };
+const MODALS = { order: "orderForm", payment: "paymentForm", void: "voidForm", customer: "customerForm", rename: "renameCustomerForm", staff: "staffForm", tx: "txForm", wage: "wagePayForm", assign: "assignForm" };
 
 function openModal(which) {
   $("#modalBackdrop").classList.add("open");
@@ -2120,6 +2130,7 @@ function closeModal() {
   voidOrderUid = null;
   voidPaymentId = null;
   staffEditId = null;
+  renameCustomerId = null;
   wageStaffId = null;
   assignOrderUid = null;
   assignEditStaffId = null;
@@ -3344,6 +3355,51 @@ async function recoverPhotosOnBoot() {
   }
 }
 
+// ---------- تغییر نام مشتری (فقط حالت محلی) ----------
+// شناسه و پیوند سفارش‌ها ثابت می‌ماند؛ فقط نام تغییر می‌کند. اگر ذخیره ناموفق باشد، تغییرات برگردانده می‌شوند.
+let renameCustomerId = null;
+
+function setRenameError(msg) {
+  const el = $('#renameCustomerForm [data-err-for="name"]');
+  if (el) el.textContent = msg;
+}
+
+function openRenameCustomer(id) {
+  if (REMOTE) return;
+  if (migrationBlocked()) return refuseMigration();
+  const c = state.customers.find((x) => x.id === id);
+  if (!c || c.deletedAt) { toast("این مشتری قابل ویرایش نیست."); return; }
+  renameCustomerId = id;
+  const f = $("#renameCustomerForm");
+  f.reset();
+  f.elements.name.value = c.name;
+  $("#renameCustomerTitle").textContent = `ویرایش نام «${c.name}»`;
+  setRenameError("");
+  openModal("rename");
+}
+
+async function submitRenameCustomer(e) {
+  e.preventDefault();
+  if (REMOTE) return;
+  if (migrationBlocked()) return refuseMigration();
+  const c = state.customers.find((x) => x.id === renameCustomerId);
+  if (!c || c.deletedAt) { toast("این مشتری قابل ویرایش نیست."); closeModal(); return; }
+  const name = String(new FormData(e.target).get("name") || "").trim();
+  const oldName = c.name;
+  const affected = state.orders.filter((o) => o.customerId === c.id).map((o) => ({ o, customer: o.customer }));
+  const r = CustomerLink.renameCustomer(state, c.id, name);
+  if (!r.ok) { setRenameError(r.reason); return; }
+  if (!(await persist())) {
+    c.name = oldName;
+    affected.forEach(({ o, customer }) => { o.customer = customer; });
+    setRenameError("نام ذخیره نشد؛ دوباره تلاش کنید.");
+    return;
+  }
+  closeModal();
+  renderAll();
+  toast("نام مشتری تغییر کرد. سفارش‌ها همچنان به همین مشتری متصل‌اند.");
+}
+
 async function submitCustomer(e) {
   e.preventDefault();
   const d = new FormData(e.target);
@@ -3775,9 +3831,13 @@ function bindEvents() {
     if (e.target.name) setVoidFieldError(e.target.name, "");
   });
   $("#customerDetail").addEventListener("click", (e) => {
+    const rn = e.target.closest("[data-rename-customer]");
+    if (rn) return openRenameCustomer(rn.dataset.renameCustomer);
     const b = e.target.closest("[data-cust-order]");
     if (b) openOrderDetail(b.dataset.custOrder);
   });
+  $("#renameCustomerForm").addEventListener("submit", submitRenameCustomer);
+  $("#renameCustomerForm").addEventListener("input", () => setRenameError(""));
   $("#paymentForm").addEventListener("input", (e) => {
     if (e.target.name) setPayFieldError(e.target.name, "");
   });

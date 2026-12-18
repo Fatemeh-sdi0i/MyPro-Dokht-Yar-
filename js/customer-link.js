@@ -57,13 +57,18 @@
     // مسیر مهاجرت: هر نام باید دقیقاً یک مشتری داشته باشد و هر سفارش باید به همان یک مشتری برسد
     const reasons = [];
     const byName = new Map();
+    const countByName = new Map();
+    customers.forEach((c) => {
+      if (typeof c.name === "string" && c.name.trim() !== "") countByName.set(c.name, (countByName.get(c.name) || 0) + 1);
+    });
     customers.forEach((c) => {
       if (typeof c.name !== "string" || c.name.trim() === "") {
         reasons.push("مشتری بدون نام وجود دارد");
         return;
       }
-      if (byName.has(c.name)) reasons.push(`نام تکراری: «${c.name}»`);
-      else byName.set(c.name, c);
+      if (byName.has(c.name)) {
+        reasons.push(`نام تکراری: «${c.name}» (${countByName.get(c.name)} مشتری با این نام). ادغام خودکار انجام نمی‌شود؛ پیش از بازگردانی این مشتری‌ها را بررسی کنید`);
+      } else byName.set(c.name, c);
     });
     orders.forEach((o) => {
       if (typeof o.customer !== "string" || o.customer.trim() === "") {
