@@ -304,3 +304,9 @@ tr.urg-today td:first-child,tr.urg-near td:first-child{box-shadow:inset 3px 0 0 
 .fin-num{white-space:nowrap;direction:ltr;text-align:start}
 .fin-total td{font-weight:700;border-top:1px solid rgba(127,127,127,.4)}
 .fin-notes{margin:12px 0 0;padding-inline-start:18px;font-size:13px;line-height:1.8}
+
+/* تاریخچه‌ی تغییرات سفارش */
+.hist-list{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-height:320px;overflow-y:auto}
+.hist-row{display:grid;gap:2px;padding:8px 10px;border-inline-start:3px solid rgba(127,127,127,.35);min-width:0}
+.hist-row time{font-size:12px;opacity:.75;white-space:nowrap}
+.hist-row span{overflow-wrap:anywhere;line-height:1.7}

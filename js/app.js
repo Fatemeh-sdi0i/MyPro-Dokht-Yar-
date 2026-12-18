@@ -615,6 +615,7 @@ function matchesOrderFilter(order) {
 // فیلترهای سفارش‌ها را به «همه» برمی‌گرداند؛ جستجو فقط با clearSearch پاک می‌شود (رفتار قبلی دکمه‌ی پاک‌کردن حفظ شد)
 function resetOrderFilters({ clearSearch = false } = {}) {
   $('input[name="status"][value="all"]').checked = true;
+  $("#dueOnly").checked = false;
   $$('input[name="kind"]').forEach((x) => (x.checked = true));
   activeOrderFilter = "all";
   $$(".chip[data-filter]").forEach((x) => x.classList.toggle("selected", x.dataset.filter === "all"));
@@ -655,8 +656,12 @@ function renderOrders() {
       (!q || [o.id, o.customer, o.desc].join(" ").toLowerCase().includes(q))
   );
 
+  // «فقط نیازمند توجه»: دیرکرد، امروز و نزدیک تحویل، با همان اولویت نوار «نیاز به توجه»
+  const list = $("#dueOnly")?.checked
+    ? DueStatus.attentionItems(filtered, todayIsoStr).map((x) => x.order)
+    : filtered;
   $("#ordersBody").innerHTML =
-    filtered
+    list
       .map((o) => {
         const urg = DueStatus.dueStatus(o.due, o.status, todayIsoStr);
         const urgClass = ["late", "today", "near"].includes(urg.kind) ? ` class="urg-${urg.kind}"` : "";
@@ -677,6 +682,29 @@ function renderOrders() {
       .join("") || '<tr><td colspan="8">سفارشی با این مشخصات پیدا نشد.</td></tr>';
 }
 
+// کارت تاریخچه‌ی تغییرات سفارش؛ جدیدترین‌ها بالا. سفارش قدیمی بدون تاریخچه، حالت خالی نشان می‌دهد
+function historyCardHtml(o) {
+  const list = Array.isArray(o.history) ? o.history.slice().reverse() : [];
+  const show = (field, v) => {
+    if (v === null || v === undefined) return "—";
+    if (field === "price") return `${formatMoney(v)} ${state.settings.currency}`;
+    if (field === "type") return ORDER_TYPE[v] ?? String(v);
+    if (field === "status") return ORDER_STATUS[v] ?? String(v);
+    if (field.startsWith("measures.")) return `${toFaDigits(v)} سانتی‌متر`;
+    return String(v);
+  };
+  const items = list
+    .map((e) => {
+      const t = OrderHistory.formatAt(e.at);
+      return `<li class="hist-row"><time>${esc(t.date)}${t.time ? " · " + esc(t.time) : ""}</time><span>${esc(OrderHistory.describe(e, { show }))}</span></li>`;
+    })
+    .join("");
+  return `<section class="panel od-card">
+        <h2 class="od-h">تاریخچه‌ی تغییرات</h2>
+        ${list.length ? `<ol class="hist-list">${items}</ol>` : '<p class="od-muted">هنوز تغییری برای این سفارش ثبت نشده است.</p>'}
+      </section>`;
+}
+
 async function changeOrderStatus(key) {
   const o = findOrderByKey(key);
   if (!o) return;
@@ -693,8 +721,18 @@ async function changeOrderStatus(key) {
     return;
   }
   const prevStatus = o.status;
+  const hadHistory = Object.prototype.hasOwnProperty.call(o, "history");
+  const prevHistory = o.history;
   o.status = to;
-  if (!(await persist())) { o.status = prevStatus; renderOrders(); renderOrderDetail(); return; }
+  o.history = OrderHistory.append(prevHistory, [OrderHistory.statusEntry(prevStatus, to, new Date().toISOString())]);
+  if (!(await persist())) {
+    o.status = prevStatus;
+    if (hadHistory) o.history = prevHistory;
+    else delete o.history;
+    renderOrders();
+    renderOrderDetail();
+    return;
+  }
   renderOrders();
   renderOrderDetail();
   renderDashboard();
@@ -844,6 +882,7 @@ function renderOrderDetail() {
       ${measureCard}
       ${paymentCard}
       ${REMOTE ? "" : assignmentCardHtml(o, locked)}
+      ${REMOTE ? "" : historyCardHtml(o)}
       ${orderPhotoCardHtml(o.orderUid)}
     </div>
     <aside class="od-side">
@@ -2249,6 +2288,7 @@ async function saveOrderForm(e) {
     due: dueText,
     status,
     price,
+    history: [OrderHistory.createdEntry(new Date().toISOString())],
   };
   if (type === "sewing" && OrderMeasures.hasAny(measures)) order.measures = measures;
   if (deposit > 0) order.payments = [OrderPayments.makePayment(order, { amount: deposit, date: todayJalaliText(), note: "بیعانه" })];
@@ -2298,6 +2338,9 @@ async function saveOrderEdit({ customerName, description, type, price, dueIso, m
     if (OrderMeasures.hasAny(measures)) order.measures = measures;
     else delete order.measures; // همه‌ی اندازه‌ها در فرم خالی شده‌اند؛ این نتیجه‌ی تصمیم صریح کاربر است
   } // تعمیر: اندازه‌های ذخیره‌شده دست‌نخورده می‌مانند
+  // فقط مقدارهای واقعاً عوض‌شده ثبت می‌شوند؛ اگر ذخیره ناموفق باشد، فهرست قبلی با snapshot برمی‌گردد
+  const changes = OrderHistory.diff(before, order, new Date().toISOString());
+  if (changes.length) order.history = OrderHistory.append(before.history, changes);
 
   if (!(await persist())) {
     Object.keys(order).forEach((k) => { delete order[k]; });
@@ -3190,6 +3233,7 @@ function bindEvents() {
   $("#orderSearch").addEventListener("input", renderOrders);
   $$('input[name="status"], input[name="kind"]').forEach((x) => x.addEventListener("change", renderOrders));
 
+  $("#dueOnly").addEventListener("change", renderOrders);
   $("#resetFilters").addEventListener("click", () => {
     resetOrderFilters();
     renderOrders();
