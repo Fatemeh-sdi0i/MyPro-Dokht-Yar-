@@ -6,7 +6,7 @@ const fs = require("fs");
 const path = require("path");
 const os = require("os");
 const playwright = require("playwright");
-const { installSimulation } = require("./engine-capabilities.js");
+const { installSimulation, assertFallbackAllowed } = require("./engine-capabilities.js");
 
 const ROOT = path.resolve(__dirname, "../..");
 const ENGINE = process.env.BROWSER || "chromium";
@@ -102,11 +102,18 @@ test("تغییر نام: شناسه‌ی مشتری و پیوند همه‌ی س
   assert.equal(after1.orders.filter((o) => o.customer === "دیگری").length, 1, "مشتری دیگر دست‌نخورده است");
   assert.match(await page.textContent("#customerDetail"), /نام-جدید/);
 
+  const durable = await page.evaluate(() => LocalStore.getStatus().persistent === true);
   await page.reload();
   await waitReady(page);
   const reloaded = await snapshot(page);
-  assert.equal(reloaded.customers.find((c) => c.id === target.id).name, "نام-جدید", "بعد از بارگذاری مجدد ماندگار است");
-  assert.ok(reloaded.orders.filter((o) => o.customerId === target.id).every((o) => o.customer === "نام-جدید"));
+  if (durable) {
+    assert.equal(reloaded.customers.find((c) => c.id === target.id).name, "نام-جدید", "بعد از بارگذاری مجدد ماندگار است");
+    assert.ok(reloaded.orders.filter((o) => o.customerId === target.id).every((o) => o.customer === "نام-جدید"));
+  } else {
+    // WebKit در CI کلید را در IndexedDB نگه نمی‌دارد: برنامه فقط‌نشست است و هیچ تغییری دائمی نمی‌شود
+    assertFallbackAllowed("ذخیره‌ی رمزشده‌ی دائمی (CryptoKey در IndexedDB)", "تغییر نام مشتری بعد از بارگذاری مجدد");
+    assert.equal(reloaded.customers.find((c) => c.id === target.id), undefined, "در حالت فقط‌نشست تغییری دائمی نوشته نمی‌شود");
+  }
 });
 
 test("نام تکراری، نام خالی و نام‌های سفارش‌های دیگر پذیرفته نمی‌شوند؛ فرم باز می‌ماند و داده تغییری نمی‌کند", async () => {

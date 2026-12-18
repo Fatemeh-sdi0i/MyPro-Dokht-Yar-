@@ -8,7 +8,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const playwright = require("playwright");
-const { installSimulation } = require("./engine-capabilities.js");
+const { installSimulation, assertFallbackAllowed } = require("./engine-capabilities.js");
 
 const ROOT = path.resolve(__dirname, "../..");
 const ENGINE = process.env.BROWSER || "chromium";
@@ -128,6 +128,16 @@ test("پشتیبان رمزشده از origin قدیمی به origin جدید م
     const pageB = await openApp(baseB);
     const empty = await snapshot(pageB);
     assert.notDeepEqual(empty, before, "origin جدید داده‌ی نمونه‌ی خودش را دارد و داده‌ی قدیمی خودکار منتقل نشده است");
+
+    const durable = await pageB.evaluate(() => LocalStore.getStatus().persistent === true);
+    if (!durable) {
+      // WebKit در CI کلید را نگه نمی‌دارد: بازگردانی باید غیرفعال و fail-closed بماند؛ انتقال کامل فقط روی موتورهای دارای کلید تأیید می‌شود
+      assertFallbackAllowed("ذخیره‌ی رمزشده‌ی دائمی (CryptoKey در IndexedDB)", "انتقال پشتیبان بین origin");
+      await verifyAndRestoreOnB(pageB, file, PASS);
+      assert.equal(await pageB.isDisabled("#backupRestoreBtn"), true, "در حالت فقط‌نشست بازگردانی غیرفعال است");
+      assert.deepEqual(await snapshot(pageB), empty, "هیچ داده‌ای نوشته یا بازگردانی نشد");
+      return;
+    }
 
     const msg = await verifyAndRestoreOnB(pageB, file, PASS);
     assert.match(msg, /فایل رمزشده معتبر است/);
