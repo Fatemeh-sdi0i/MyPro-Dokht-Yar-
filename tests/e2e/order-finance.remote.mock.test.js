@@ -241,7 +241,7 @@ test("سرور: نبود اتصال هنگام ذخیره‌ی اندازه پی
   await page.click("#orderForm button[type=submit]");
   await page.waitForFunction(() => document.querySelector("#toast, .toast")?.textContent.includes("اتصال به سرور"), null, { timeout: 5000 }).catch(() => {});
   const toastText = await page.evaluate(() => document.querySelector("#toast, .toast")?.textContent || "");
-  assert.match(toastText, /اتصال به سرور برقرار نیست/);
+  assert.match(toastText, /اتصال به سرور برقرار نشد/);
   // ویرایش مستقیم است و از صف آفلاین نمی‌گذرد: فرم باز می‌ماند تا کاربر دوباره تلاش کند
   assert.equal(await page.locator("#orderForm").evaluate((f) => f.classList.contains("show")), true, "فرم باز می‌ماند");
   assert.equal(data.orders[0].measures.waist, null, "تغییر ثبت نشد");

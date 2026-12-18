@@ -120,6 +120,17 @@ module.exports = async function businessRoutes(app, { db }) {
     const current = await loadStaff(shopId, id);
     if (expected !== undefined && expected !== current.version) throw staffVersionConflict();
     await withTx(db, async (tx) => {
+      // قفل همکار پیش از بررسی سوابق: تخصیص یا پرداخت هم‌زمان نمی‌تواند بین بررسی و حذف بنشیند
+      const locked = await tx.query('SELECT id FROM staff WHERE id = $1 AND shop_id = $2 AND deleted_at IS NULL FOR UPDATE', [id, shopId]);
+      if (!locked.rows[0]) throw staffVersionConflict();
+      const hist = await tx.query(
+        `SELECT EXISTS (SELECT 1 FROM order_assignments WHERE staff_id = $1)
+             OR EXISTS (SELECT 1 FROM staff_wage_payments WHERE staff_id = $1) AS has`,
+        [id]
+      );
+      if (hist.rows[0].has) {
+        throw new HttpError(409, 'staff_has_history', 'این همکار سابقه‌ی سفارش یا پرداخت دستمزد دارد و حذف نمی‌شود. به‌جای آن او را غیرفعال کنید.');
+      }
       const { rows } = await tx.query(
         `UPDATE staff SET deleted_at = now()
           WHERE id = $1 AND shop_id = $2 AND deleted_at IS NULL AND ($3::int IS NULL OR version = $3)

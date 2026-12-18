@@ -246,6 +246,10 @@ jobs:
         working-directory: tests/e2e
         run: npm run test:order-finance
 
+      - name: Run server staff wage browser tests (mocked API, admin-only, payments over remaining, version conflicts, offline)
+        working-directory: tests/e2e
+        run: npm run test:staff-wages-remote
+
       - name: Run order detail page browser tests (local and mocked server, three-dot opens details, stable keys)
         working-directory: tests/e2e
         run: npm run test:order-detail
