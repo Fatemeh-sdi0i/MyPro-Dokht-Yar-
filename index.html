@@ -47,10 +47,10 @@
     <section class="page active" id="dashboard">
       <section class="attention" id="attentionStrip" aria-label="نیاز به توجه" hidden></section>
       <div class="stats-grid">
-        <article class="stat-card navy"><span class="stat-icon">✓</span><label>تحویل داده شده</label><strong id="statDelivered">۰</strong><small>↑ ۱۳٪ نسبت به ماه قبل</small></article>
-        <article class="stat-card cream"><span class="stat-icon">◇</span><label>آماده تحویل</label><strong id="statReady">۰</strong><small>↑ ۸٪ نسبت به ماه قبل</small></article>
-        <article class="stat-card navy"><span class="stat-icon">✂</span><label>در حال دوخت</label><strong id="statProgress">۰</strong><small>↑ ۳٪ نسبت به ماه قبل</small></article>
-        <article class="stat-card cream"><span class="stat-icon">⌛</span><label>در انتظار شروع</label><strong id="statWaiting">۰</strong><small>↑ ۶٪ نسبت به ماه قبل</small></article>
+        <article class="stat-card navy"><span class="stat-icon">✓</span><label>تحویل داده شده</label><strong id="statDelivered">۰</strong><small data-static-figure>↑ ۱۳٪ نسبت به ماه قبل</small></article>
+        <article class="stat-card cream"><span class="stat-icon">◇</span><label>آماده تحویل</label><strong id="statReady">۰</strong><small data-static-figure>↑ ۸٪ نسبت به ماه قبل</small></article>
+        <article class="stat-card navy"><span class="stat-icon">✂</span><label>در حال دوخت</label><strong id="statProgress">۰</strong><small data-static-figure>↑ ۳٪ نسبت به ماه قبل</small></article>
+        <article class="stat-card cream"><span class="stat-icon">⌛</span><label>در انتظار شروع</label><strong id="statWaiting">۰</strong><small data-static-figure>↑ ۶٪ نسبت به ماه قبل</small></article>
       </div>
       <p class="outstanding-line" id="outstandingLine" hidden></p>
       <div class="dashboard-grid">
@@ -108,7 +108,7 @@
 
     <section class="page" id="customers">
       <div class="page-heading"><div><p class="eyebrow">ارتباط بهتر، شناخت دقیق‌تر</p><h1>مشتریان <span>♙</span></h1></div><button class="primary-btn" id="addCustomerBtn">＋ افزودن مشتری جدید</button></div>
-      <div class="customer-stats"><article class="stat-card navy"><label>مشتریان فعال</label><strong>۲۸</strong><small>↑ ۱۳٪</small></article><article class="stat-card cream"><label>مشتریان کل</label><strong id="customerCount">۴۵</strong><small>↑ ۸٪</small></article><article class="stat-card cream"><label>مشتریان جدید</label><strong>۷</strong><small>↑ ۲۵٪</small></article><article class="stat-card navy customer-banner"><strong>مشتریان</strong><span>♧</span></article></div>
+      <div class="customer-stats"><article class="stat-card navy" data-static-figure><label>مشتریان فعال</label><strong>۲۸</strong><small>↑ ۱۳٪</small></article><article class="stat-card cream"><label>مشتریان کل</label><strong id="customerCount">۴۵</strong><small data-static-figure>↑ ۸٪</small></article><article class="stat-card cream" data-static-figure><label>مشتریان جدید</label><strong>۷</strong><small>↑ ۲۵٪</small></article><article class="stat-card navy customer-banner"><strong>مشتریان</strong><span>♧</span></article></div>
       <div class="customers-layout">
         <section class="panel table-panel">
           <div class="toolbar"><label class="search-box wide"><input id="customerSearch" placeholder="جستجو بر اساس نام یا شماره تماس...">⌕</label></div>

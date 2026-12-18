@@ -920,6 +920,21 @@ function renderOrderDetail() {
 
 /* ---------- مشتریان ---------- */
 
+// آمار مشتری در حالت محلی از سفارش‌های زنده محاسبه می‌شود (مقدار ذخیره‌شده‌ی count/last/state قدیمی است و دیگر خوانده نمی‌شود)
+function localCustomerFigures(c) {
+  const orders = state.orders.filter((o) => !o.deletedAt && o.customerId === c.id);
+  const sum = OrderPayments.summarize(orders);
+  let last = "—";
+  let lastIso = "";
+  orders.forEach((o) => {
+    const iso = Jalali.jalaliStringToISO(String(o.created || ""));
+    if (iso && iso > lastIso) { lastIso = iso; last = o.created; }
+  });
+  const status = sum.count === 0 ? "بدون سفارش" : sum.owing > 0 ? "بدهکار" : "تسویه";
+  const statusClass = sum.count === 0 ? "waiting" : sum.owing > 0 ? "ready" : "delivered";
+  return { count: sum.count, last, status, statusClass };
+}
+
 function renderCustomers() {
   refreshCustomerDetail();
   const q = ($("#customerSearch")?.value || "").trim();
@@ -929,14 +944,20 @@ function renderCustomers() {
     rows
       .map((c) => {
         const idx = state.customers.indexOf(c);
-        const stateClass = c.state === "فعال" ? "delivered" : c.state === "VIP" ? "progress" : "ready";
+        const f = REMOTE ? null : localCustomerFigures(c);
+        const count = REMOTE ? c.count : f.count;
+        const last = REMOTE ? c.last : f.last;
+        const stateText = REMOTE ? c.state : f.status;
+        const stateClass = REMOTE
+          ? (c.state === "فعال" ? "delivered" : c.state === "VIP" ? "progress" : "ready")
+          : f.statusClass;
         return `<tr data-customer="${idx}">
           <td><span class="mini-avatar">${esc(c.name[0])}</span></td>
           <td>${esc(c.name)}</td>
           <td>${esc(c.phone)}</td>
-          <td>${toFaDigits(c.count)}</td>
-          <td>${esc(c.last)}</td>
-          <td><span class="status ${stateClass}">${esc(c.state)}</span></td>
+          <td>${toFaDigits(count)}</td>
+          <td>${esc(last)}</td>
+          <td><span class="status ${stateClass}">${esc(stateText)}</span></td>
           <td><button class="dots" data-detail="${idx}">•••</button> <button class="chip" data-delete-customer="${esc(REMOTE ? c.uuid : (c.id ?? ""))}">حذف</button></td>
         </tr>`;
       })
@@ -3893,6 +3914,8 @@ async function bootLocal() {
     beforeReady: recoverPhotosOnBoot,
   });
   bindEvents();
+  // اعداد ثابت و غیرواقعی (درصد رشد و شمارش‌های بدون معیار) فقط در حالت محلی حذف می‌شوند
+  document.querySelectorAll("[data-static-figure]").forEach((el) => el.remove());
   document.body.dataset.ready = "true"; // رویدادها فعال شده‌اند؛ پیش از این کلیک‌ها نادیده گرفته می‌شوند
   // اگر نوشتنی هنوز به localStorage نرسیده، یا تغییری فقط در حالت فقط‌نشست مانده، بستن صفحه از بین می‌رود؛ مرورگر تأیید می‌خواهد
   window.addEventListener("beforeunload", (e) => {
