@@ -63,41 +63,47 @@ test("پروفایل اندازه فقط مشتری را تغییر می‌ده�
     customers: [{ id: "c1", name: "مریم احمدی" }],
     orders: [{ id: "S1", customerId: "c1", customer: "مریم احمدی", measures: orderMeasures }],
   };
-  const r = CustomerLink.setCustomerMeasures(data, "c1", { bust: 90, waist: 72 });
+  const r = CustomerLink.setCustomerMeasures(data, "c1", { measures: { bust: 90, waist: 72 }, measureNotes: { bust: "از برجسته‌ترین قسمت" } });
   assert.equal(r.ok, true);
-  assert.equal(r.prev, undefined);
+  assert.deepEqual(r.prev, {});
   assert.deepEqual(data.customers[0].measures, { bust: 90, waist: 72 });
+  assert.deepEqual(data.customers[0].measureNotes, { bust: "از برجسته‌ترین قسمت" });
   assert.deepEqual(data.orders[0].measures, orderMeasures, "اندازه‌ی سفارش قبلی نباید تغییر کند");
+  assert.equal(data.orders[0].measureNotes, undefined);
 });
 
-test("ذخیره‌ی خالی پروفایل را پاک می‌کند؛ سفارش‌ها باز هم اندازه‌ی خودشان را دارند و rollback مقدار قبلی را برمی‌گرداند", () => {
+test("ذخیره‌ی خالی پروفایل همه‌ی بخش‌ها را پاک می‌کند؛ سفارش‌ها اندازه‌ی خودشان را دارند و rollback مقدار قبلی را برمی‌گرداند", () => {
   const data = {
-    customers: [{ id: "c1", name: "مریم", measures: { bust: 90 } }],
+    customers: [{ id: "c1", name: "مریم", measures: { bust: 90 }, customMeasures: [{ id: "x", name: "قد فاق", value: 25, unit: "cm", note: "" }] }],
     orders: [{ id: "S1", customerId: "c1", customer: "مریم", measures: { bust: 88 } }],
   };
   const r = CustomerLink.setCustomerMeasures(data, "c1", {});
   assert.equal("measures" in data.customers[0], false);
-  assert.deepEqual(r.prev, { bust: 90 });
+  assert.equal("customMeasures" in data.customers[0], false);
   assert.deepEqual(data.orders[0].measures, { bust: 88 });
-  // برگرداندن در صورت خطای ذخیره
-  data.customers[0].measures = r.prev;
+  CustomerLink.restoreCustomerMeasures(data.customers[0], r.prev);
   assert.deepEqual(data.customers[0].measures, { bust: 90 });
+  assert.equal(data.customers[0].customMeasures.length, 1);
+  assert.equal("measureNotes" in data.customers[0], false);
 });
 
 test("مشتری بدون پروفایل (داده‌ی قدیمی) با تغییر اندازه سازگار است", () => {
   const data = { customers: [{ id: "c1", name: "زهرا" }], orders: [] };
-  const r = CustomerLink.setCustomerMeasures(data, "c1", { length: 110 });
+  const r = CustomerLink.setCustomerMeasures(data, "c1", { measures: { length: 110 } });
   assert.equal(r.ok, true);
   assert.deepEqual(data.customers[0].measures, { length: 110 });
   assert.equal(CustomerLink.setCustomerMeasures(data, "nope", {}).ok, false);
 });
 
-test("پروفایل اندازه از بازیابی پشتیبان عبور می‌کند", () => {
+test("پروفایل اندازه (پیش‌فرض، توضیح، سفارشی) از بازیابی پشتیبان عبور می‌کند", () => {
   const parsed = {
-    customers: [{ id: "c1", name: "مریم احمدی", measures: { bust: 90 } }],
-    orders: [{ id: "S1", customerId: "c1", customer: "مریم احمدی" }],
+    customers: [{ id: "c1", name: "مریم احمدی", measures: { bust: 90 }, measureNotes: { bust: "توضیح" }, customMeasures: [{ id: "q", name: "قد فاق", value: 25, unit: "cm", note: "" }] }],
+    orders: [{ id: "S1", customerId: "c1", customer: "مریم احمدی", measures: { bust: 88 }, customMeasures: [{ id: "q2", name: "فاصله سینه", value: 18, unit: "cm", note: "" }] }],
   };
   const res = CustomerLink.prepareRestore(parsed, newId);
   assert.equal(res.ok, true);
   assert.deepEqual(res.data.customers[0].measures, { bust: 90 });
+  assert.deepEqual(res.data.customers[0].measureNotes, { bust: "توضیح" });
+  assert.equal(res.data.customers[0].customMeasures[0].name, "قد فاق");
+  assert.equal(res.data.orders[0].customMeasures[0].name, "فاصله سینه");
 });

@@ -154,20 +154,30 @@
   }
 
   /**
-   * ذخیره‌ی اندازه‌های پروفایل مشتری. فقط خود مشتری تغییر می‌کند؛ اندازه‌های سفارش‌های قبلی دست‌نخورده می‌مانند.
-   * measures همان ساختار order-measures است (کلیدهای عددی). اگر هیچ عددی نباشد، پروفایل پاک می‌شود.
-   * خروجی prev برای برگرداندن در صورت خطای ذخیره است.
+   * ذخیره‌ی پروفایل اندازه‌ی مشتری. saved همان خروجی اعتبارسنجی است: { measures?, measureNotes?, customMeasures? }.
+   * فقط خود مشتری تغییر می‌کند؛ اندازه‌های سفارش‌های قبلی دست‌نخورده می‌مانند.
+   * خروجی prev کپی مقدارهای قبلی است تا با restoreCustomerMeasures برگردانده شود اگر ذخیره ناموفق باشد.
    */
-  const PROFILE_KEYS = ["bust", "waist", "hip", "length"];
-  function setCustomerMeasures(data, id, measures) {
+  const PROFILE_FIELDS = ["measures", "measureNotes", "customMeasures"];
+  function setCustomerMeasures(data, id, saved) {
     const c = list(data.customers).find((x) => x.id === id);
     if (!c) return { ok: false, reason: "مشتری پیدا نشد." };
-    const prev = Object.prototype.hasOwnProperty.call(c, "measures") ? { ...c.measures } : undefined;
-    const values = {};
-    PROFILE_KEYS.forEach((k) => { if (measures && typeof measures[k] === "number") values[k] = measures[k]; });
-    if (Object.keys(values).length) c.measures = values;
-    else delete c.measures;
+    const prev = {};
+    PROFILE_FIELDS.forEach((k) => {
+      if (Object.prototype.hasOwnProperty.call(c, k)) prev[k] = JSON.parse(JSON.stringify(c[k]));
+    });
+    PROFILE_FIELDS.forEach((k) => {
+      if (saved && saved[k] !== undefined) c[k] = saved[k];
+      else delete c[k];
+    });
     return { ok: true, prev };
+  }
+
+  function restoreCustomerMeasures(c, prev) {
+    PROFILE_FIELDS.forEach((k) => {
+      if (prev && Object.prototype.hasOwnProperty.call(prev, k)) c[k] = prev[k];
+      else delete c[k];
+    });
   }
 
   /**
@@ -178,6 +188,6 @@
     return status === "legacy" && Boolean(migratedBefore) && !explicit;
   }
 
-  root.CustomerLink = { plan, prepareRestore, isOrderLocked, customerOf, resolveCustomerForOrder, renameCustomer, setCustomerMeasures, staleWriteBlocked };
+  root.CustomerLink = { plan, prepareRestore, isOrderLocked, customerOf, resolveCustomerForOrder, renameCustomer, setCustomerMeasures, restoreCustomerMeasures, staleWriteBlocked };
   if (typeof module !== "undefined" && module.exports) module.exports = root.CustomerLink;
 })(typeof window !== "undefined" ? window : globalThis);

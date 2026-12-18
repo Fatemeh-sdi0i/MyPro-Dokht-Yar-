@@ -24,6 +24,11 @@
     { field: "measures.waist", label: "دور کمر" },
     { field: "measures.hip", label: "دور باسن" },
     { field: "measures.length", label: "قد لباس" },
+    { field: "measures.sleeve", label: "قد آستین" },
+    { field: "measures.arm", label: "دور بازو" },
+    { field: "measures.wrist", label: "دور مچ" },
+    { field: "measures.shoulder", label: "سرشانه" },
+    { field: "measures.torso", label: "قد بالاتنه" },
   ];
   const LABEL = Object.fromEntries(TRACKED.map((t) => [t.field, t.label]));
   LABEL.status = "وضعیت";

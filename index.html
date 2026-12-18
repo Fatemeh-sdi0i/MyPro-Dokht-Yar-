@@ -394,7 +394,7 @@
     <p class="field-note" id="orderCustomerInfo" role="status" hidden></p>
     <section class="measure-field" id="orderMeasureField" aria-labelledby="orderMeasureTitle" hidden>
       <div class="photo-head"><h3 id="orderMeasureTitle">اندازه‌ها (سانتی‌متر، اختیاری)</h3></div>
-      <div class="form-grid" id="orderMeasureInputs"><label>دورسینه<input name="m_bust" type="text" inputmode="decimal" aria-describedby="orderErr-m_bust" placeholder="مثلاً ۹۰"><small class="field-err" id="orderErr-m_bust" data-err-for="m_bust" role="alert"></small></label><label>دور کمر<input name="m_waist" type="text" inputmode="decimal" aria-describedby="orderErr-m_waist" placeholder="مثلاً ۷۰"><small class="field-err" id="orderErr-m_waist" data-err-for="m_waist" role="alert"></small></label><label>دور باسن<input name="m_hip" type="text" inputmode="decimal" aria-describedby="orderErr-m_hip" placeholder="مثلاً ۹۵"><small class="field-err" id="orderErr-m_hip" data-err-for="m_hip" role="alert"></small></label><label>قد لباس<input name="m_length" type="text" inputmode="decimal" aria-describedby="orderErr-m_length" placeholder="مثلاً ۱۱۰"><small class="field-err" id="orderErr-m_length" data-err-for="m_length" role="alert"></small></label></div>
+      <div class="measure-editor" id="orderMeasureInputs"></div>
       <p class="field-note" id="orderMeasureNote" hidden></p>
     </section>
     <section class="photo-field" id="orderPhotoField" aria-labelledby="orderPhotoTitle" hidden>
@@ -433,12 +433,7 @@
   </form>
   <form class="modal" id="customerMeasuresForm" novalidate>
     <button type="button" class="modal-close" data-close>×</button><p class="eyebrow">دفتر مشتریان</p><h2 id="customerMeasuresTitle">اندازه‌های مشتری</h2>
-    <div class="form-grid">
-      <label>دورسینه (سانتی‌متر)<input name="m_bust" type="text" inputmode="decimal" placeholder="مثلاً ۹۰"><small class="field-err" data-err-for="m_bust" role="alert"></small></label>
-      <label>دور کمر (سانتی‌متر)<input name="m_waist" type="text" inputmode="decimal" placeholder="مثلاً ۷۰"><small class="field-err" data-err-for="m_waist" role="alert"></small></label>
-      <label>دور باسن (سانتی‌متر)<input name="m_hip" type="text" inputmode="decimal" placeholder="مثلاً ۹۵"><small class="field-err" data-err-for="m_hip" role="alert"></small></label>
-      <label>قد لباس (سانتی‌متر)<input name="m_length" type="text" inputmode="decimal" placeholder="مثلاً ۱۱۰"><small class="field-err" data-err-for="m_length" role="alert"></small></label>
-    </div>
+    <div class="measure-editor" id="customerMeasureEditor"></div>
     <p class="field-note">این اندازه‌ها فقط پروفایل مشتری را تغییر می‌دهند. اندازه‌های سفارش‌های قبلی بدون تغییر می‌مانند. خالی گذاشتن همه‌ی فیلدها پروفایل را پاک می‌کند.</p>
     <button class="primary-btn full" type="submit">ذخیره اندازه‌ها</button>
   </form>

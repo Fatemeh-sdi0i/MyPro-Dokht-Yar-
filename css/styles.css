@@ -310,3 +310,16 @@ tr.urg-today td:first-child,tr.urg-near td:first-child{box-shadow:inset 3px 0 0 
 .hist-row{display:grid;gap:2px;padding:8px 10px;border-inline-start:3px solid rgba(127,127,127,.35);min-width:0}
 .hist-row time{font-size:12px;opacity:.75;white-space:nowrap}
 .hist-row span{overflow-wrap:anywhere;line-height:1.7}
+
+/* ویرایشگر اندازه‌ها (فرم سفارش و پروفایل مشتری) */
+.measure-editor{display:grid;gap:10px}
+.measure-editor[hidden]{display:none}
+.measure-editor .m-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end;background:#fff;border-radius:12px;padding:10px}
+.measure-editor .m-row label{font-size:12px;display:grid;gap:4px}
+.measure-editor .m-wide{grid-column:1/-1}
+.measure-editor .m-row .field-err{grid-column:1/-1}
+.measure-editor .m-custom{border:1px dashed #d8c8bd}
+.measure-editor .m-custom-list{display:grid;gap:10px}
+.m-note-text{display:block;font-size:10px;color:#75665e;font-weight:400;margin-top:2px}
+.cust-measures{margin:12px 0}
+@media (max-width:480px){.measure-editor .m-row{grid-template-columns:1fr}}
