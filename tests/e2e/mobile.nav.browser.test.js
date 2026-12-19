@@ -10,8 +10,10 @@ const { chromium } = require("playwright");
 const ROOT = path.resolve(__dirname, "../..");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
 const MOBILE_BAR = ["dashboard", "orders", "customers"];
-const MORE_PAGES = ["coworkers", "finance", "reports", "settings"];
-const DESKTOP_PAGES = ["dashboard", "orders", "customers", "coworkers", "finance", "reports", "settings"];
+const MORE_PAGES = ["calendar", "coworkers", "finance", "reports", "settings"];
+const HIDDEN_IN_BAR = ["calendar", "coworkers", "finance", "reports", "settings"];
+// دسکتاپ: تقویم و همکاران در نوار کناری‌اند؛ در موبایل هر دو در پنل «بیشتر» هستند
+const DESKTOP_PAGES = ["dashboard", "orders", "calendar", "customers", "coworkers", "finance", "reports", "settings"];
 let server, base, browser;
 const contexts = [];
 const pageErrors = [];
@@ -62,10 +64,10 @@ test("موبایل ۳۹۰: نوار پایین دقیقاً چهار آیتم د
   assert.deepEqual(pageErrors, []);
 });
 
-test("موبایل ۳۹۰: گزینه‌های همکاران، امور مالی، گزارش‌ها و تنظیمات در پنل «بیشتر» هستند", async () => {
+test("موبایل ۳۹۰: تقویم، همکاران، امور مالی، گزارش‌ها و تنظیمات در پنل «بیشتر» هستند", async () => {
   const page = await openApp({ width: 390, height: 844 }, true);
   const inBar = await page.$$eval(".nav-item", (els) => els.filter((e) => getComputedStyle(e).display === "none").map((e) => e.dataset.page));
-  assert.deepEqual(inBar.sort(), [...MORE_PAGES].sort(), "این چهار صفحه در نوار پنهان‌اند");
+  assert.deepEqual(inBar.sort(), [...HIDDEN_IN_BAR].sort(), "این چهار صفحه در نوار پنهان‌اند");
   await page.click("#navMore");
   const items = await page.$$eval(".more-item", (els) => els.map((e) => e.dataset.page));
   assert.deepEqual(items, MORE_PAGES);

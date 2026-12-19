@@ -82,7 +82,7 @@ test("گردش یک‌قدمی؛ تحویل‌شده هیچ دکمه‌ی «به
   }
   assert.equal(await orderStatus(page, "گردش-الف"), "delivered");
   assert.equal(await page.locator('[data-od-status="next"]').count(), 0, "تحویل‌شده دکمه‌ی مرحله‌ی بعد ندارد");
-  assert.equal(await page.locator('button:has-text("در انتظار شروع")').count(), 0, "بازگشت یک‌کلیکی به «در انتظار شروع» وجود ندارد");
+  assert.equal(await page.locator('#orderDetail button:has-text("در انتظار شروع")').count(), 0, "بازگشت یک‌کلیکی به «در انتظار شروع» در صفحه‌ی جزئیات وجود ندارد");
   assert.equal(await page.textContent('[data-od-status="reopen"]'), "برگرداندن به «آماده تحویل»");
 
   dialogAnswer = false; // لغو تأیید

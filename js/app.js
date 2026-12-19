@@ -57,6 +57,7 @@ function renderPage(page) {
   const renderers = {
     dashboard: renderDashboard,
     orders: renderOrders,
+    calendar: renderCalendar,
     orderDetail: renderOrderDetail,
     customers: renderCustomers,
     coworkers: renderStaff,
@@ -71,6 +72,7 @@ function renderPage(page) {
 function renderAll() {
   renderDashboard();
   renderOrders();
+  renderCalendar();
   renderOrderDetail();
   renderCustomers();
   renderStaff();
@@ -691,6 +693,171 @@ function renderOrders() {
         </tr>`;
       })
       .join("") || '<tr><td colspan="8">سفارشی با این مشخصات پیدا نشد.</td></tr>';
+}
+
+/* ---------- تقویم کاری و تحویل سفارش‌ها ----------
+   فقط نمایش است؛ محاسبه‌ی روزها و دیرکرد در js/calendar.js است و داده‌ها از همان سفارش‌های برنامه می‌آیند
+   (حالت محلی و سرور یکسان). وضعیت نمای تقویم فقط در حافظه‌ی صفحه نگه داشته می‌شود. */
+const calState = { init: false, view: "month", jy: 0, jm: 0, anchor: "", selected: "", kind: "all", status: "all" };
+
+function calInit(todayIsoStr) {
+  if (calState.init) return;
+  const p = Calendar.jalaliParts(todayIsoStr);
+  Object.assign(calState, { init: true, jy: p.jy, jm: p.jm, anchor: todayIsoStr, selected: todayIsoStr });
+}
+
+function calRangeLabel(todayIsoStr) {
+  if (calState.view === "month") return `${Calendar.MONTHS[calState.jm - 1]} ${toFaDigits(String(calState.jy))}`;
+  const days = Calendar.weekDays(calState.anchor, todayIsoStr);
+  const a = Calendar.jalaliParts(days[0].iso);
+  const b = Calendar.jalaliParts(days[6].iso);
+  const from = a.jm === b.jm ? "" : `${Calendar.MONTHS[a.jm - 1]} `;
+  return `${toFaDigits(String(a.jd))} ${from}تا ${toFaDigits(String(b.jd))} ${Calendar.MONTHS[b.jm - 1]} ${toFaDigits(String(b.jy))}`;
+}
+
+// یک سفارش در فهرست تقویم؛ کل کارت دکمه است و به جزئیات سفارش می‌رود
+function calItemHtml(it, todayIsoStr, compact) {
+  const o = it.order;
+  const done = o.status === "delivered";
+  const urg = done ? "" : urgencyLabel(it.due);
+  const cls = ["cal-item", done ? "done" : "", it.due.kind === "late" ? "late" : ""].filter(Boolean).join(" ");
+  return `<button type="button" class="${cls}" data-cal-order="${esc(orderKey(o))}" aria-label="${esc(o.customer)}، ${esc(ORDER_TYPE[o.type] || "")}، ${esc(ORDER_STATUS[o.status] || "")}">
+    <span class="cal-item-type" aria-hidden="true">${o.type === "repair" ? "✂" : "♟"}</span>
+    <span class="cal-item-main"><b>${esc(o.customer)}</b><small>${esc(ORDER_TYPE[o.type] || "")}${o.desc ? " · " + esc(o.desc) : ""}</small></span>
+    ${compact ? "" : `<span class="status ${esc(o.status)}">${esc(ORDER_STATUS[o.status] || "")}</span>`}
+    ${urg ? `<span class="urg urg-${esc(it.due.kind)}">${esc(urg)}</span>` : ""}
+  </button>`;
+}
+
+function renderCalLate(todayIsoStr) {
+  const box = $("#calLate");
+  const late = Calendar.lateItems(liveOrders(), todayIsoStr, { kind: calState.kind });
+  box.hidden = late.length === 0;
+  if (!late.length) { box.innerHTML = ""; return; }
+  const shown = late.slice(0, 6);
+  const more = late.length - shown.length;
+  box.innerHTML = `<div class="panel-heading"><h2 id="calLateTitle">دیرکرد: ${toFaDigits(String(late.length))} سفارش</h2></div>
+    <div class="cal-late-list">${shown.map((it) => calItemHtml(it, todayIsoStr, false)).join("")}</div>
+    ${more > 0 ? `<p class="muted">و ${toFaDigits(String(more))} سفارش دیگر در روزهای تقویم دیده می‌شود.</p>` : ""}`;
+}
+
+function renderCalBoard(map, todayIsoStr) {
+  const board = $("#calBoard");
+  if (calState.view === "month") {
+    const m = Calendar.buildMonth(calState.jy, calState.jm, todayIsoStr);
+    const head = Calendar.WEEKDAYS.map((w) => `<span>${w}</span>`).join("");
+    const cells = m.cells.map((c) => {
+      const list = map.get(c.iso) || [];
+      const n = list.length;
+      const cls = ["cal-cell", c.inMonth ? "" : "out", c.isToday ? "today" : "", c.iso === calState.selected ? "selected" : "",
+        Calendar.isBusy(n) ? "busy" : "", list.some((x) => x.due.kind === "late") ? "late" : ""].filter(Boolean).join(" ");
+      const dots = list.slice(0, 3).map((x) => `<i class="dot ${esc(x.due.kind)}"></i>`).join("");
+      return `<button type="button" class="${cls}" data-cal-day="${c.iso}" aria-pressed="${c.iso === calState.selected}"
+        aria-label="${toFaDigits(String(c.jd))} ${Calendar.MONTHS[calState.jm - 1]}، ${toFaDigits(String(n))} سفارش">
+        <span class="cal-num">${toFaDigits(String(c.jd))}</span>${n ? `<span class="cal-count">${toFaDigits(String(n))}</span>` : ""}<span class="cal-dots" aria-hidden="true">${dots}</span></button>`;
+    }).join("");
+    board.innerHTML = `<div class="cal-week-head" aria-hidden="true">${head}</div><div class="cal-grid">${cells}</div>`;
+    return;
+  }
+  const days = Calendar.weekDays(calState.anchor, todayIsoStr);
+  board.innerHTML = `<div class="cal-week">${days.map((d) => {
+    const list = map.get(d.iso) || [];
+    const shown = list.slice(0, 3);
+    const more = list.length - shown.length;
+    return `<section class="cal-wday${d.isToday ? " today" : ""}${d.iso === calState.selected ? " selected" : ""}">
+      <button type="button" class="cal-wday-head" data-cal-day="${d.iso}" aria-pressed="${d.iso === calState.selected}">
+        <span>${d.weekday}</span><b>${toFaDigits(String(d.jd))}</b>${list.length ? `<span class="cal-count">${toFaDigits(String(list.length))}</span>` : ""}</button>
+      ${shown.map((x) => calItemHtml(x, todayIsoStr, true)).join("") || '<p class="muted cal-empty">—</p>'}
+      ${more > 0 ? `<button type="button" class="chip cal-more" data-cal-day="${d.iso}">+ ${toFaDigits(String(more))} بیشتر</button>` : ""}
+    </section>`;
+  }).join("")}</div>`;
+}
+
+function renderCalDay(map, todayIsoStr) {
+  const box = $("#calDay");
+  const iso = calState.selected;
+  if (!iso) { box.innerHTML = '<p class="muted">یک روز را از تقویم انتخاب کنید.</p>'; return; }
+  const p = Calendar.jalaliParts(iso);
+  const list = map.get(iso) || [];
+  box.innerHTML = `<div class="cal-day-head"><p class="eyebrow">${Calendar.WEEKDAYS[Calendar.weekdayIndex(iso)]}</p>
+      <h2>${toFaDigits(String(p.jd))} ${Calendar.MONTHS[p.jm - 1]} ${toFaDigits(String(p.jy))}</h2>
+      <span class="cal-count-big">${toFaDigits(String(list.length))} سفارش تحویل</span></div>
+    ${list.length ? `<div class="cal-day-list">${list.map((x) => calItemHtml(x, todayIsoStr, false)).join("")}</div>` : '<p class="muted">سفارشی برای این روز ثبت نشده است.</p>'}`;
+}
+
+function setCalChipGroup(attr, value) {
+  $$(`[${attr}]`).forEach((b) => {
+    const on = b.getAttribute(attr) === value;
+    b.classList.toggle("selected", on);
+    b.setAttribute("aria-pressed", String(on));
+  });
+}
+
+function renderCalendar() {
+  if (!$("#calBoard")) return;
+  const today = DueStatus.todayIso();
+  calInit(today);
+  const map = Calendar.entriesByDate(liveOrders(), today, { kind: calState.kind, state: calState.status });
+  setCalChipGroup("data-cal-view", calState.view);
+  setCalChipGroup("data-cal-kind", calState.kind);
+  setCalChipGroup("data-cal-state", calState.status);
+  $("#calRange").textContent = calRangeLabel(today);
+  renderCalLate(today);
+  renderCalBoard(map, today);
+  renderCalDay(map, today);
+}
+
+// ناوبری تقویم: قبل/بعد (ماه یا هفته)، امروز، نمای ماه/هفته، فیلترها و انتخاب روز
+function onCalendarClick(e) {
+  const t = (sel) => e.target.closest(sel);
+  const item = t("[data-cal-order]");
+  if (item) return openOrderDetail(item.dataset.calOrder);
+  const day = t("[data-cal-day]");
+  if (day) {
+    calState.selected = day.dataset.calDay;
+    if (calState.view === "month") {
+      const p = Calendar.jalaliParts(calState.selected);
+      calState.jy = p.jy;
+      calState.jm = p.jm;
+    }
+    return renderCalendar();
+  }
+  const nav = t("[data-cal]");
+  if (nav) {
+    const dir = nav.dataset.cal === "prev" ? -1 : nav.dataset.cal === "next" ? 1 : 0;
+    const today = DueStatus.todayIso();
+    if (nav.dataset.cal === "today") {
+      const p = Calendar.jalaliParts(today);
+      Object.assign(calState, { jy: p.jy, jm: p.jm, anchor: today, selected: today });
+    } else if (calState.view === "month") {
+      const next = Calendar.shiftMonth(calState.jy, calState.jm, dir);
+      const sel = Calendar.jalaliParts(calState.selected);
+      const jd = Math.min(sel.jd, Calendar.monthLength(next.jy, next.jm));
+      const iso = Calendar.isoFromJalali(next.jy, next.jm, jd);
+      Object.assign(calState, { jy: next.jy, jm: next.jm, selected: iso, anchor: iso });
+    } else {
+      calState.anchor = Calendar.addDaysIso(calState.anchor, 7 * dir);
+      calState.selected = Calendar.addDaysIso(calState.selected, 7 * dir);
+    }
+    return renderCalendar();
+  }
+  const view = t("[data-cal-view]");
+  if (view) {
+    const next = view.dataset.calView;
+    if (next !== calState.view) {
+      if (next === "week") calState.anchor = calState.selected;
+      else {
+        const p = Calendar.jalaliParts(calState.selected);
+        Object.assign(calState, { jy: p.jy, jm: p.jm });
+      }
+      calState.view = next;
+    }
+    return renderCalendar();
+  }
+  const kind = t("[data-cal-kind]");
+  if (kind) { calState.kind = kind.dataset.calKind; return renderCalendar(); }
+  const st = t("[data-cal-state]");
+  if (st) { calState.status = st.dataset.calState; return renderCalendar(); }
 }
 
 // کارت تاریخچه‌ی تغییرات سفارش؛ جدیدترین‌ها بالا. سفارش قدیمی بدون تاریخچه، حالت خالی نشان می‌دهد
@@ -4121,6 +4288,8 @@ function bindEvents() {
   $$("[data-goto]").forEach((b) => b.addEventListener("click", () => go(b.dataset.goto)));
   $("#navMore").addEventListener("click", () => setMoreOpen($("#moreSheet").hidden));
   $$(".more-item").forEach((b) => b.addEventListener("click", () => go(b.dataset.page)));
+  $$(".round-btn[data-page]").forEach((b) => b.addEventListener("click", () => go(b.dataset.page)));
+  $("#calendar").addEventListener("click", onCalendarClick);
   $$("[data-close-more]").forEach((b) => b.addEventListener("click", () => setMoreOpen(false)));
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#moreSheet").hidden) setMoreOpen(false); });
 
