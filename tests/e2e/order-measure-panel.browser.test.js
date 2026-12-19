@@ -294,3 +294,65 @@ test("توضیح‌های قبلی پس از ثبت سفارش و در پشتی�
   assert.deepEqual(r.measureNotes, { hip: "نوشته‌ی قدیمی" }, "توضیح در بازگردانی حفظ می‌شود");
   assert.equal(pageErrors.length, 0);
 });
+
+// اندازه‌ی سفارشی جدید: فقط نام و مقدار؛ واحد پیش‌فرض سانتی‌متر است و در UI دیده نمی‌شود
+test("اندازه‌ی سفارشی جدید بدون انتخاب واحد ثبت می‌شود و سانتی‌متر نمایش داده می‌شود", async () => {
+  const page = await openApp({ width: 1366, height: 768 });
+  await page.evaluate(() => go("orders"));
+  await page.click("#addOrderBtn");
+  await page.waitForSelector("#orderForm.show");
+  await page.fill("#orderForm [name=customer]", "واحد-جدید تست");
+  await page.fill("#orderForm [name=description]", "دوخت دامن");
+  await page.fill("#orderForm [name=price]", "500000");
+  await page.click("#orderMeasureOpen");
+  assert.equal(await page.locator("#orderMeasureInputs select").count(), 0, "انتخاب واحد نیست");
+  assert.doesNotMatch(await page.textContent("#orderMeasureInputs"), /واحد/, "عنوان واحد نیست");
+  await page.click("#orderMeasureInputs [data-m-add]");
+  const id = await page.locator("#orderMeasureInputs [data-custom]").first().getAttribute("data-custom");
+  await page.click(`#orderMeasureInputs [name=cn_${id}]`);
+  await page.keyboard.type("قد دامن");
+  await page.click(`#orderMeasureInputs [name=cv_${id}]`);
+  await page.keyboard.type("۶۰");
+  await page.click("#orderForm button[type=submit]");
+  await page.waitForFunction(() => !document.getElementById("orderForm").classList.contains("show"), null, { timeout: 15000 });
+  const saved = await page.evaluate(() => state.orders.filter((x) => x.customer === "واحد-جدید تست" && !x.deletedAt).at(-1).customMeasures);
+  assert.deepEqual(saved.map((m) => [m.name, m.value, m.unit]), [["قد دامن", 60, "cm"]], "واحد پیش‌فرض سانتی‌متر ذخیره شد");
+  const o = await page.evaluate(() => state.orders.filter((x) => x.customer === "واحد-جدید تست" && !x.deletedAt).at(-1));
+  await page.evaluate(() => { const x = state.orders.filter((y) => y.customer === "واحد-جدید تست" && !y.deletedAt).at(-1); openOrderDetail(orderKey(x)); });
+  await page.waitForFunction(() => document.querySelector(".page.active")?.id === "orderDetail", null, { timeout: 15000 });
+  assert.match(await page.textContent(".od-measures"), /قد دامن[\s\S]*۶۰ سانتی‌متر/, "نمایش با سانتی‌متر");
+  assert.equal(pageErrors.length, 0);
+});
+
+// اندازه‌ی قدیمی با واحد اینچ: داده نباید تغییر کند؛ نمایش و ذخیره‌ی مجدد همان واحد را نگه می‌دارد
+test("اندازه‌ی سفارشی قدیمی با واحد اینچ: واحد در نمایش و پشتیبان حفظ می‌شود و بازگردانی سازگار است", async () => {
+  const page = await openApp({ width: 1366, height: 768 });
+  await page.evaluate(() => go("orders"));
+  await page.click("#addOrderBtn");
+  await page.waitForSelector("#orderForm.show");
+  await page.fill("#orderForm [name=customer]", "اینچ-قدیمی تست");
+  await page.fill("#orderForm [name=description]", "دوخت شلوار");
+  await page.fill("#orderForm [name=price]", "400000");
+  await page.click("#orderForm button[type=submit]");
+  await page.waitForFunction(() => !document.getElementById("orderForm").classList.contains("show"), null, { timeout: 15000 });
+  await page.evaluate(() => { const o = state.orders.filter((x) => x.customer === "اینچ-قدیمی تست").at(-1); o.customMeasures = [{ id: "legacy-1", name: "قد دامن", value: 24, unit: "inch", note: "" }]; return persist(); });
+  await page.evaluate(() => { const o = state.orders.filter((x) => x.customer === "اینچ-قدیمی تست").at(-1); openOrderDetail(orderKey(o)); });
+  await page.waitForFunction(() => document.querySelector(".page.active")?.id === "orderDetail", null, { timeout: 15000 });
+  assert.match(await page.textContent(".od-measures"), /اینچ/, "واحد قدیمی نمایش داده می‌شود");
+  await page.click("[data-od-edit]");
+  await page.waitForSelector("#orderForm.show");
+  await page.click("#orderMeasureOpen");
+  assert.equal(await page.locator("#orderMeasureInputs select").count(), 0, "انتخاب واحد نیست");
+  await page.fill("#orderForm [name=price]", "450000");
+  await page.click("#orderForm button[type=submit]");
+  await page.waitForFunction(() => !document.getElementById("orderForm").classList.contains("show"), null, { timeout: 15000 });
+  const o = await page.evaluate(() => state.orders.filter((x) => x.customer === "اینچ-قدیمی تست").at(-1));
+  assert.deepEqual(o.customMeasures, [{ id: "legacy-1", name: "قد دامن", value: 24, unit: "inch", note: "" }], "واحد و مقدار قدیمی تغییر نکرد");
+  const payload = await page.evaluate(() => backupPayload());
+  const saved = payload.orders.find((x) => x.customer === "اینچ-قدیمی تست");
+  assert.equal(saved.customMeasures[0].unit, "inch", "پشتیبان واحد قدیمی را دارد");
+  const restored = await page.evaluate((p) => CustomerLink.prepareRestore(p, () => Sync.uuid()), payload);
+  assert.equal(restored.ok, true);
+  assert.equal(restored.data.orders.find((x) => x.customer === "اینچ-قدیمی تست").customMeasures[0].unit, "inch", "بازگردانی واحد قدیمی را نگه می‌دارد");
+  assert.equal(pageErrors.length, 0);
+});

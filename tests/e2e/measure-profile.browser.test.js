@@ -122,14 +122,15 @@ test("اندازه‌ی سفارشی در پروفایل: افزودن، ویر�
   assert.deepEqual(c.customMeasures, [{ id, name: "قد فاق", value: 25, unit: "cm", note: "" }]);
 
   // توضیح ذخیره‌شده‌ی اندازه‌ی سفارشی (بدون نمایش در UI) پس از ویرایش حفظ می‌شود
-  await page.evaluate(() => { const x = state.customers.find((m) => m.name === "سفارشی-ب تست"); x.customMeasures[0].note = "از کمر تا روی باسن"; return persist(); });
+  // واحد قدیمی (اینچ) بدون انتخاب‌گر در UI حفظ می‌شود؛ فقط مقدار تغییر می‌کند
+  await page.evaluate(() => { const x = state.customers.find((m) => m.name === "سفارشی-ب تست"); x.customMeasures[0].note = "از کمر تا روی باسن"; x.customMeasures[0].unit = "inch"; return persist(); });
   await openProfileEditor(page, "سفارشی-ب تست");
   assert.equal(await page.locator(`#customerMeasuresForm [name=cnote_${id}]`).isVisible(), false, "فیلد توضیح دیده نمی‌شود");
+  assert.equal(await page.locator("#customerMeasureEditor select").count(), 0, "انتخاب واحد در UI نیست");
   await page.fill(`#customerMeasuresForm [name=cv_${id}]`, "۲۶");
-  await page.selectOption(`#customerMeasuresForm [name=cu_${id}]`, "inch");
   await saveProfileEditor(page);
   c = await customerOf(page, "سفارشی-ب تست");
-  assert.deepEqual(c.customMeasures.map((m) => [m.value, m.unit, m.note]), [[26, "inch", "از کمر تا روی باسن"]], "ویرایش واحد و مقدار ذخیره شد و توضیح ماند");
+  assert.deepEqual(c.customMeasures.map((m) => [m.value, m.unit, m.note]), [[26, "inch", "از کمر تا روی باسن"]], "مقدار ذخیره شد؛ واحد قدیمی و توضیح ماندند");
 
   await openProfileEditor(page, "سفارشی-ب تست");
   const id2 = await addCustomRow(page, "#customerMeasureEditor");

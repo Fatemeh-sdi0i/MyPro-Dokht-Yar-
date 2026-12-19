@@ -2334,17 +2334,14 @@ function measureEditorHtml(raw, serverOnly) {
   if (serverOnly) return `<div class="m-std">${std}</div>`;
   const custom = raw.custom.map((c) => {
     const id = esc(c.id);
-    const units = Object.entries(OrderMeasures.UNITS)
-      .map(([k, u]) => `<option value="${k}"${k === c.unit ? " selected" : ""}>${esc(u.label)}</option>`).join("");
     return `
     <div class="m-row m-custom" data-custom="${id}">
       <label>نام اندازه<input name="cn_${id}" type="text" maxlength="${OrderMeasures.NAME_MAX}" placeholder="مثلاً قد فاق" value="${esc(c.name)}"></label>
-      <label>مقدار<input name="cv_${id}" type="text" inputmode="decimal" value="${esc(c.value)}"></label>
-      <label>واحد<select name="cu_${id}">${units}</select></label>
+      <label>مقدار<input name="cv_${id}" type="text" inputmode="decimal" placeholder="سانتی‌متر" value="${esc(c.value)}"></label>
+      <input type="hidden" name="cu_${id}" value="${esc(c.unit || OrderMeasures.DEFAULT_UNIT)}">
       <input type="hidden" name="cnote_${id}" value="${esc(c.note)}">
       <small class="field-err" data-err-for="cn_${id}" role="alert"></small>
       <small class="field-err" data-err-for="cv_${id}" role="alert"></small>
-      <small class="field-err" data-err-for="cu_${id}" role="alert"></small>
       <button class="chip m-wide" type="button" data-m-remove="${id}">حذف این اندازه</button>
     </div>`;
   }).join("");
