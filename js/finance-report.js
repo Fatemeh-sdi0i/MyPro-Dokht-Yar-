@@ -5,7 +5,7 @@
  *  - سفارش‌ها (زنده، بدون حذف‌شده): تاریخ ثبت order.created (شمسی) و مبلغ order.price
  *  - پرداخت‌های مشتری: order.payments (پرداخت باطل‌شده با voidedAt در جمع‌ها نیست)، تاریخ payment.date (شمسی)
  *  - دستمزد همکاران: order.assignments (wage توافق‌شده یا null) و staff.wagePayments (تاریخ شمسی)
- *  - درآمد و هزینه‌ی دستی: transactions (زنده)، تاریخ occurred_on (ISO)
+ *  - درآمد و هزینه‌ی دستی: transactions (زنده)؛ تاریخ occurred_on (ISO) یا، در حالت محلی، تاریخ شمسی date
  *
  * قاعده‌ها:
  *  - مقادیر «در بازه» بر اساس تاریخ رویداد (ثبت سفارش، پرداخت، پرداخت دستمزد، تراکنش) حساب می‌شوند.
@@ -28,6 +28,12 @@
   function isoOf(text) {
     if (typeof text !== "string" || !text.trim()) return null;
     return Jal.jalaliStringToISO(text) || null;
+  }
+
+  // تاریخ تراکنش: occurred_on (ISO) اگر باشد؛ وگرنه متن شمسی date که فرم «ثبت تراکنش» حالت محلی ذخیره می‌کند
+  function txIso(t) {
+    if (typeof t.occurred_on === "string" && /^\d{4}-\d{2}-\d{2}$/.test(t.occurred_on)) return t.occurred_on;
+    return isoOf(t.date);
   }
 
   function dayBefore(iso) {
@@ -82,7 +88,7 @@
       manualIncome: 0, manualExpense: 0,
       agreedMargin: 0,
       cashIn: 0, cashOut: 0, netCash: 0,
-      undatedOrders: 0, undatedPayments: 0, undatedWagePayments: 0,
+      undatedOrders: 0, undatedPayments: 0, undatedWagePayments: 0, undatedTransactions: 0,
     };
 
     for (const o of orders) {
@@ -134,7 +140,9 @@
     }
 
     for (const t of txs) {
-      if (!t.occurred_on || !inRange(t.occurred_on, range)) continue;
+      const iso = txIso(t);
+      if (!iso) { out.undatedTransactions += 1; continue; }
+      if (!inRange(iso, range)) continue;
       if (t.kind === "income") out.manualIncome += num(t.amount);
       else if (t.kind === "expense") out.manualExpense += num(t.amount);
     }

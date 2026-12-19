@@ -1987,6 +1987,7 @@ function financeSectionHtml() {
   const staff = FinanceReport.staffBalances(state);
   const seriesMax = Math.max(1, ...series.flatMap((m) => [m.cashIn, m.cashOut]));
   const seriesTotal = series.reduce((sum, m) => sum + m.cashIn + m.cashOut, 0);
+  const yearOrders = FinanceReport.build(state, { start: FinanceReport.monthRange(chartYear, 1).start, end: FinanceReport.monthRange(chartYear, 12).end }).orderCount;
   const pct = (v) => Math.round((v / seriesMax) * 100);
 
   const kpis = `
@@ -2058,7 +2059,7 @@ function financeSectionHtml() {
       <p class="rpt-sub">ورودی و خروجی نقدی هر ماه بر اساس تاریخ رویداد. ماه‌های داخل بازه‌ی انتخابی مشخص شده‌اند.</p>
       <div class="rpt-legend"><span><i style="background:#1c2a4b"></i>ورودی نقدی</span><span><i style="background:#c7a47d"></i>خروجی نقدی</span><span>ستون آخر: خالص ماه</span></div>
       ${seriesTotal === 0
-        ? `<p class="rpt-empty">در سال ${toFaDigits(chartYear)} هنوز پرداخت یا تراکنشی با تاریخ معتبر ثبت نشده است.</p>`
+        ? `<p class="rpt-empty">در سال ${toFaDigits(chartYear)} هنوز پرداخت یا تراکنشی با تاریخ معتبر ثبت نشده است.${yearOrders ? ` ${toFaDigits(yearOrders)} سفارش در این سال ثبت شده، اما نمودار نقدی فقط پرداخت و تراکنش را نشان می‌دهد.` : ""}</p>`
         : `<div class="rpt-months">${monthRows}</div>`}
     </section>`;
 
@@ -2077,6 +2078,7 @@ function buildNotes(r) {
   if (r.undatedOrders) notes.push(`${toFaDigits(r.undatedOrders)} سفارش تاریخ ثبت معتبر ندارد و در هیچ بازه‌ای نیست.`);
   if (r.undatedPayments) notes.push(`${toFaDigits(r.undatedPayments)} پرداخت تاریخ معتبر ندارد و در هیچ بازه‌ای نیست.`);
   if (r.undatedWagePayments) notes.push(`${toFaDigits(r.undatedWagePayments)} پرداخت دستمزد تاریخ معتبر ندارد و در هیچ بازه‌ای نیست.`);
+  if (r.undatedTransactions) notes.push(`${toFaDigits(r.undatedTransactions)} تراکنش دستی تاریخ معتبر ندارد و در هیچ بازه‌ای نیست.`);
   if (r.unsetWages) notes.push(`${toFaDigits(r.unsetWages)} تخصیص در بازه دستمزد توافق‌شده ندارد. سود تخمینی قطعی نیست و ممکن است بیشتر از سود واقعی نشان داده شود.`);
   const items = notes.map((n) => `<li>${esc(n)}</li>`).join("");
   return `${notes.length ? `<ul class="rpt-notes">${items}</ul>` : ""}<p class="rpt-sub">سوابق حذف‌شده در محاسبه نمی‌آیند.</p>`;

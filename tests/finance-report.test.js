@@ -263,3 +263,48 @@ test("مانده‌ی دستمزد همکاران: جمع با wagesRemainingNow
   assert.equal(rows.find((r) => r.name === "فاطمه").remaining, 200);
   assert.equal(rows.find((r) => r.name === "زهرا").remaining, -150);
 });
+
+// ---------- تراکنش دستی حالت محلی (فقط تاریخ شمسی date) ----------
+
+test("رگرسیون: تراکنش دستی حالت محلی با تاریخ شمسی date در جمع بازه و سری ماهانه حساب می‌شود", () => {
+  const data = {
+    orders: [], staff: [],
+    transactions: [
+      { id: 1, kind: "income", category: "سایر", amount: 1234000, date: "۱۴۰۵/۰۹/۲۰", note: "تست" },
+      { id: 2, kind: "expense", category: "پارچه", amount: 500, date: "1405/09/03", note: "" },
+    ],
+  };
+  const r = FinanceReport.build(data, FinanceReport.monthRange(1405, 9));
+  assert.equal(r.manualIncome, 1234000, "درآمد دستی محلی دیده می‌شود");
+  assert.equal(r.manualExpense, 500, "تاریخ ASCII هم پذیرفته می‌شود");
+  assert.equal(r.netCash, 1233500);
+  const azar = FinanceReport.monthlySeries(data, 1405)[8];
+  assert.equal(azar.cashIn, 1234000);
+  assert.equal(azar.cashOut, 500);
+  assert.equal(azar.net, 1233500);
+});
+
+test("رگرسیون: occurred_on (ISO) اگر باشد بر date شمسی ارجحیت دارد", () => {
+  const data = {
+    orders: [], staff: [],
+    transactions: [{ id: 1, kind: "income", amount: 700, occurred_on: "2026-12-10", date: "۱۴۰۵/۰۸/۰۱" }],
+  };
+  const r = FinanceReport.build(data, FinanceReport.monthRange(1405, 9));
+  assert.equal(r.manualIncome, 700, "تاریخ ISO معتبر است و تاریخ شمسی نادیده گرفته می‌شود");
+  assert.equal(FinanceReport.build(data, FinanceReport.monthRange(1405, 8)).manualIncome, 0);
+});
+
+test("تراکنش بدون تاریخ معتبر در هیچ جمعی نیست و جداگانه شمرده می‌شود", () => {
+  const data = {
+    orders: [], staff: [],
+    transactions: [
+      { id: 1, kind: "expense", amount: 999, date: "تعیین نشده" },
+      { id: 2, kind: "expense", amount: 888, date: "" },
+      { id: 3, kind: "income", amount: 100, date: "۱۴۰۵/۰۹/۰۱" },
+    ],
+  };
+  const r = FinanceReport.build(data, FinanceReport.monthRange(1405, 9));
+  assert.equal(r.undatedTransactions, 2);
+  assert.equal(r.manualExpense, 0);
+  assert.equal(r.manualIncome, 100);
+});
