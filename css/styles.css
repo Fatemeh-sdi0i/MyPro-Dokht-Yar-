@@ -119,8 +119,6 @@ tr.urg-today td:first-child,tr.urg-near td:first-child{box-shadow:inset 3px 0 0 
 #settings [hidden]{display:none!important}
 #settings .set-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
 #settings .set-card{background:linear-gradient(160deg,#fffaf5,#f4e6da);border:1px solid #fff;border-radius:24px;box-shadow:var(--shadow,0 10px 26px #7a5c4a1f);padding:22px;min-width:0;color:var(--ink,#202238)}
-#settings .set-about{grid-column:1/-1}
-@media (min-width:761px){#settings .set-data{grid-row:span 2}}
 #settings .set-card-head{display:flex;gap:12px;align-items:flex-start;margin:0 0 16px}
 #settings .set-card-icon{flex:0 0 auto;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--navy,#101b38);color:#e5c5a7;font-size:15px}
 #settings .set-card-title{margin:0;font-size:17px;color:var(--navy,#101b38)}
@@ -708,3 +706,21 @@ tr.urg-today td:first-child,tr.urg-near td:first-child{box-shadow:inset 3px 0 0 
   .rpt-bar-row{grid-template-columns:70px minmax(0,1fr) 30px}
   .rpt-period .fin-controls label:first-child{grid-column:1/-1}
 }
+
+/* ---------- تنظیمات: دسته‌بندی روشن، فهرست بخش‌ها و منطقه‌ی خطر (فقط #settings) ---------- */
+#settings .set-col{display:grid;gap:18px;align-content:start;min-width:0}
+#settings .set-index{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+#settings .set-index a{display:inline-block;border-radius:999px;background:#fff;border:1px solid var(--line,#eadbd2);padding:7px 13px;font-size:12px;font-weight:700;color:var(--navy,#101b38);text-decoration:none}
+#settings .set-index a:hover,#settings .set-index a:focus-visible{background:var(--navy,#101b38);color:#fff;outline:none}
+#settings .set-card{scroll-margin-top:96px}
+#settings .set-danger{background:linear-gradient(160deg,#fff8f6,#f9e4de);border:1px solid #efc4ba}
+#settings .set-danger .set-card-icon{background:#8f2f2f;color:#fff}
+#settings .set-danger .set-card-title{color:#7d2424}
+@media (max-width:760px){
+  #settings .set-col{gap:14px}
+  #settings .set-index a{font-size:11.5px;padding:6px 11px}
+}
+/* تنظیمات: نشانگر بازشدن در ستون جدا می‌ماند و روی عنوان سوار نمی‌شود */
+#settings details.set-disclose summary::after{grid-column:2;grid-row:1 / span 2;align-self:center}
+#settings .set-sum-title{grid-column:1;grid-row:1}
+#settings .set-sum-hint{grid-column:1;grid-row:2}

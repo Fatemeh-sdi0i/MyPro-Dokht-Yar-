@@ -187,13 +187,21 @@
 
     <section class="page" id="settings">
       <div class="page-heading"><div><p class="eyebrow">شخصی‌سازی</p><h1>تنظیمات</h1></div></div>
+      <nav class="set-index" aria-label="بخش‌های تنظیمات">
+        <a href="#set-profile">اطلاعات مزون</a>
+        <a href="#set-backup">پشتیبان‌گیری</a>
+        <a href="#set-restore">بازیابی</a>
+        <a href="#set-security">امنیت</a>
+        <a href="#set-danger">منطقه‌ی خطر</a>
+        <a href="#set-about">درباره</a>
+      </nav>
       <div class="set-grid">
-
-        <section class="set-card set-profile" aria-labelledby="setProfileTitle">
+        <div class="set-col">
+        <section class="set-card set-profile" id="set-profile" aria-labelledby="setProfileTitle">
           <header class="set-card-head">
             <span class="set-card-icon" aria-hidden="true">✧</span>
             <div><h2 class="set-card-title" id="setProfileTitle">اطلاعات مزون</h2>
-            <p class="set-card-sub">نام مزون و راه ارتباط با آن.</p></div>
+            <p class="set-card-sub">نام مزون، راه ارتباط و واحد پول.</p></div>
           </header>
           <form id="settingsForm" class="settings-form set-form">
             <div class="set-form-grid">
@@ -205,6 +213,29 @@
             </div>
             <div class="set-actions"><button class="primary-btn" type="submit">ذخیره تنظیمات</button></div>
           </form>
+        </section>
+
+        <section class="set-card set-data" id="set-backup" aria-labelledby="setDataTitle">
+          <header class="set-card-head">
+            <span class="set-card-icon" aria-hidden="true">▣</span>
+            <div><h2 class="set-card-title" id="setDataTitle">پشتیبان‌گیری</h2>
+            <p class="set-card-sub">یک نسخه از اطلاعات مزون را نگه دارید.</p></div>
+          </header>
+          <p class="set-lead" id="dataCopyLocal">اطلاعات در مرورگر فعلی ذخیره می‌شوند.</p>
+          <p class="set-lead" id="dataCopyServer" hidden>اطلاعات روی سرور ذخیره می‌شوند و با حساب کاربری شما همگام‌سازی می‌شوند.</p>
+          <p class="muted" id="backupReminder" aria-live="polite" hidden></p>
+          <p class="muted" id="migrationText" role="alert" hidden></p>
+          <p class="muted" id="persistText" aria-live="polite" hidden></p>
+          <div class="set-subsection">
+            <h3 class="set-subtitle">ذخیره یک نسخه</h3>
+            <p class="muted">فایل پشتیبان یک نسخه‌ی ساده از اطلاعات است و رمز ندارد. آن را در جای امنی نگه دارید. برای محافظت با گذرواژه، بخش «امنیت و نسخه‌ی رمزدار» را ببینید.</p>
+            <div class="set-actions">
+              <button class="secondary-btn" id="exportBtn" type="button">دانلود فایل پشتیبان (JSON)</button>
+              <button class="secondary-btn" id="logoutBtn" type="button" hidden>خروج از حساب</button>
+              <button class="secondary-btn" id="importBtn" type="button" hidden>وارد کردن داده‌های این مرورگر</button>
+            </div>
+          </div>
+
         </section>
 
         <section class="set-card set-sync" id="syncPanel" hidden aria-labelledby="setSyncTitle">
@@ -226,17 +257,13 @@
           </div>
         </section>
 
-        <section class="set-card set-data" aria-labelledby="setDataTitle">
+        <section class="set-card set-restore" id="set-restore" aria-labelledby="setRestoreTitle">
           <header class="set-card-head">
-            <span class="set-card-icon" aria-hidden="true">▣</span>
-            <div><h2 class="set-card-title" id="setDataTitle">پشتیبان‌گیری و بازیابی</h2>
-            <p class="set-card-sub">نسخه‌ای از اطلاعات مزون را نگه دارید یا از آن برگردید.</p></div>
+            <span class="set-card-icon" aria-hidden="true">↺</span>
+            <div><h2 class="set-card-title" id="setRestoreTitle">بازیابی اطلاعات</h2>
+            <p class="set-card-sub">اطلاعات را از یک فایل پشتیبان برگردانید. هیچ‌چیز بدون تأیید شما تغییر نمی‌کند.</p></div>
           </header>
-          <p class="set-lead" id="dataCopyLocal">اطلاعات در مرورگر فعلی ذخیره می‌شوند.</p>
-          <p class="set-lead" id="dataCopyServer" hidden>اطلاعات روی سرور ذخیره می‌شوند و با حساب کاربری شما همگام‌سازی می‌شوند.</p>
-          <p class="muted" id="backupReminder" aria-live="polite" hidden></p>
-          <p class="muted" id="migrationText" role="alert" hidden></p>
-          <p class="muted" id="persistText" aria-live="polite" hidden></p>
+          <p class="set-lead">اگر اطلاعات را از دست داده‌اید یا می‌خواهید به یک نسخه‌ی قبلی برگردید، از اینجا اقدام کنید. ابتدا فایل بررسی می‌شود و فقط با تأیید شما جایگزین می‌شود. داده‌ی فعلی هم در یک نسخه‌ی محافظت‌شده باقی می‌ماند.</p>
           <div class="recovery-panel" id="recoveryPanel" hidden>
             <h3>بازیابی داده</h3>
             <p id="recoveryText"></p>
@@ -291,16 +318,6 @@
             </div>
           </div>
 
-          <div class="set-subsection">
-            <h3 class="set-subtitle">ذخیره یک نسخه</h3>
-            <p class="muted">فایل پشتیبان یک نسخه‌ی ساده از اطلاعات است و رمز ندارد. آن را در جای امنی نگه دارید. برای محافظت با گذرواژه، بخش «امنیت و حفاظت اطلاعات» را ببینید.</p>
-            <div class="set-actions">
-              <button class="secondary-btn" id="exportBtn" type="button">دانلود فایل پشتیبان (JSON)</button>
-              <button class="secondary-btn" id="logoutBtn" type="button" hidden>خروج از حساب</button>
-              <button class="secondary-btn" id="importBtn" type="button" hidden>وارد کردن داده‌های این مرورگر</button>
-            </div>
-          </div>
-
           <details class="set-disclose set-check">
             <summary><span class="set-sum-title">بازیابی از فایل پشتیبان</span><span class="set-sum-hint">فایل ساده یا رمزدار را بررسی و بازیابی کنید</span></summary>
 
@@ -321,15 +338,10 @@
             <p class="set-hint">اگر این مرورگر پیش‌تر یک نسخه‌ی محافظت‌شده داشته باشد، بازیابی دوم انجام نمی‌شود و برنامه دلیل آن را نشان می‌دهد.</p>
           </details>
 
-          <div class="set-subsection">
-            <h3 class="set-subtitle">داده‌ی نمونه</h3>
-            <p class="muted">همه‌ی اطلاعات با داده‌ی نمونه جایگزین می‌شوند. اطلاعات فعلی حذف نمی‌شوند و در یک نسخه‌ی محافظت‌شده در همین مرورگر نگه داشته می‌شوند.</p>
-            <div class="set-actions">
-              <button class="secondary-btn danger" id="resetBtn" type="button">بازگردانی داده‌ی نمونه</button>
-            </div>
-          </div>
         </section>
 
+        </div>
+        <div class="set-col">
         <section class="set-card set-photos" id="photoCheckCard" aria-labelledby="photoCheckTitle" hidden>
           <header class="set-card-head">
             <span class="set-card-icon" aria-hidden="true">◎</span>
@@ -344,10 +356,10 @@
           </div>
         </section>
 
-        <section class="set-card set-security backup-crypto" aria-labelledby="setSecTitle">
+        <section class="set-card set-security backup-crypto" id="set-security" aria-labelledby="setSecTitle">
           <header class="set-card-head">
             <span class="set-card-icon" aria-hidden="true">✦</span>
-            <div><h2 class="set-card-title" id="setSecTitle">امنیت و حفاظت اطلاعات</h2>
+            <div><h2 class="set-card-title" id="setSecTitle">امنیت و نسخه‌ی رمزدار</h2>
             <p class="set-card-sub">فایل محافظت‌شده فقط با گذرواژه‌ی شما باز می‌شود.</p></div>
           </header>
           <p class="set-lead">فایل پشتیبان با گذرواژه‌ی شما محافظت می‌شود و بدون آن قابل بازیابی نیست.</p>
@@ -363,7 +375,7 @@
           <div class="set-actions">
             <button class="secondary-btn" id="exportEncryptedBtn" type="button">دانلود فایل پشتیبان رمزدار</button>
           </div>
-          <p class="set-hint">گذرواژه روی این دستگاه ذخیره نمی‌شود. فایل پشتیبان رمزدار را هم در بخش «بازیابی از فایل پشتیبان» (در پشتیبان‌گیری و بازیابی) بررسی و بازیابی کنید؛ همان گذرواژه لازم است.</p>
+          <p class="set-hint">گذرواژه روی این دستگاه ذخیره نمی‌شود. فایل پشتیبان رمزدار را هم در بخش «بازیابی اطلاعات» بررسی و بازیابی کنید؛ همان گذرواژه لازم است.</p>
 
           <details class="set-disclose">
             <summary><span class="set-sum-title">نسخه‌های خودکار</span><span class="set-sum-hint">معمولاً لازم نیست کاری انجام دهید</span></summary>
@@ -375,7 +387,22 @@
           </details>
         </section>
 
-        <section class="set-card set-about" aria-labelledby="setAboutTitle">
+        <section class="set-card set-danger" id="set-danger" aria-labelledby="setDangerTitle">
+          <header class="set-card-head">
+            <span class="set-card-icon" aria-hidden="true">!</span>
+            <div><h2 class="set-card-title" id="setDangerTitle">منطقه‌ی خطر</h2>
+            <p class="set-card-sub">کارهایی که اطلاعات فعلی را تغییر می‌دهند. فقط وقتی مطمئن هستید انجام دهید.</p></div>
+          </header>
+          <div class="set-subsection">
+            <h3 class="set-subtitle">داده‌ی نمونه</h3>
+            <p class="muted">همه‌ی اطلاعات با داده‌ی نمونه جایگزین می‌شوند. اطلاعات فعلی حذف نمی‌شوند و در یک نسخه‌ی محافظت‌شده در همین مرورگر نگه داشته می‌شوند.</p>
+            <div class="set-actions">
+              <button class="secondary-btn danger" id="resetBtn" type="button">بازگردانی داده‌ی نمونه</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="set-card set-about" id="set-about" aria-labelledby="setAboutTitle">
           <header class="set-card-head">
             <span class="set-card-icon" aria-hidden="true">♧</span>
             <div><h2 class="set-card-title" id="setAboutTitle">درباره‌ی دوخت‌یار</h2>
@@ -387,6 +414,7 @@
           </dl>
         </section>
 
+        </div>
       </div>
     </section>
   </main>
