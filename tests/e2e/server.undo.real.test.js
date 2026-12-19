@@ -185,7 +185,7 @@ test("سرور واقعی: حذف و بازگردانی همکار", { skip: SKI
   const id = created.body.id;
   await reloadApp(page);
 
-  await page.click('.nav-item[data-page="coworkers"]');
+  await page.evaluate(() => go("coworkers"));
   await waitText(page, "#staffBody", name, "نمایش همکار");
   await page.click(`#staffBody [data-delete-staff="${id}"]`);
   await waitText(page, "#staffDeletedBody", name, "همکار حذف‌شده");
