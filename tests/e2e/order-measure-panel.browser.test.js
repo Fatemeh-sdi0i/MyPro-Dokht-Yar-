@@ -1,0 +1,143 @@
+// تست مرورگری: بخش اندازه‌ها در فرم ثبت سفارش باید واقعاً باز و قابل ورود باشد (نه فقط ویژگی hidden).
+// هر بار با نمایش واقعی (ابعاد و قابل‌مشاهده بودن) بررسی می‌شود. داده‌ی نمونه است؛ حالت محلی.
+const { test, before, after } = require("node:test");
+const assert = require("node:assert/strict");
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+const playwright = require("playwright");
+const { installSimulation } = require("./engine-capabilities.js");
+
+const ROOT = path.resolve(__dirname, "../..");
+const ENGINE = process.env.BROWSER || "chromium";
+const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
+
+let server, base, browser;
+const contexts = [];
+const pageErrors = [];
+
+before(async () => {
+  server = http.createServer((req, res) => {
+    const clean = decodeURIComponent(req.url.split("?")[0]);
+    const p = path.join(ROOT, clean === "/" ? "index.html" : clean);
+    fs.readFile(p, (err, data) => {
+      if (err) { res.writeHead(404); return res.end(); }
+      res.writeHead(200, { "Content-Type": TYPES[path.extname(p)] || "application/octet-stream", "Cache-Control": "no-store" });
+      res.end(data);
+    });
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  base = `http://127.0.0.1:${server.address().port}`;
+  browser = await playwright[ENGINE].launch();
+});
+
+after(async () => {
+  for (const c of contexts) await c.close().catch(() => {});
+  await browser?.close();
+  server?.close();
+});
+
+async function openApp(viewport = { width: 1280, height: 900 }) {
+  const ctx = await browser.newContext({ viewport });
+  contexts.push(ctx);
+  await installSimulation(ctx);
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => pageErrors.push(String(e)));
+  page.on("dialog", (d) => d.accept());
+  await page.goto(base + "/index.html");
+  await page.waitForSelector("body[data-ready]", { timeout: 15000 });
+  await page.waitForFunction(() => LocalStore.isReady(), null, { timeout: 15000 });
+  return page;
+}
+
+// وضعیت واقعی بخش: آیا پنل دیده می‌شود، ارتفاع دارد، و اولین ورودی قابل مشاهده و قابل نوشتن است؟
+const panelState = (page) => page.evaluate(() => {
+  const panel = document.getElementById("orderMeasurePanel");
+  const btn = document.getElementById("orderMeasureOpen");
+  const visibleInputs = [...document.querySelectorAll("#orderMeasureInputs input")].filter((i) => i.getBoundingClientRect().height > 0);
+  return {
+    visible: panel.getBoundingClientRect().height > 0 && getComputedStyle(panel).display !== "none",
+    expanded: btn.getAttribute("aria-expanded"),
+    chevron: btn.querySelector(".measure-card-chev").textContent,
+    visibleInputs: visibleInputs.length,
+  };
+});
+
+async function openNewOrder(page) {
+  await page.evaluate(() => go("orders"));
+  await page.click("#addOrderBtn");
+  await page.waitForSelector("#orderForm.show");
+}
+
+// مشتری نمونه‌ای با اندازه‌ی پروفایل، بدون تغییر در سفارش‌های دیگر
+async function seedMeasuredCustomer(page, name) {
+  await page.evaluate((n) => {
+    const c = { id: "mp-" + Date.now(), name: n, phone: "", measures: { bust: 90, waist: 70 }, measureNotes: {}, customMeasures: [] };
+    state.customers.push(c);
+    return persist();
+  }, name);
+  await page.evaluate(() => refreshCustomerOptions());
+}
+
+test("کارت اندازه‌ها در فرم سفارش جدید واقعاً پنل را باز می‌کند و ورودی‌ها قابل نوشتن‌اند", async () => {
+  const page = await openApp();
+  await openNewOrder(page);
+  assert.deepEqual(await panelState(page), { visible: false, expanded: "false", chevron: "‹", visibleInputs: 0 }, "در ابتدا بسته است");
+
+  await page.click("#orderMeasureOpen");
+  let s = await panelState(page);
+  assert.equal(s.visible, true, "پنل پس از کلیک دیده می‌شود");
+  assert.equal(s.expanded, "true");
+  assert.equal(s.chevron, "⌄");
+  assert.ok(s.visibleInputs >= 9, "ورودی‌های اندازه دیده می‌شوند");
+
+  await page.fill("#orderMeasureInputs [name=m_bust]", "۸۸");
+  assert.equal(await page.inputValue("#orderMeasureInputs [name=m_bust]"), "۸۸", "می‌توان عدد وارد کرد");
+  assert.equal(await page.textContent("#orderMeasureSummary"), "۱ اندازه ثبت شده", "خلاصه‌ی کارت به‌روز می‌شود");
+
+  await page.click("#orderMeasureOpen");
+  assert.equal((await panelState(page)).visible, false, "کلیک دوباره پنل را می‌بندد");
+  assert.equal(pageErrors.length, 0, "خطای صفحه‌ای نباشد");
+});
+
+test("مشتری دارای اندازه: پس از انتخاب مشتری و کلیک، اندازه‌های پروفایل دیده و قابل ویرایش‌اند", async () => {
+  const page = await openApp();
+  await seedMeasuredCustomer(page, "اندازه-پنل تست");
+  await openNewOrder(page);
+  await page.fill("#orderForm [name=customer]", "اندازه-پنل تست");
+  await page.waitForFunction(() => !document.getElementById("orderCustomerInfo").hidden);
+  await page.click("#orderMeasureOpen");
+  const s = await panelState(page);
+  assert.equal(s.visible, true, "پنل پس از انتخاب مشتری باز می‌شود");
+  assert.ok(s.visibleInputs >= 9);
+  assert.equal(await page.inputValue("#orderMeasureInputs [name=m_bust]"), "۹۰", "اندازه‌ی پروفایل نمایش داده می‌شود");
+  assert.equal(await page.inputValue("#orderMeasureInputs [name=m_waist]"), "۷۰");
+  await page.fill("#orderMeasureInputs [name=m_hip]", "۹۸");
+  assert.equal(await page.inputValue("#orderMeasureInputs [name=m_hip]"), "۹۸");
+  assert.equal(pageErrors.length, 0);
+});
+
+test("بار دوم باز کردن فرم: پنل از حالت قبلی درست بازنشانی می‌شود و کلیک همچنان کار می‌کند", async () => {
+  const page = await openApp();
+  await openNewOrder(page);
+  await page.click("#orderMeasureOpen");
+  await page.evaluate(() => document.querySelector("#orderForm [data-close]").click());
+  await page.waitForFunction(() => !document.getElementById("orderForm").classList.contains("show"));
+  await openNewOrder(page);
+  assert.equal((await panelState(page)).visible, false, "پنل بسته‌ی فرم جدید باز نیست");
+  await page.click("#orderMeasureOpen");
+  assert.equal((await panelState(page)).visible, true, "بعد از بازگشایی هم باز می‌شود");
+  assert.equal(pageErrors.length, 0);
+});
+
+test("در تلفن (viewport کوچک) پنل باز می‌شود، ورودی قابل نوشتن است و بدون سرریز افقی است", async () => {
+  const page = await openApp({ width: 390, height: 844 });
+  await openNewOrder(page);
+  await page.tap("#orderMeasureOpen").catch(async () => page.click("#orderMeasureOpen"));
+  const s = await panelState(page);
+  assert.equal(s.visible, true, "پنل در تلفن دیده می‌شود");
+  assert.ok(s.visibleInputs >= 9);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
+  assert.equal(overflow, false, "بدون سرریز افقی");
+  assert.equal(pageErrors.length, 0);
+});
