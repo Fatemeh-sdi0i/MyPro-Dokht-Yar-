@@ -10,7 +10,7 @@ const { chromium } = require("playwright");
 
 const ROOT = path.resolve(__dirname, "../..");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
-const PAGES = ["dashboard", "orders", "customers", "coworkers", "finance", "reports", "settings"];
+const PAGES = ["dashboard", "orders", "customers", "calendar", "coworkers", "finance", "reports", "settings"];
 const DASHBOARD_BLOCKS = [".new-order-panel", ".upcoming", ".promo-panel"];
 let server, base, browser;
 const contexts = [];
@@ -51,7 +51,9 @@ async function openApp(viewport, mobile) {
 const shownCount = (page, sel) => page.$$eval(sel, (els) => els.filter((e) => e.getClientRects().length > 0).length);
 const overflowPx = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 async function openPage(page, id) {
-  await page.click(`.nav-item[data-page="${id}"]`);
+  // همکاران دیگر در نوار کناری نیست (در «بیشتر» است)؛ همان مسیر go() را صدا می‌زنیم
+  if (id === "coworkers") await page.evaluate(() => go("coworkers"));
+  else await page.click(`.nav-item[data-page="${id}"]`);
   await page.waitForFunction((want) => document.querySelector(".page.active")?.id === want, id);
 }
 

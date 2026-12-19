@@ -23,7 +23,7 @@
       <button class="nav-item active" data-page="dashboard"><span>⌂</span>خانه</button>
       <button class="nav-item" data-page="orders"><span>▤</span>سفارش‌ها</button>
       <button class="nav-item" data-page="customers"><span>♙</span>مشتریان</button>
-      <button class="nav-item" data-page="coworkers"><span>♧</span>همکاران</button>
+      <button class="nav-item" data-page="calendar"><span>▦</span>تقویم</button>
       <button class="nav-item" data-page="finance"><span>▣</span>امور مالی</button>
       <button class="nav-item" data-page="reports"><span>▥</span>گزارش‌ها</button>
       <button class="nav-item" data-page="settings"><span>⚙</span>تنظیمات</button>
@@ -39,7 +39,7 @@
     <header class="topbar">
       <span class="save-indicator" id="saveIndicator" role="status" aria-live="polite" hidden></span>
       <div class="mobile-brand">دوخت‌یار</div>
-      <div class="top-actions"><button class="round-btn" title="اعلان‌ها">♧<i></i></button><button class="round-btn" title="تقویم">▦</button></div>
+      <div class="top-actions"><button class="round-btn" title="اعلان‌ها">♧<i></i></button><button class="round-btn" data-page="calendar" title="تقویم" aria-label="تقویم کاری">▦</button></div>
       <label class="global-search"><input id="globalSearch" placeholder="جستجو در سفارش‌ها، مشتریان و ..."><span>⌕</span></label>
       <div class="top-user"><span class="avatar" data-bind="ownerInitial">ف</span><span data-bind="ownerName">فاطمه سعیدی</span><span>⌄</span></div>
     </header>
@@ -100,6 +100,21 @@
     <section class="page" id="staffDetail">
       <div class="page-heading"><div><p class="eyebrow">همکار</p><h1 id="sdTitle">جزئیات همکار</h1></div><button class="secondary-btn" id="staffDetailBack" type="button">بازگشت به همکاران</button></div>
       <div id="staffDetailBody"></div>
+    </section>
+    <section class="page" id="calendar" aria-labelledby="calTitle">
+      <div class="page-heading cal-heading"><div><p class="eyebrow">موعد تحویل</p><h1 id="calTitle">تقویم کاری <span>▦</span></h1></div>
+        <div class="cal-nav"><button class="chip" type="button" data-cal="prev" aria-label="ماه یا هفته‌ی قبل">‹</button><button class="chip" type="button" data-cal="today">امروز</button><button class="chip" type="button" data-cal="next" aria-label="ماه یا هفته‌ی بعد">›</button></div></div>
+      <div class="cal-toolbar">
+        <div class="chips" role="group" aria-label="نمای تقویم"><button class="chip selected" type="button" data-cal-view="month" aria-pressed="true">ماه</button><button class="chip" type="button" data-cal-view="week" aria-pressed="false">هفته</button></div>
+        <div class="chips" role="group" aria-label="نوع سفارش"><button class="chip selected" type="button" data-cal-kind="all" aria-pressed="true">همه</button><button class="chip" type="button" data-cal-kind="sewing" aria-pressed="false">♟ دوخت</button><button class="chip" type="button" data-cal-kind="repair" aria-pressed="false">✂ تعمیر</button></div>
+        <div class="chips" role="group" aria-label="وضعیت سفارش"><button class="chip selected" type="button" data-cal-state="all" aria-pressed="true">همه</button><button class="chip" type="button" data-cal-state="open" aria-pressed="false">باز</button><button class="chip" type="button" data-cal-state="delivered" aria-pressed="false">تحویل‌شده</button></div>
+      </div>
+      <p class="cal-range" id="calRange" aria-live="polite"></p>
+      <section class="panel cal-late" id="calLate" aria-labelledby="calLateTitle" hidden></section>
+      <div class="cal-layout">
+        <section class="panel cal-board" id="calBoard" aria-label="روزهای تقویم"></section>
+        <aside class="panel cal-day" id="calDay" aria-live="polite"></aside>
+      </div>
     </section>
     <section class="page" id="orderDetail">
       <div class="page-heading od-heading"><div><p class="eyebrow">جزئیات سفارش</p><h1 id="odTitle">سفارش</h1></div><button class="chip" id="orderDetailBack" type="button">‹ بازگشت به سفارش‌ها</button></div>
@@ -482,6 +497,7 @@
   <div class="more-backdrop" data-close-more></div>
   <div class="more-panel" role="dialog" aria-modal="true" aria-labelledby="moreTitle">
     <h2 id="moreTitle">بخش‌های بیشتر</h2>
+    <button class="more-item" type="button" data-page="calendar"><span>▦</span>تقویم</button>
     <button class="more-item" type="button" data-page="coworkers"><span>♧</span>همکاران</button>
     <button class="more-item" type="button" data-page="finance"><span>▣</span>امور مالی</button>
     <button class="more-item" type="button" data-page="reports"><span>▥</span>گزارش‌ها</button>
@@ -499,6 +515,7 @@
 <script src="js/customer-match.js"></script>
 <script src="js/customer-link.js"></script>
 <script src="js/due-status.js"></script>
+<script src="js/calendar.js"></script>
 <script src="js/backup-crypto.js"></script>
 <script src="js/data.js"></script>
 <script src="js/photo-store.js"></script>

@@ -58,7 +58,8 @@ async function reload(page) {
   await page.waitForSelector("body[data-ready]", { timeout: 10000 });
 }
 
-const nav = (page, name) => page.click(`.nav-item[data-page="${name}"]`);
+// همکاران در نوار کناری نیست (در «بیشتر» است)؛ همان مسیر go() را صدا می‌زنیم
+const nav = (page, name) => (name === "coworkers" ? page.evaluate(() => go("coworkers")) : page.click(`.nav-item[data-page="${name}"]`));
 const rowOf = (page, body, text) => page.locator(`${body} tr`, { hasText: text });
 const openDetails = (page, sel) => page.evaluate((s) => { document.querySelector(s).open = true; }, sel);
 const text = (page, sel) => page.evaluate((s) => document.querySelector(s).textContent, sel);
