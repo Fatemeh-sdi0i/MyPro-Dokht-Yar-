@@ -232,3 +232,65 @@ test("کارت داشبورد پس از ویرایش سفارش دیگر: اند
   assert.equal(await page.textContent("#orderMeasureSummary"), "اندازه‌ای ثبت نشده");
   assert.equal(pageErrors.length, 0);
 });
+
+// توضیح‌های اندازه بدون نمایش در UI: هیچ فیلد یا عنوانی برای توضیح دیده نمی‌شود
+test("توضیح اندازه‌گیری در هیچ بخشی از UI دیده نمی‌شود (فرم سفارش، ویرایش و پروفایل)", async () => {
+  const page = await openApp({ width: 1366, height: 768 });
+  await seedMeasuredCustomer(page, "بدون-توضیح تست");
+  await page.evaluate(() => { const c = state.customers.find((x) => x.name === "بدون-توضیح تست"); c.measureNotes = { bust: "نمونه‌ی پنهان" }; return persist(); });
+  await page.evaluate(() => go("dashboard"));
+  await page.click('[data-new-order="sewing"]');
+  await page.waitForSelector("#orderForm.show");
+  await page.click("#orderMeasureOpen");
+  assert.doesNotMatch(await page.textContent("#orderMeasurePanel"), /توضیح/, "پنل فرم سفارش توضیح ندارد");
+  assert.equal(await page.locator("#orderMeasurePanel input:visible").count(), 9, "فقط ۹ ورودی اندازه دیده می‌شوند");
+  assert.equal(await page.locator("#orderMeasurePanel input[type=hidden]").count() > 0, true, "توضیح‌های پنهان برای ذخیره نگه داشته می‌شوند");
+  await page.evaluate(() => document.querySelector("#orderForm [data-close]").click());
+  await page.waitForFunction(() => !document.getElementById("orderForm").classList.contains("show"));
+
+  await page.evaluate(() => go("customers"));
+  const idx = await page.evaluate(() => state.customers.findIndex((c) => c.name === "بدون-توضیح تست"));
+  await page.evaluate((i) => showCustomer(i), idx);
+  await page.click("[data-edit-measures]");
+  await page.waitForSelector("#customerMeasuresForm.show");
+  assert.doesNotMatch(await page.textContent("#customerMeasureEditor"), /توضیح/, "پروفایل توضیح ندارد");
+  assert.equal(pageErrors.length, 0);
+});
+
+// داده‌ی توضیح قبلی بدون تغییر ماندن و در پشتیبان و بازگردانی سازگار بودن
+test("توضیح‌های قبلی پس از ثبت سفارش و در پشتیبان حفظ می‌شوند؛ بازگردانی نسخه‌ی قدیمی با توضیح کار می‌کند", async () => {
+  const page = await openApp({ width: 1366, height: 768 });
+  await page.evaluate(() => go("orders"));
+  await page.click("#addOrderBtn");
+  await page.waitForSelector("#orderForm.show");
+  await page.fill("#orderForm [name=customer]", "پشتیبان-توضیح تست");
+  await page.fill("#orderForm [name=description]", "دوخت کت");
+  await page.fill("#orderForm [name=price]", "700000");
+  await page.click("#orderForm button[type=submit]");
+  await page.waitForFunction(() => !document.getElementById("orderForm").classList.contains("show"), null, { timeout: 15000 });
+  await page.evaluate(() => { const o = state.orders.filter((x) => x.customer === "پشتیبان-توضیح تست").at(-1); o.measures = { hip: 96 }; o.measureNotes = { hip: "نوشته‌ی قدیمی" }; return persist(); });
+
+  // ویرایش بدون تغییر اندازه: توضیح باید بماند
+  await page.evaluate(() => { const o = state.orders.filter((x) => x.customer === "پشتیبان-توضیح تست").at(-1); openOrderDetail(orderKey(o)); });
+  await page.waitForFunction(() => document.querySelector(".page.active")?.id === "orderDetail", null, { timeout: 15000 });
+  await page.click("[data-od-edit]");
+  await page.waitForSelector("#orderForm.show");
+  await page.fill("#orderForm [name=price]", "750000");
+  await page.click("#orderForm button[type=submit]");
+  await page.waitForFunction(() => !document.getElementById("orderForm").classList.contains("show"), null, { timeout: 15000 });
+  const o = await page.evaluate(() => state.orders.filter((x) => x.customer === "پشتیبان-توضیح تست").at(-1));
+  assert.deepEqual(o.measureNotes, { hip: "نوشته‌ی قدیمی" }, "توضیح پس از ویرایش حفظ شد");
+  assert.equal(o.measures.hip, 96);
+
+  // پشتیبان فعلی همچنان توضیح را دارد
+  const payload = await page.evaluate(() => backupPayload());
+  const saved = payload.orders.find((x) => x.customer === "پشتیبان-توضیح تست");
+  assert.deepEqual(saved.measureNotes, { hip: "نوشته‌ی قدیمی" }, "پشتیبان توضیح را دارد");
+
+  // نسخه‌ی قدیمی با توضیح: پیش از بازگردانی بررسی و آماده‌سازی بدون خطا و با حفظ توضیح
+  const restored = await page.evaluate((p) => CustomerLink.prepareRestore(p, () => Sync.uuid()), payload);
+  assert.equal(restored.ok, true, "نسخه‌ی قدیمی قابل بازگردانی است");
+  const r = restored.data.orders.find((x) => x.customer === "پشتیبان-توضیح تست");
+  assert.deepEqual(r.measureNotes, { hip: "نوشته‌ی قدیمی" }, "توضیح در بازگردانی حفظ می‌شود");
+  assert.equal(pageErrors.length, 0);
+});

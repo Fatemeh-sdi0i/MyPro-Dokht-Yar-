@@ -2328,7 +2328,7 @@ function measureEditorHtml(raw, serverOnly) {
   const std = OrderMeasures.FIELDS.filter((f) => keys.includes(f.key)).map((f) => `
     <div class="m-row">
       <label>${esc(f.label)}<input name="${f.input}" type="text" inputmode="decimal" placeholder="سانتی‌متر" value="${esc(raw.values[f.key] || "")}"></label>
-      ${serverOnly ? "" : `<label class="m-wide">توضیح اندازه‌گیری<input name="n_${f.key}" type="text" maxlength="${OrderMeasures.NOTE_MAX}" placeholder="مثلاً از برجسته‌ترین قسمت سینه" value="${esc(raw.notes[f.key] || "")}"></label>`}
+      ${serverOnly ? "" : `<input type="hidden" name="n_${f.key}" value="${esc(raw.notes[f.key] || "")}">`}
       <small class="field-err" data-err-for="${f.input}" role="alert"></small>
     </div>`).join("");
   if (serverOnly) return `<div class="m-std">${std}</div>`;
@@ -2341,11 +2341,10 @@ function measureEditorHtml(raw, serverOnly) {
       <label>نام اندازه<input name="cn_${id}" type="text" maxlength="${OrderMeasures.NAME_MAX}" placeholder="مثلاً قد فاق" value="${esc(c.name)}"></label>
       <label>مقدار<input name="cv_${id}" type="text" inputmode="decimal" value="${esc(c.value)}"></label>
       <label>واحد<select name="cu_${id}">${units}</select></label>
-      <label class="m-wide">توضیح اندازه‌گیری<input name="cnote_${id}" type="text" maxlength="${OrderMeasures.NOTE_MAX}" value="${esc(c.note)}"></label>
+      <input type="hidden" name="cnote_${id}" value="${esc(c.note)}">
       <small class="field-err" data-err-for="cn_${id}" role="alert"></small>
       <small class="field-err" data-err-for="cv_${id}" role="alert"></small>
       <small class="field-err" data-err-for="cu_${id}" role="alert"></small>
-      <small class="field-err" data-err-for="cnote_${id}" role="alert"></small>
       <button class="chip m-wide" type="button" data-m-remove="${id}">حذف این اندازه</button>
     </div>`;
   }).join("");
@@ -2431,7 +2430,7 @@ function applyMeasureSaved(target, saved) {
 function measuresDlHtml(src, emptyText) {
   const rows = OrderMeasures.presentAll(src);
   if (!rows.length) return `<p class="od-muted">${esc(emptyText)}</p>`;
-  return `<dl class="od-measures">${rows.map((r) => `<div><dt>${esc(r.label)}${r.note ? `<small class="m-note-text">${esc(r.note)}</small>` : ""}</dt><dd>${r.value === null ? "—" : toFaDigits(String(r.value))}${r.custom ? " " + esc(r.unitLabel) : ""}</dd></div>`).join("")}</dl>`;
+  return `<dl class="od-measures">${rows.map((r) => `<div><dt>${esc(r.label)}</dt><dd>${r.value === null ? "—" : toFaDigits(String(r.value))}${r.custom ? " " + esc(r.unitLabel) : ""}</dd></div>`).join("")}</dl>`;
 }
 
 // کلیک‌های افزودن و حذف اندازه‌ی سفارشی؛ مقدارهای واردشده حفظ می‌شوند

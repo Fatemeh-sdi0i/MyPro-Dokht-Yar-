@@ -278,7 +278,7 @@ tr.urg-today td:first-child,tr.urg-near td:first-child{box-shadow:inset 3px 0 0 
 
 /* خطای فیلد فرم سفارش: زیر هر فیلد، با رنگ هشدار و بدون حرکت طرح */
 .field-err{display:block;min-height:0;color:#b3261e;font-size:10px;line-height:1.5}.field-err:empty{display:none}.form-grid input[aria-invalid="true"],.form-grid select[aria-invalid="true"]{border-color:#b3261e;outline-color:#b3261e}
-.field-note{font-size:11px;color:#61565a;line-height:1.7;margin:8px 0 0}.field-note:empty,.field-note[hidden]{display:none}.measure-field{margin:0 0 16px}.measure-field[hidden],#orderMeasureInputs[hidden]{display:none}.od-measures{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}.od-measures div{background:#fff;border-radius:12px;padding:9px 10px}.od-measures dt{font-size:10px;color:#75665e}.od-measures dd{margin:3px 0 0;font-weight:700}.od-edit{margin-top:4px}
+.field-note{font-size:11px;color:#61565a;line-height:1.7;margin:8px 0 0}.field-note:empty,.field-note[hidden]{display:none}.measure-field{display:grid;gap:10px;margin:0 0 18px;padding:14px;border:1px dashed #d9c3b3;border-radius:18px;background:#fff8f3}.measure-field[hidden],#orderMeasureInputs[hidden]{display:none}.od-measures{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}.od-measures div{background:#fff;border-radius:12px;padding:9px 10px}.od-measures dt{font-size:10px;color:#75665e}.od-measures dd{margin:3px 0 0;font-weight:700}.od-edit{margin-top:4px}
 #orderStatusField[hidden]{display:none}
 /* فرم بلند (مثلاً ثبت سفارش دوخت با اندازه‌ها در تلفن): کل فرم قابل پیمایش است و بالا یا پایین آن بریده نمی‌شود */
 .modal-backdrop{overflow-y:auto;overscroll-behavior:contain}.modal-backdrop .modal{margin:auto}
@@ -314,26 +314,31 @@ tr.urg-today td:first-child,tr.urg-near td:first-child{box-shadow:inset 3px 0 0 
 /* ویرایشگر اندازه‌ها (فرم سفارش و پروفایل مشتری) */
 .measure-editor{display:grid;gap:10px}
 .measure-editor[hidden]{display:none}
-.measure-editor .m-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end;background:#fff;border-radius:12px;padding:10px}
-.measure-editor .m-row label{font-size:12px;display:grid;gap:4px}
+.measure-editor .m-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end;background:#fff;border:1px solid #eadbd2;border-radius:14px;padding:12px}
+.measure-editor label{display:grid;gap:6px;font-size:11px;color:#61565a}
+.measure-editor input,.measure-editor select{border:1px solid #e5d4c8;background:#fff;border-radius:12px;padding:10px;font:12px Vazirmatn;color:inherit;width:100%;min-width:0;box-sizing:border-box;outline-color:#9a7d63}
+.measure-editor input[aria-invalid="true"],.measure-editor select[aria-invalid="true"]{border-color:#b3261e;outline-color:#b3261e}
+.measure-editor .m-std .m-row{grid-template-columns:1fr}
 .measure-editor .m-wide{grid-column:1/-1}
 .measure-editor .m-row .field-err{grid-column:1/-1}
-.measure-editor .m-custom{border:1px dashed #d8c8bd}
+.measure-editor .m-custom{border:1px dashed #d9c3b3;background:#fffdfb}
 .measure-editor .m-custom-list{display:grid;gap:10px}
-.m-note-text{display:block;font-size:10px;color:#75665e;font-weight:400;margin-top:2px}
+.measure-editor .chip{justify-self:start;border:1px solid #d9c3b3;background:#fff;color:#5c4a3f;border-radius:20px;padding:7px 14px;font:600 11px Vazirmatn;cursor:pointer}
+.measure-editor .chip.m-wide{justify-self:end}
+.measure-editor .chip:focus-visible{outline:2px solid #9a7d63;outline-offset:2px}
 .cust-measures{margin:12px 0}
 @media (max-width:480px){.measure-editor .m-row{grid-template-columns:1fr}}
 
 /* کارت «اندازه‌ها» (اطلاعات مشتری و فرم سفارش) */
-.measure-card{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;width:100%;text-align:right;background:#fff;border:1px solid #eadfd8;border-radius:14px;padding:12px 14px;font:inherit;color:inherit;cursor:pointer}
-.measure-card:focus-visible{outline:2px solid #9c6b4f;outline-offset:2px}
+.measure-card{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;width:100%;text-align:right;background:#fff;border:1px solid #eadbd2;border-radius:14px;padding:10px 12px;font:inherit;color:inherit;cursor:pointer}
+.measure-card:focus-visible{outline:2px solid #9a7d63;outline-offset:2px}
 .measure-card.static{cursor:default}
 .measure-card[hidden],.measure-panel[hidden]{display:none}
-.measure-card-title{font-weight:700;font-size:14px}
-.measure-card-sub{font-size:12px;color:#75665e}
-.measure-card-names{grid-column:1;font-size:11px;color:#8a7d75;line-height:1.6}
-.measure-card-chev{grid-column:2;grid-row:1 / span 3;font-size:18px;color:#75665e}
-.measure-panel{margin-top:10px}
+.measure-card-title{font-weight:700;font-size:12px}
+.measure-card-sub{font-size:10px;color:#8e8790}
+.measure-card-names{grid-column:1;font-size:10px;color:#8e8790;line-height:1.6}
+.measure-card-chev{grid-column:2;grid-row:1 / span 3;font-size:18px;color:#8a7466}
+.measure-panel{display:grid;gap:10px}
 
 /* رسید چاپی: روی صفحه پنهان است؛ در چاپ فقط رسید A4 دیده می‌شود */
 #receiptArea{display:none}
