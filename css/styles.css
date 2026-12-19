@@ -334,3 +334,46 @@ tr.urg-today td:first-child,tr.urg-near td:first-child{box-shadow:inset 3px 0 0 
 .measure-card-names{grid-column:1;font-size:11px;color:#8a7d75;line-height:1.6}
 .measure-card-chev{grid-column:2;grid-row:1 / span 3;font-size:18px;color:#75665e}
 .measure-panel{margin-top:10px}
+
+/* رسید چاپی: روی صفحه پنهان است؛ در چاپ فقط رسید A4 دیده می‌شود */
+#receiptArea{display:none}
+.pay-actions{display:flex;gap:6px;flex-wrap:wrap}
+.receipt-card .secondary-btn{width:100%}
+#receiptArea .receipt{color:#111;background:#fff;font-size:10pt;line-height:1.6}
+#receiptArea .rc-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-bottom:2px solid #222;padding-bottom:8px}
+#receiptArea .rc-shop h1{margin:0;font-size:17pt}
+#receiptArea .rc-shop p,#receiptArea .rc-doc p{margin:2px 0;font-size:9.5pt}
+#receiptArea .rc-doc{text-align:left}
+#receiptArea .rc-title{font-weight:700;font-size:12.5pt}
+#receiptArea .rc-block{margin-top:10px;break-inside:avoid}
+#receiptArea .rc-block h2{font-size:10.5pt;margin:0 0 4px;border-bottom:1px solid #bbb;padding-bottom:2px}
+#receiptArea .rc-block p{margin:2px 0}
+#receiptArea .rc-block span,#receiptArea .rc-payment span,#receiptArea .rc-payment-label{color:#555}
+#receiptArea table,#receiptArea th,#receiptArea td{background:transparent;color:inherit;box-shadow:none;border-radius:0}
+#receiptArea .rc-kv{width:100%;border-collapse:collapse}
+#receiptArea .rc-kv th{text-align:right;color:#555;font-weight:400;width:16%;padding:2px 0;border:0}
+#receiptArea .rc-kv td{padding:2px 0;border:0;text-align:right}
+#receiptArea .rc-table{width:100%;border-collapse:collapse}
+#receiptArea .rc-table th,#receiptArea .rc-table td{border:1px solid #bbb;padding:3px 6px;text-align:right}
+#receiptArea .rc-table th{background:#f2f2f2;font-weight:700}
+#receiptArea .rc-table th,#receiptArea .rc-table td{border:1px solid #bbb}
+#receiptArea .rc-empty{text-align:center;color:#666}
+#receiptArea .rc-note{font-size:9pt;color:#555;margin:4px 0 0}
+#receiptArea .rc-totals{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+#receiptArea .rc-totals div{border:1px solid #bbb;border-radius:6px;padding:6px 8px;display:grid;gap:2px}
+#receiptArea .rc-totals span{font-size:9pt;color:#555}
+#receiptArea .rc-totals b{font-size:11pt}
+#receiptArea .rc-balance{background:#f3ece7}
+#receiptArea .rc-payment{border:1px solid #bbb;border-radius:8px;padding:10px;margin-top:10px}
+#receiptArea .rc-payment-label{margin:0;font-size:9.5pt}
+#receiptArea .rc-payment-amount{margin:4px 0;font-size:18pt;font-weight:700}
+#receiptArea .rc-payment-amount small{font-size:10pt;font-weight:400}
+#receiptArea .rc-sign{margin-top:36px;border-top:1px dashed #888;padding-top:4px;font-size:9pt;color:#555;width:42%}
+@media print{
+  @page{size:A4;margin:14mm}
+  html,body{background:#fff !important;color:#000 !important}
+  body > *:not(#receiptArea){display:none !important}
+  #receiptArea{display:block !important}
+  #receiptArea .receipt{max-width:none}
+  #receiptArea .rc-payment-amount{font-size:20pt}
+}

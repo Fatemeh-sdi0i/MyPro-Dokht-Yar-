@@ -874,6 +874,7 @@ function renderOrderDetail() {
   const locked = isOrderLocked(o);
   const measureCard = o.type === "sewing" ? measuresCardHtml(o) : "";
   const paymentCard = REMOTE ? remotePaymentCardHtml(o, locked) : paymentCardHtml(o, locked);
+  const receiptCard = REMOTE ? "" : receiptCardHtml();
   const editCard = `<section class="panel od-card">
         <h2 class="od-h">ویرایش سفارش</h2>
         ${locked
@@ -911,6 +912,7 @@ function renderOrderDetail() {
       </section>
       ${measureCard}
       ${paymentCard}
+      ${receiptCard}
       ${REMOTE ? remoteAssignmentCardHtml(o, locked) : assignmentCardHtml(o, locked)}
       ${REMOTE ? "" : historyCardHtml(o)}
       ${orderPhotoCardHtml(o.orderUid)}
@@ -2828,7 +2830,86 @@ function paymentRowHtml(p, locked) {
     return `<li class="voided"><div><b>${formatMoney(p.amount)} <i>تومان</i></b> <span class="pay-badge voided">باطل‌شده</span><small>${esc(p.date || "")}${note} · دلیل: ${esc(p.voidReason || "")} · باطل‌شده در ${esc(p.voidedAt)}</small></div></li>`;
   }
   const btn = locked ? "" : `<button class="chip" type="button" data-pay-void="${esc(p.id)}">باطل کردن</button>`;
-  return `<li><div><b>${formatMoney(p.amount)} <i>تومان</i></b><small>${esc(p.date || "")}${note}</small></div>${btn}</li>`;
+  const printBtn = REMOTE ? "" : `<button class="chip" type="button" data-print-payment="${esc(p.id)}">چاپ رسید</button>`;
+  return `<li><div><b>${formatMoney(p.amount)} <i>تومان</i></b><small>${esc(p.date || "")}${note}</small></div><div class="pay-actions">${printBtn}${btn}</div></li>`;
+}
+
+/* ---------- چاپ رسید سفارش و پرداخت (فقط حالت محلی) ---------- */
+
+function receiptCardHtml() {
+  return `<section class="panel od-card receipt-card">
+        <h2 class="od-h">رسید</h2>
+        <p class="od-muted">رسید سفارش شامل مشخصات، پرداخت‌ها و مانده‌ی حساب است.</p>
+        <button class="secondary-btn" type="button" data-print-order>چاپ رسید سفارش</button>
+      </section>`;
+}
+
+function receiptEnv() {
+  return {
+    money: formatMoney,
+    digits: toFaDigits,
+    esc,
+    typeLabel: (t) => ORDER_TYPE[t] ?? "—",
+    statusLabel: (s) => ORDER_STATUS[s] ?? "—",
+  };
+}
+
+function receiptShop() {
+  const s = state.settings || {};
+  return { name: s.shopName || "دوخت‌یار", owner: s.ownerName || "", phone: s.phone || "", address: s.address || "", currency: s.currency || "تومان" };
+}
+
+// چاپ: محتوای رسید در #receiptArea گذاشته می‌شود و فقط همان در حالت چاپ دیده می‌شود
+function printReceipt(html) {
+  const area = $("#receiptArea");
+  area.innerHTML = html;
+  const clear = () => { area.innerHTML = ""; window.removeEventListener("afterprint", clear); };
+  window.addEventListener("afterprint", clear);
+  try {
+    window.print();
+  } catch (err) {
+    clear();
+    toast("چاپ در این مرورگر انجام نشد.");
+  }
+}
+
+function printOrderReceipt(o) {
+  if (REMOTE || !o) return;
+  const shop = receiptShop();
+  const cust = customerForOrder(o);
+  printReceipt(Receipt.orderReceiptHtml({
+    shop,
+    currency: shop.currency,
+    order: { id: o.id, created: o.created, due: o.due, desc: o.desc, type: o.type, status: o.status },
+    customer: { name: (cust && cust.name) || o.customer || "", phone: (cust && cust.phone) || "" },
+    payments: OrderPayments.activePayments(o).map((p) => ({ date: p.date, amount: p.amount, note: p.note })),
+    voidedCount: OrderPayments.voidedPayments(o).length,
+    price: OrderPayments.price(o),
+    paid: OrderPayments.paidTotal(o),
+    balance: OrderPayments.balance(o),
+    printedAt: todayJalaliText(),
+    env: receiptEnv(),
+  }));
+}
+
+function printPaymentReceipt(o, paymentId) {
+  if (REMOTE || !o) return;
+  const p = OrderPayments.activePayments(o).find((x) => x.id === paymentId);
+  if (!p) { toast("این پرداخت برای چاپ رسید در دسترس نیست."); return; }
+  const shop = receiptShop();
+  const cust = customerForOrder(o);
+  printReceipt(Receipt.paymentReceiptHtml({
+    shop,
+    currency: shop.currency,
+    order: { id: o.id, due: o.due, desc: o.desc, type: o.type, status: o.status },
+    customer: { name: (cust && cust.name) || o.customer || "", phone: (cust && cust.phone) || "" },
+    payment: { id: p.id, date: p.date, amount: p.amount, note: p.note },
+    price: OrderPayments.price(o),
+    paid: OrderPayments.paidTotal(o),
+    balance: OrderPayments.balance(o),
+    printedAt: todayJalaliText(),
+    env: receiptEnv(),
+  }));
 }
 
 // باطل کردن پرداخت: فقط با دلیل و تأیید صریح؛ رکورد نمی‌ماند مگر علامت باطل‌شده، و هیچ‌چیز حذف نمی‌شود
@@ -4070,6 +4151,9 @@ function bindEvents() {
     if (stBtn && state.detailKey) changeOrderStatus(state.detailKey, stBtn.dataset.odStatus || "next");
     if (e.target.closest("[data-od-edit]")) openOrderEdit(findOrderByKey(state.detailKey));
     if (e.target.closest("[data-od-pay]")) openPaymentForm(findOrderByKey(state.detailKey));
+    if (e.target.closest("[data-print-order]")) printOrderReceipt(findOrderByKey(state.detailKey));
+    const printPay = e.target.closest("[data-print-payment]");
+    if (printPay) printPaymentReceipt(findOrderByKey(state.detailKey), printPay.dataset.printPayment);
     const voidBtn = e.target.closest("[data-pay-void]");
     if (voidBtn) openVoidForm(findOrderByKey(state.detailKey), voidBtn.dataset.payVoid);
     const od = findOrderByKey(state.detailKey);
