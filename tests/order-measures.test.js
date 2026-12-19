@@ -77,3 +77,9 @@ test("hasData و presentAll: توضیح و اندازه‌ی سفارشی هم �
   assert.equal(rows[1].note, "از شانه تا آرنج");
   assert.equal(rows[2].unitLabel, "اینچ");
 });
+
+test("countOf: شمار اندازه‌های عددی پیش‌فرض و سفارشی؛ توضیح تنها شمرده نمی‌شود", () => {
+  assert.equal(M.countOf(undefined), 0);
+  assert.equal(M.countOf({ measureNotes: { bust: "x" } }), 0);
+  assert.equal(M.countOf({ measures: { bust: 90, arm: 30 }, customMeasures: [{ name: "قد فاق", value: 20, unit: "cm" }] }), 3);
+});

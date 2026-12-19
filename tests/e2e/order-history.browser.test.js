@@ -81,7 +81,7 @@ async function editOrder(page, customer, changes, { stayOpen = false } = {}) {
   await page.waitForSelector("#orderForm.show");
   if (changes.price !== undefined) await page.fill('#orderForm [name=price]', changes.price);
   if (changes.due !== undefined) await page.fill('#orderForm [name=due]', changes.due);
-  if (changes.bust !== undefined) await page.fill('#orderForm [name=m_bust]', changes.bust);
+  if (changes.bust !== undefined) { await page.click('#orderMeasureOpen'); await page.fill('#orderForm [name=m_bust]', changes.bust); }
   await page.click('#orderForm button[type=submit]');
   if (stayOpen) { await page.waitForTimeout(400); return; }
   await closed(page, "orderForm");

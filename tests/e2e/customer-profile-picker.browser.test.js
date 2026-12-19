@@ -78,7 +78,8 @@ test("پروفایل اندازه‌ی مشتری ذخیره و ویرایش م�
 
   let profile = await page.evaluate(() => state.customers.find((c) => c.name === "مریم احمدی تست").measures);
   assert.deepEqual(profile, { bust: 90, waist: 70 });
-  assert.match(await page.textContent("#customerDetail"), /۹۰/, "پروفایل در پنل مشتری نشان داده می‌شود");
+  assert.match(await page.textContent("#customerDetail"), /۲ اندازه ثبت شده/, "کارت خلاصه‌ی اندازه‌ها نشان داده می‌شود");
+  assert.equal(await page.locator("#customerDetail input").count(), 0, "فرم اندازه‌ها در اطلاعات مشتری همیشه باز نیست");
 
   // سفارش قبلی: اندازه‌ی ثبت‌شده‌ی خودش را دارد (با پروفایل جدید تغییر نمی‌کند)
   await submitOrderForm(page, { customer: "مریم احمدی تست", desc: "دوخت شلوار" });

@@ -142,7 +142,16 @@
       .map((f) => ({ label: f.label, value: measures[f.key] }));
   }
 
+  // تعداد اندازه‌های ثبت‌شده (پیش‌فرض عددی + سفارشی) برای خلاصه‌ی کارت
+  function countOf(src) {
+    if (!src) return 0;
+    const std = src.measures ? FIELDS.filter((f) => typeof src.measures[f.key] === "number").length : 0;
+    const custom = Array.isArray(src.customMeasures) ? src.customMeasures.length : 0;
+    return std + custom;
+  }
+
   const api = {
+    countOf,
     STANDARD, FIELDS, SERVER_KEYS, UNITS, DEFAULT_UNIT, MIN, MAX, NAME_MAX, NOTE_MAX,
     parseMeasure, parseValue, parseNote, fromInputs, validateCustom,
     hasAny, hasData, present, presentAll, normalize, cleanText,
