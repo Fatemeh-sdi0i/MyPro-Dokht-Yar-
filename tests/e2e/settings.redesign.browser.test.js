@@ -82,9 +82,9 @@ test("همه‌ی شناسه‌ها و نام فیلدهای قبلی حفظ ش�
   }
 });
 
-test("حالت محلی: چهار کارت دیده می‌شود و بخش همگام‌سازی و دکمه‌های مخصوص سرور مخفی‌اند", async () => {
+test("حالت محلی: شش کارت دیده می‌شود و بخش همگام‌سازی و دکمه‌های مخصوص سرور مخفی‌اند", async () => {
   const page = await openSettings({ width: 1280, height: 900 }, false);
-  assert.equal(await shownCount(page, "#settings .set-card"), 4, "پروفایل، داده‌ها، امنیت و درباره");
+  assert.equal(await shownCount(page, "#settings .set-card"), 6, "مزون، پشتیبان‌گیری، بازیابی، امنیت، منطقه‌ی خطر و درباره");
   assert.equal(await shownCount(page, "#syncPanel"), 0, "همگام‌سازی فقط در حالت سرور");
   assert.equal(await shownCount(page, "#logoutBtn"), 0, "خروج فقط در حالت سرور");
   assert.equal(await shownCount(page, "#resetBtn"), 1, "بازگردانی نمونه در حالت محلی");
@@ -180,14 +180,14 @@ test("متن صفحه بدون اصطلاح فنی است و هشدار گذرو
 test("گروه‌های اصلی به ترتیب و با عنوان قابل فهم نمایش داده می‌شوند", async () => {
   const page = await openSettings({ width: 1280, height: 900 }, false);
   const titles = await page.$$eval("#settings .set-card:not([hidden]) .set-card-title", (els) => els.map((e) => e.textContent.trim()));
-  assert.deepEqual(titles, ["اطلاعات مزون", "پشتیبان‌گیری و بازیابی", "امنیت و حفاظت اطلاعات", "درباره‌ی دوخت‌یار"]);
+  assert.deepEqual(titles, ["اطلاعات مزون", "پشتیبان‌گیری", "بازیابی اطلاعات", "امنیت و نسخه‌ی رمزدار", "منطقه‌ی خطر", "درباره‌ی دوخت‌یار"]);
 });
 
-test("دکمه‌ی داده‌ی نمونه توضیح روشن دارد و اطلاعات فعلی حذف نمی‌شوند", async () => {
+test("دکمه‌ی داده‌ی نمونه در منطقه‌ی خطر است، توضیح روشن دارد و اطلاعات فعلی حذف نمی‌شوند", async () => {
   const page = await openSettings({ width: 1280, height: 900 }, false);
   assert.equal(await page.textContent("#resetBtn"), "بازگردانی داده‌ی نمونه");
-  const note = await page.textContent("#settings .set-data .set-subsection:last-of-type");
-  assert.match(note, /حذف نمی‌شوند/);
+  assert.equal(await page.$$eval("#set-danger #resetBtn", (els) => els.length), 1, "دکمه در کارت منطقه‌ی خطر");
+  assert.match(await page.textContent("#set-danger"), /حذف نمی‌شوند/);
 });
 
 test("بخش‌های کم‌استفاده در حالت اولیه بسته‌اند و کنترل‌هایشان در صفحه هستند", async () => {
