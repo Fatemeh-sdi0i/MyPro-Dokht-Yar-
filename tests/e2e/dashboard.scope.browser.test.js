@@ -51,9 +51,8 @@ async function openApp(viewport, mobile) {
 const shownCount = (page, sel) => page.$$eval(sel, (els) => els.filter((e) => e.getClientRects().length > 0).length);
 const overflowPx = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 async function openPage(page, id) {
-  // همکاران دیگر در نوار کناری نیست (در «بیشتر» است)؛ همان مسیر go() را صدا می‌زنیم
-  if (id === "coworkers") await page.evaluate(() => go("coworkers"));
-  else await page.click(`.nav-item[data-page="${id}"]`);
+  // تقویم در موبایل در نوار پایین نیست؛ همان گزینه‌ی قابل‌مشاهده (نوار یا دکمه‌ی بالا) را می‌زنیم
+  await page.locator(`.nav-item[data-page="${id}"]:visible, .round-btn[data-page="${id}"]:visible`).first().click();
   await page.waitForFunction((want) => document.querySelector(".page.active")?.id === want, id);
 }
 

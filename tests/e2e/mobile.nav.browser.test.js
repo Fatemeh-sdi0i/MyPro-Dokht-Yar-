@@ -11,9 +11,9 @@ const ROOT = path.resolve(__dirname, "../..");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
 const MOBILE_BAR = ["dashboard", "orders", "customers"];
 const MORE_PAGES = ["calendar", "coworkers", "finance", "reports", "settings"];
-const HIDDEN_IN_BAR = ["calendar", "finance", "reports", "settings"];
-// دسکتاپ: تقویم در نوار کناری است و همکاران به پنل «بیشتر» رفته است
-const DESKTOP_PAGES = ["dashboard", "orders", "customers", "calendar", "finance", "reports", "settings"];
+const HIDDEN_IN_BAR = ["calendar", "coworkers", "finance", "reports", "settings"];
+// دسکتاپ: تقویم و همکاران در نوار کناری‌اند؛ در موبایل هر دو در پنل «بیشتر» هستند
+const DESKTOP_PAGES = ["dashboard", "orders", "calendar", "customers", "coworkers", "finance", "reports", "settings"];
 let server, base, browser;
 const contexts = [];
 const pageErrors = [];

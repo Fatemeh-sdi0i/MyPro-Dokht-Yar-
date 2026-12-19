@@ -235,7 +235,7 @@ test("سرور: حذف سفارش و بازگردانی آن از بخش سفا�
 
 test("سرور: حذف و بازگردانی همکار", async () => {
   const { page, errors, unexpected } = await openServerApp([{ ok: true }, { ok: true }]);
-  await page.evaluate(() => go("coworkers"));
+  await page.click('.nav-item[data-page="coworkers"]');
   await waitFor(async () => (await bodyText(page, "#staffBody")).includes("همکار-یک"), "نمایش همکار");
   await page.click('#staffBody [data-delete-staff="' + UUID(7) + '"]');
   await waitFor(async () => !(await isHidden(page, "#staffDeletedWrap")), "بخش همکاران حذف‌شده");

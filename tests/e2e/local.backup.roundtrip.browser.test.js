@@ -55,8 +55,7 @@ async function openApp() {
   return page;
 }
 
-// همکاران در نوار کناری نیست (در «بیشتر» است)؛ همان مسیر go() را صدا می‌زنیم
-const nav = (page, name) => (name === "coworkers" ? page.evaluate(() => go("coworkers")) : page.click(`.nav-item[data-page="${name}"]`));
+const nav = (page, name) => page.click(`.nav-item[data-page="${name}"]`);
 const rowOf = (page, body, text) => page.locator(`${body} tr`, { hasText: text });
 const bodyHas = (page, body, name) => page.evaluate(([b, n]) => [...document.querySelectorAll(`${b} tr`)].some((tr) => tr.textContent.includes(n)), [body, name]);
 const expand = (page, sel) => page.evaluate((s) => { document.querySelector(s).open = true; }, sel);

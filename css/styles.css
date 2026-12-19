@@ -86,7 +86,7 @@
 .more-item span{width:24px;text-align:center;color:#b89a6e;font-size:19px}
 .more-item.active,.more-item.active span{color:#101b38}
 @media(max-width:760px){
-  .nav-item[data-page="calendar"],.nav-item[data-page="finance"],.nav-item[data-page="reports"],.nav-item[data-page="settings"]{display:none}
+  .nav-item[data-page="calendar"],.nav-item[data-page="coworkers"],.nav-item[data-page="finance"],.nav-item[data-page="reports"],.nav-item[data-page="settings"]{display:none}
   .nav-more{display:flex;flex:1;flex-direction:column;align-items:center;border:0;background:transparent;color:#d7dce8;font:600 9px Vazirmatn,Tahoma,sans-serif;padding:5px 2px;border-radius:13px;cursor:pointer}
   .nav-more span{font-size:18px;color:#e5c5a7;line-height:1.3}
   .nav-more.active{background:linear-gradient(110deg,#fff5ed,#efd7c6);color:#18213b}
