@@ -230,3 +230,30 @@ test("سفارش لغوشده‌ی بدون پرداخت در مانده‌ی ب
   assert.ok(!debtorNames.includes("نمونه لغو"), "سفارش لغوشده در فهرست بدهکاران نیست");
   assert.deepEqual(pageErrors, []);
 });
+
+test("رگرسیون: تراکنش دستی ثبت‌شده از فرم امور مالی در گزارش و نمودار ماهانه دیده می‌شود", async () => {
+  const page = await openApp();
+  // تاریخ اول ماه جاری (شمسی) را از همان منطق برنامه می‌گیریم
+  const day = await page.evaluate(() => {
+    const [jy, jm] = Jalali.todayJalali().split("/").map(Number);
+    return toFaDigits(`${jy}/${String(jm).padStart(2, "0")}/01`);
+  });
+  await page.evaluate(() => go("finance"));
+  await page.click("#addTxBtn");
+  await page.waitForSelector("#txForm.show");
+  await page.selectOption("#txForm [name=kind]", "income");
+  await page.fill("#txForm [name=amount]", "1234000");
+  await page.fill("#txForm [name=date]", day);
+  await page.fill("#txForm [name=note]", "تست رگرسیون");
+  await page.click("#txForm button[type=submit]");
+  await page.waitForFunction(() => !document.getElementById("txForm").classList.contains("show"), null, { timeout: 15000 });
+
+  await openReports(page);
+  const r = await report(page);
+  assert.equal(r.manualIncome, 1234000, "تراکنش محلی در جمع درآمد دستی بازه است");
+  const hit = await page.$eval("#reportsContent .rpt-month.hit .rpt-bars i.in", (el) => el.style.width);
+  assert.notEqual(hit, "0%", "ماه جاری در نمودار ورودی نقدی دارد");
+  const emptyMsgs = await page.$$eval("#reportsContent .rpt-empty", (els) => els.map((e) => e.textContent));
+  assert.ok(!emptyMsgs.some((t) => t.includes("هنوز پرداخت یا تراکنشی")), "پیام خالی نمودار نمایش داده نمی‌شود");
+  assert.deepEqual(pageErrors, []);
+});
