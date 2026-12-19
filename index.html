@@ -82,16 +82,22 @@
 
     <section class="page" id="orders">
       <div class="page-heading"><div><p class="eyebrow">مدیریت و پیگیری</p><h1>سفارش‌ها <span>▤</span></h1></div><button class="primary-btn" id="addOrderBtn">＋ ثبت سفارش جدید</button></div>
-      <div class="orders-layout">
-        <section class="panel table-panel">
-          <div class="toolbar fx-bar"><div class="fx-group"><span class="fx-label">نمایش</span><div class="fx-track" role="group" aria-label="نمایش سریع سفارش‌ها"><button class="chip selected" data-filter="all">همه</button><button class="chip" data-filter="sewing">♟ دوخت لباس</button><button class="chip" data-filter="repair">✂ تعمیرات</button><span class="fx-sep" aria-hidden="true"></span><button class="chip" data-filter="progress">◷ در حال انجام</button><button class="chip" data-filter="delivered">✓ تحویل شده</button></div></div><label class="search-box fx-search"><input id="orderSearch" placeholder="جستجو در سفارش‌ها...">⌕</label></div>
-          <div class="table-wrap"><table><thead><tr><th>سفارش</th><th>شماره سفارش</th><th>نوع سفارش</th><th>مشتری</th><th>تاریخ ثبت</th><th>تاریخ تحویل</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody id="ordersBody"></tbody></table></div>
-        </section>
-        <aside class="panel filters">
-          <h3>فیلترها <span>▽</span></h3><div class="filter-group"><b>وضعیت سفارش</b><label><input type="radio" name="status" value="all" checked> همه</label><label><input type="radio" name="status" value="progress"> در حال انجام</label><label><input type="radio" name="status" value="delivered"> تحویل شده</label><label><input type="radio" name="status" value="ready"> آماده تحویل</label><label><input type="radio" name="status" value="cancelled"> لغو شده</label><label><input type="radio" name="status" value="waiting"> در انتظار شروع</label></div>
-          <div class="filter-group"><b>نوع سفارش</b><label><input type="checkbox" name="kind" value="sewing" checked> دوخت لباس</label><label><input type="checkbox" name="kind" value="repair" checked> تعمیرات</label></div><div class="filter-group"><b>توجه</b><label><input type="checkbox" id="dueOnly"> فقط نیازمند توجه (دیرکرد و نزدیک تحویل)</label></div><button class="secondary-btn" id="resetFilters">پاک کردن فیلترها</button>
-        </aside>
-      </div>
+      <section class="fbar" aria-label="فیلترهای سفارش‌ها">
+        <div class="fbar-top">
+          <div class="fbar-title"><span class="fbar-ico" aria-hidden="true">⚲</span><div><b>فیلتر سفارش‌ها</b><small>همه‌ی فیلترها با هم اعمال می‌شوند</small></div></div>
+          <button class="fbar-reset" id="resetFilters" type="button">پاک کردن فیلترها</button>
+        </div>
+        <div class="fbar-body">
+          <div class="fbar-field fbar-span-2"><span class="fbar-label">نمای سریع</span><div class="fbar-tabs" role="group" aria-label="نمای سریع سفارش‌ها"><button class="chip selected" data-filter="all">همه</button><button class="chip" data-filter="sewing">دوخت لباس</button><button class="chip" data-filter="repair">تعمیرات</button><button class="chip" data-filter="progress">در حال انجام</button><button class="chip" data-filter="delivered">تحویل شده</button></div></div>
+          <label class="fbar-search"><span aria-hidden="true">⌕</span><input id="orderSearch" placeholder="نام مشتری، شماره یا توضیح سفارش"></label>
+          <div class="fbar-field"><span class="fbar-label">نوع سفارش</span><div class="fbar-tiles"><label class="fbar-tile"><input type="checkbox" name="kind" value="sewing" checked><span>♟ دوخت لباس</span></label><label class="fbar-tile"><input type="checkbox" name="kind" value="repair" checked><span>✂ تعمیرات</span></label></div></div>
+          <div class="fbar-field fbar-span-2"><span class="fbar-label">وضعیت سفارش</span><div class="fbar-status"><label class="fbar-tile" data-st="all"><input type="radio" name="status" value="all" checked><span>همه</span></label><label class="fbar-tile" data-st="waiting"><input type="radio" name="status" value="waiting"><span>در انتظار شروع</span></label><label class="fbar-tile" data-st="progress"><input type="radio" name="status" value="progress"><span>در حال انجام</span></label><label class="fbar-tile" data-st="ready"><input type="radio" name="status" value="ready"><span>آماده تحویل</span></label><label class="fbar-tile" data-st="delivered"><input type="radio" name="status" value="delivered"><span>تحویل شده</span></label><label class="fbar-tile" data-st="cancelled"><input type="radio" name="status" value="cancelled"><span>لغو شده</span></label></div></div>
+          <div class="fbar-field fbar-span-3"><span class="fbar-label">توجه</span><label class="fbar-tile fbar-tile-wide"><input type="checkbox" id="dueOnly"><span>فقط سفارش‌های نیازمند توجه (دیرکرد و نزدیک تحویل)</span></label></div>
+        </div>
+      </section>
+      <section class="panel table-panel">
+        <div class="table-wrap"><table><thead><tr><th>سفارش</th><th>شماره سفارش</th><th>نوع سفارش</th><th>مشتری</th><th>تاریخ ثبت</th><th>تاریخ تحویل</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody id="ordersBody"></tbody></table></div>
+      </section>
       <details class="panel table-panel tx-deleted" id="orderDeletedWrap" hidden>
         <summary>سفارش‌های حذف‌شده (<span id="orderDeletedCount">۰</span>)</summary>
         <div class="table-wrap"><table><thead><tr><th>شماره سفارش</th><th>مشتری</th><th>نوع</th><th>تاریخ حذف</th><th>عملیات</th></tr></thead><tbody id="orderDeletedBody"></tbody></table></div>
@@ -129,7 +135,7 @@
       <div class="customer-stats"><article class="stat-card navy" data-static-figure><label>مشتریان فعال</label><strong>۲۸</strong><small>↑ ۱۳٪</small></article><article class="stat-card cream"><label>مشتریان کل</label><strong id="customerCount">۴۵</strong><small data-static-figure>↑ ۸٪</small></article><article class="stat-card cream" data-static-figure><label>مشتریان جدید</label><strong>۷</strong><small>↑ ۲۵٪</small></article><article class="stat-card navy customer-banner"><strong>مشتریان</strong><span>♧</span></article></div>
       <div class="customers-layout">
         <section class="panel table-panel">
-          <div class="toolbar fx-bar"><label class="search-box wide fx-search"><input id="customerSearch" placeholder="جستجو بر اساس نام یا شماره تماس...">⌕</label></div>
+          <section class="fbar fbar-compact" aria-label="جستجوی مشتریان"><div class="fbar-body"><label class="fbar-search fbar-span-3"><span aria-hidden="true">⌕</span><input id="customerSearch" placeholder="جستجو بر اساس نام یا شماره تماس..."></label></div></section>
           <div class="table-wrap"><table><thead><tr><th>مشتری</th><th>نام مشتری</th><th>شماره تماس</th><th>تعداد سفارش‌ها</th><th>آخرین سفارش</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody id="customersBody"></tbody></table></div>
         </section>
         <aside class="panel customer-detail" id="customerDetail"><h3>مشخصات مشتری</h3><div class="detail-empty">برای مشاهده اطلاعات، یک مشتری را انتخاب کنید.</div></aside>
@@ -164,7 +170,7 @@
         <article class="stat-card navy"><label>مانده</label><strong class="small-num" id="finBalance">۰</strong></article>
       </div>
       <section class="panel table-panel">
-        <div class="toolbar fx-bar"><div class="fx-group"><span class="fx-label">نوع تراکنش</span><div class="fx-track" role="group" aria-label="نوع تراکنش"><button class="chip selected" data-tx-filter="all">همه</button><button class="chip" data-tx-filter="income">درآمد</button><button class="chip" data-tx-filter="expense">هزینه</button></div></div></div>
+        <section class="fbar fbar-compact" aria-label="فیلتر تراکنش‌ها"><div class="fbar-body"><div class="fbar-field"><span class="fbar-label">نوع تراکنش</span><div class="fbar-tabs" role="group" aria-label="نوع تراکنش"><button class="chip selected" data-tx-filter="all">همه</button><button class="chip" data-tx-filter="income">درآمد</button><button class="chip" data-tx-filter="expense">هزینه</button></div></div></div></section>
         <div class="table-wrap"><table><thead><tr><th>تاریخ</th><th>نوع</th><th>دسته</th><th>شرح</th><th>مبلغ (تومان)</th><th>عملیات</th></tr></thead><tbody id="txBody"></tbody></table></div>
       </section>
       <details class="panel table-panel tx-deleted" id="txDeletedWrap" hidden>
