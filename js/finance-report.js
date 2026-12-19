@@ -75,6 +75,7 @@
       orderCount: 0, orderTotal: 0,
       paymentsIn: 0, paymentCount: 0,
       owedNow: 0, owingCustomers: 0,
+      cancelledOwed: 0, cancelledOwing: 0,
       agreedWages: 0, unsetWages: 0,
       wagesPaid: 0, wagePaymentCount: 0,
       wagesRemainingNow: 0,
@@ -87,10 +88,15 @@
     for (const o of orders) {
       const inBand = inRange(isoOf(o.created), range);
       if (!isoOf(o.created)) out.undatedOrders += 1;
-      // مانده‌ی بدهی امروز
+      // مانده‌ی بدهی جاری امروز. سفارش لغوشده از بدهی جاری خارج است (همان قاعده‌ی منوی لغو و صفحه‌ی مشتریان)؛
+      // مانده‌اش فقط جداگانه برای اطلاع شمرده می‌شود و در owedNow نیست.
       const left = OP.balance(o);
-      out.owedNow += left;
-      if (left > 0) out.owingCustomers += 1;
+      if (o.status === "cancelled") {
+        if (left > 0) { out.cancelledOwed += left; out.cancelledOwing += 1; }
+      } else {
+        out.owedNow += left;
+        if (left > 0) out.owingCustomers += 1;
+      }
 
       if (inBand) {
         out.orderCount += 1;
@@ -156,19 +162,18 @@
   }
 
   /*
-   * بدهکاران تا امروز، گروه‌بندی‌شده به مشتری. جمع owed دقیقاً برابر owedNow در build است.
-   * سفارش لغوشده هم در این جمع است (همان قاعده‌ی build)، و cancelledOrders برای نمایش جداست.
+   * بدهکاران جاری امروز، گروه‌بندی‌شده به مشتری. سفارش لغوشده در این فهرست نیست.
+   * جمع owed دقیقاً برابر owedNow در build است.
    */
   function debtors(data) {
     const map = new Map();
-    for (const o of (data.orders || []).filter((x) => !x.deletedAt)) {
+    for (const o of (data.orders || []).filter((x) => !x.deletedAt && x.status !== "cancelled")) {
       const left = OP.balance(o);
       if (left <= 0) continue;
       const key = o.customerId ?? `name:${o.customer}`;
-      const entry = map.get(key) || { name: o.customer || "بدون نام", owed: 0, orders: 0, cancelledOrders: 0 };
+      const entry = map.get(key) || { name: o.customer || "بدون نام", owed: 0, orders: 0 };
       entry.owed += left;
       entry.orders += 1;
-      if (o.status === "cancelled") entry.cancelledOrders += 1;
       map.set(key, entry);
     }
     return [...map.values()].sort((a, b) => b.owed - a.owed);

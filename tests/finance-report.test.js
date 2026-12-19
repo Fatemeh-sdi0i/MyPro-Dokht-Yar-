@@ -192,10 +192,58 @@ test("بدهکاران: جمع بدهی‌ها دقیقاً برابر owedNow �
   const total = list.reduce((s, d) => s + d.owed, 0);
   const whole = FinanceReport.build(data, FinanceReport.customRange("۱۴۰۵/۰۱/۰۱", "۱۴۰۵/۱۲/۲۹"));
   assert.equal(total, whole.owedNow);
-  assert.deepEqual(list.map((d) => d.name), ["مریم", "نگار"]);
+  assert.deepEqual(list.map((d) => d.name), ["مریم"], "سفارش لغوشده‌ی «نگار» در فهرست بدهکاران نیست");
   assert.equal(list[0].owed, 1200);
   assert.equal(list[0].orders, 2);
-  assert.equal(list[1].cancelledOrders, 1, "سفارش لغوشده جدا شمرده می‌شود");
+});
+
+test("سفارش لغوشده از بدهی جاری خارج است؛ بدون پرداخت، پرداخت جزئی و پرداخت کامل", () => {
+  const cancelled = (id, price, paid) => ({
+    id, customer: "ل", customerId: "cl", status: "cancelled", created: "۱۴۰۵/۰۸/۰۱", price,
+    payments: paid ? [{ amount: paid, date: "۱۴۰۵/۰۸/۰۲" }] : [],
+  });
+  const data = {
+    orders: [cancelled("none", 1000, 0), cancelled("part", 1000, 400), cancelled("full", 1000, 1000)],
+    staff: [], transactions: [],
+  };
+  const r = FinanceReport.build(data, FinanceReport.customRange("۱۴۰۵/۰۸/۰۱", "۱۴۰۵/۰۸/۳۰"));
+  assert.equal(r.owedNow, 0, "هیچ بدهی جاری نیست");
+  assert.equal(r.owingCustomers, 0);
+  assert.equal(r.cancelledOwed, 1600, "مانده‌ی لغوشده فقط جداگانه شمرده می‌شود (1000 + 600)");
+  assert.equal(r.cancelledOwing, 2, "دو سفارش لغوشده مانده‌ی باز دارند؛ سفارش کاملاً پرداخت‌شده نه");
+  assert.deepEqual(FinanceReport.debtors(data), []);
+});
+
+test("سفارش لغوشده با پرداخت: پرداخت‌های آن در پرداخت واقعی بازه می‌مانند و تاریخچه دست‌نخورده است", () => {
+  const order = {
+    id: "x", customer: "ل", customerId: "cl", status: "cancelled", created: "۱۴۰۵/۰۸/۰۱", price: 1000,
+    payments: [{ id: "p1", amount: 400, date: "۱۴۰۵/۰۸/۰۲" }, { id: "p2", amount: 9, date: "۱۴۰۵/۰۸/۰۳", voidedAt: "x", voidReason: "اشتباه" }],
+  };
+  const before = JSON.stringify(order);
+  const r = FinanceReport.build({ orders: [order], staff: [], transactions: [] }, FinanceReport.customRange("۱۴۰۵/۰۸/۰۱", "۱۴۰۵/۰۸/۳۰"));
+  assert.equal(r.paymentsIn, 400, "پول واقعاً دریافت شده در جریان نقدی می‌ماند");
+  assert.equal(r.paymentCount, 1, "پرداخت باطل‌شده شمرده نمی‌شود");
+  assert.equal(JSON.stringify(order), before, "داده‌ی سفارش تغییر نمی‌کند");
+});
+
+test("لغو سفارش فقط بدهی جاری را تغییر می‌دهد؛ سود، جریان نقدی و دستمزد همان می‌مانند", () => {
+  const data = {
+    orders: [
+      { id: "l", customer: "A", customerId: "c1", status: "progress", created: "۱۴۰۵/۰۸/۰۱", price: 1000, payments: [{ amount: 300, date: "۱۴۰۵/۰۸/۰۲" }], assignments: [{ staffId: 1, wage: 100 }] },
+      { id: "x", customer: "B", customerId: "c2", status: "cancelled", created: "۱۴۰۵/۰۸/۰۳", price: 800, payments: [{ amount: 250, date: "۱۴۰۵/۰۸/۰۴" }], assignments: [{ staffId: 1, wage: 200 }] },
+    ],
+    staff: [{ id: 1, name: "ف", wagePayments: [{ amount: 50, date: "۱۴۰۵/۰۸/۰۵" }] }],
+    transactions: [],
+  };
+  const range = FinanceReport.customRange("۱۴۰۵/۰۸/۰۱", "۱۴۰۵/۰۸/۳۰");
+  const r = FinanceReport.build(data, range);
+  assert.equal(r.owedNow, 700, "فقط سفارش جاری");
+  assert.equal(r.orderTotal, 1800, "سفارش لغوشده هنوز در ارزش ثبت‌شده‌ی بازه است (رفتار قبلی)");
+  assert.equal(r.agreedWages, 300);
+  assert.equal(r.agreedMargin, 1500);
+  assert.equal(r.paymentsIn, 550);
+  assert.equal(r.wagesPaid, 50);
+  assert.equal(r.netCash, 500);
 });
 
 test("مانده‌ی دستمزد همکاران: جمع با wagesRemainingNow برابر است و پرداخت بیش از توافق منفی می‌شود", () => {

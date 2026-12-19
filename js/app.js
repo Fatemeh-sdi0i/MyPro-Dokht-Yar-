@@ -2022,7 +2022,7 @@ function financeSectionHtml() {
 
   const debtTop = debts.slice(0, 5);
   const debtRows = debtTop.length
-    ? debtTop.map((d) => `<li><span class="rpt-avatar">${esc(d.name[0] || "؟")}</span><div><b>${esc(d.name)}</b><small>${toFaDigits(d.orders)} سفارش${d.cancelledOrders ? ` · ${toFaDigits(d.cancelledOrders)} لغو شده` : ""}</small></div><span class="rpt-val">${formatMoney(d.owed)}</span></li>`).join("")
+    ? debtTop.map((d) => `<li><span class="rpt-avatar">${esc(d.name[0] || "؟")}</span><div><b>${esc(d.name)}</b><small>${toFaDigits(d.orders)} سفارش جاری</small></div><span class="rpt-val">${formatMoney(d.owed)}</span></li>`).join("")
     : `<li class="rpt-empty">بدهی بازی وجود ندارد.</li>`;
   const moreDebt = debts.length > 5 ? `<small class="od-muted">و ${toFaDigits(debts.length - 5)} مشتری دیگر</small>` : "";
   const staffRows = staff.filter((x) => x.agreed || x.paid);
@@ -2036,6 +2036,7 @@ function financeSectionHtml() {
       <p class="rpt-sub">این بخش به بازه‌ی انتخابی وابسته نیست.</p>
       <div class="rpt-block"><h3>بدهی مشتری‌ها · جمع ${formatMoney(r.owedNow)} ${cur}</h3>
         <ul class="rpt-list">${debtRows}</ul>${moreDebt}
+        ${r.cancelledOwing ? `<p class="rpt-sub rpt-cancelled-note">${toFaDigits(r.cancelledOwing)} سفارش لغوشده با مانده‌ی ${formatMoney(r.cancelledOwed)} ${cur} از بدهی جاری خارج است و در این جمع نیست.</p>` : ""}
       </div>
       <div class="rpt-block"><h3>مانده‌ی دستمزد همکاران · جمع ${formatMoney(r.wagesRemainingNow)} ${cur}</h3>
         <ul class="rpt-list">${staffHtml}</ul>
