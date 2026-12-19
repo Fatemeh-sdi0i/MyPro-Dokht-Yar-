@@ -298,12 +298,6 @@ tr.urg-today td:first-child,tr.urg-near td:first-child{box-shadow:inset 3px 0 0 
 .fin-controls{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:8px 0}
 .fin-controls label{display:grid;gap:4px;min-width:0;flex:1 1 150px;font-size:12px}
 .fin-controls input,.fin-controls select{min-width:0;width:100%}
-.fin-stats small{display:block;opacity:.75;margin-top:4px;overflow-wrap:anywhere}
-.fin-table{width:100%}
-.fin-table td,.fin-table th{vertical-align:top}
-.fin-num{white-space:nowrap;direction:ltr;text-align:start}
-.fin-total td{font-weight:700;border-top:1px solid rgba(127,127,127,.4)}
-.fin-notes{margin:12px 0 0;padding-inline-start:18px;font-size:13px;line-height:1.8}
 
 /* تاریخچه‌ی تغییرات سفارش */
 .hist-list{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-height:320px;overflow-y:auto}
@@ -632,4 +626,85 @@ tr.urg-today td:first-child,tr.urg-near td:first-child{box-shadow:inset 3px 0 0 
   .fbar-compact .fbar-search{margin:12px 14px 14px}
   .fin-controls{grid-template-columns:1fr 1fr;padding:14px}
   .fin-controls label{font-size:10.5px}
+}
+
+/* ---------- گزارش‌ها (طراحی دوم: صورت مالی، مطالبات و روند نقدی) ---------- */
+.rpt{display:grid;gap:16px;margin-bottom:8px}
+.rpt-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.rpt-head h2{margin:2px 0 0;font-size:24px;color:#101a35}
+.rpt-hint{margin:0;color:#7a6b5f;font-size:12px;max-width:520px;line-height:1.8}
+.rpt-period{padding:16px 18px;margin:0}
+.rpt-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.rpt-kpi{border-radius:22px;padding:16px 18px;min-width:0;box-shadow:0 10px 26px #101b3814;display:flex;flex-direction:column;gap:6px}
+.rpt-kpi.navy{background:linear-gradient(150deg,#101a35,#26375c);color:#fff}
+.rpt-kpi.cream{background:linear-gradient(150deg,#fffaf6,#ead3c1);color:#202238;border:1px solid #efe2d9}
+.rpt-kpi span{font-size:12px;font-weight:800}
+.rpt-kpi strong{font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.rpt-kpi small{font-size:11px;line-height:1.6;opacity:.85}
+.rpt-kpis-sm .rpt-kpi strong{font-size:20px}
+.rpt-overview-head{margin-top:6px}
+.rpt-overview-head h2{margin:2px 0 0;font-size:20px;color:#101a35}
+.rpt-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:start}
+.rpt-grid-3{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr)}
+.rpt-card{padding:20px;min-width:0;margin:0}
+.rpt-card h2{margin:0 0 4px;font-size:17px;color:#101a35}
+.rpt-sub{margin:0 0 10px;font-size:12px;color:#7a6b5f;line-height:1.7}
+.rpt-block{margin-top:14px}
+.rpt-block h3{margin:0 0 4px;font-size:12px;color:#8a6b4f;font-weight:800}
+.rpt-line{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #eadbd2}
+.rpt-line:last-child{border-bottom:0}
+.rpt-line b{display:block;font-size:13px;font-weight:700}
+.rpt-line small{display:block;font-size:11px;color:#8a7d74;line-height:1.6;margin-top:2px}
+.rpt-line.total{background:#f6e7da;border-radius:16px;padding:12px 14px;border:0;margin-top:6px}
+.rpt-val{font-variant-numeric:tabular-nums;font-weight:800;white-space:nowrap;direction:ltr;unicode-bidi:isolate;font-size:14px;flex:none}
+.rpt-val.warn{color:#a2432b}
+.rpt-notes{margin:12px 0 6px;padding-inline-start:18px;font-size:12px;line-height:1.8;color:#6a5b50}
+.rpt-list{list-style:none;margin:0;padding:0}
+.rpt-list li{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #eadbd2}
+.rpt-list li:last-child{border-bottom:0}
+.rpt-list li>div{flex:1;min-width:0}
+.rpt-list b{display:block;font-size:13px;overflow-wrap:anywhere}
+.rpt-list small{display:block;font-size:11px;color:#8a7d74;line-height:1.5}
+.rpt-avatar{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#d8c2b5,#fff);color:#26304a;font-weight:800;font-size:12px;flex:none}
+.rpt-pill{background:#f0d7c5;border-radius:20px;padding:4px 10px;font-size:11px;white-space:nowrap;flex:none}
+.rpt-empty{color:#8a7d74;font-size:12px;padding:10px 0;list-style:none}
+.rpt-legend{display:flex;flex-wrap:wrap;gap:12px;font-size:11px;color:#6a5b50;margin:6px 0 12px}
+.rpt-legend i{display:inline-block;width:10px;height:10px;border-radius:4px;margin-inline-end:5px;vertical-align:-1px}
+.rpt-months{display:grid;gap:4px}
+.rpt-month{display:grid;grid-template-columns:70px minmax(0,1fr) minmax(84px,auto);gap:12px;align-items:center;padding:7px 8px;border-radius:14px}
+.rpt-month.hit{background:#fff1e4;box-shadow:inset 3px 0 0 #c7a47d}
+.rpt-mname{font-size:12px;font-weight:700}
+.rpt-bars{display:grid;gap:4px;min-width:0}
+.rpt-bars i{display:block;height:9px;border-radius:9px;min-width:2px}
+.rpt-bars i.in{background:linear-gradient(90deg,#1c2a4b,#3c4f7a)}
+.rpt-bars i.out{background:linear-gradient(90deg,#c7a47d,#e7cfae)}
+.rpt-stack{display:flex;height:14px;border-radius:10px;overflow:hidden;background:#eadbd2;margin:8px 0 12px}
+.rpt-stack .seg{display:block;height:100%;min-width:0}
+.rpt-status-list{display:grid;gap:2px}
+.rpt-status{display:grid;grid-template-columns:12px 1fr auto;gap:10px;align-items:center;font-size:12px;padding:5px 0}
+.rpt-status .seg{display:block;width:12px;height:12px;border-radius:4px}
+.rpt-status b{font-variant-numeric:tabular-nums}
+.seg.waiting{background:#d9c9bb}
+.seg.progress{background:#c7a47d}
+.seg.ready{background:#7d8aa8}
+.seg.delivered{background:#1c2a4b}
+.seg.cancelled{background:#b8aca3}
+.rpt-bar-row{display:grid;grid-template-columns:84px minmax(0,1fr) 36px;gap:10px;align-items:center;font-size:12px;margin:10px 0}
+.rpt-bar-row b{text-align:left}
+@media(max-width:1100px){.rpt-grid-3{grid-template-columns:1fr 1fr}.rpt-grid-3>.rpt-card:first-child{grid-column:1/-1}}
+@media(max-width:900px){.rpt-grid,.rpt-grid-3{grid-template-columns:1fr}.rpt-grid-3>.rpt-card:first-child{grid-column:auto}}
+@media(max-width:760px){
+  .rpt{gap:12px}
+  .rpt-head h2{font-size:21px}
+  .rpt-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .rpt-kpi{padding:13px 14px;border-radius:18px}
+  .rpt-kpi strong{font-size:19px}
+  .rpt-kpi small{font-size:10.5px}
+  .rpt-kpis-sm .rpt-kpi strong{font-size:17px}
+  .rpt-period{padding:12px}
+  .rpt-card{padding:16px}
+  .rpt-line small,.rpt-list small{font-size:10.5px}
+  .rpt-month{grid-template-columns:56px minmax(0,1fr) auto;gap:8px;padding:6px 4px}
+  .rpt-bar-row{grid-template-columns:70px minmax(0,1fr) 30px}
+  .rpt-period .fin-controls label:first-child{grid-column:1/-1}
 }

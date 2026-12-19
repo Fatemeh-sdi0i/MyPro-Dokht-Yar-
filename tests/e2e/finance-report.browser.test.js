@@ -208,3 +208,25 @@ test("گزارش مالی در گوشی بدون سرریز افقی نمایش 
   assert.equal(overflow, false);
   assert.deepEqual(pageErrors, []);
 });
+
+test("سفارش لغوشده‌ی بدون پرداخت در مانده‌ی بدهی جاری نیست و جداگانه یادداشت می‌شود", async () => {
+  const page = await openApp();
+  const before = await page.evaluate(() => {
+    const [jy, jm] = Jalali.todayJalali().split("/").map(Number);
+    const created = toFaDigits(Jalali.isoToJalaliString(FinanceReport.monthRange(jy, jm).start));
+    const b = FinanceReport.build(state, FinanceReport.monthRange(jy, jm)).owedNow;
+    state.orders.push({ id: "cancel-test", customer: "نمونه لغو", customerId: "cust-01", type: "sewing", desc: "لغو", created, due: created, status: "cancelled", price: 1234000, payments: [] });
+    return b;
+  });
+  await openReports(page);
+  const note = await page.textContent("#reportsContent .rpt-cancelled-note");
+  assert.match(note, /۱,۲۳۴,۰۰۰/, "مانده‌ی لغوشده جداگانه نمایش داده می‌شود");
+  const after = await page.evaluate(() => {
+    const [jy, jm] = Jalali.todayJalali().split("/").map(Number);
+    return FinanceReport.build(state, FinanceReport.monthRange(jy, jm)).owedNow;
+  });
+  assert.equal(after, before, "بدهی جاری با افزودن سفارش لغوشده تغییر نمی‌کند");
+  const debtorNames = await page.$$eval("#reportsContent .rpt-list b", (els) => els.map((e) => e.textContent));
+  assert.ok(!debtorNames.includes("نمونه لغو"), "سفارش لغوشده در فهرست بدهکاران نیست");
+  assert.deepEqual(pageErrors, []);
+});
