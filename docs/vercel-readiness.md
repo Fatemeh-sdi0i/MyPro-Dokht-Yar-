@@ -42,13 +42,15 @@
 4. **به‌روزرسانی Service Worker:** تب باز قدیمی بعد از انتشار نسخه‌ی جدید (محافظ نسخه در `docs/update-guard.md`).
 5. **انتقال واقعی بین دو آدرس:** یک بار با آدرس GitHub Pages و آدرس Vercel preview، با داده‌ی آزمایشی.
 
-## ۵. تغییرات لازم برای Vercel (پیشنهاد؛ هنوز اعمال نشده)
+## ۵. تغییرات لازم برای Vercel (در PR آماده‌سازی اعمال شده)
+
+فایل‌های `vercel.json` و `.vercelignore` در ریشه قرار گرفته‌اند. تغییری در کد برنامه یا نسخه‌ی Service Worker داده نشده است.
 
 - **تنظیم پروژه:** Framework = Other، بدون Build command، Output = ریشه‌ی مخزن.
-- **`.vercelignore`:** همان فهرست حذف GitHub Pages: `backend`، `tests`، `docs`، `.github`، `*.md`، `.git`، `.gitignore`.
-- **`vercel.json` (هدرها):** `Cache-Control: no-cache` برای `sw.js` و `index.html` تا نسخه‌ی جدید سریع دیده شود.
+- **`.vercelignore` (اعمال‌شده):** همان فهرست حذف GitHub Pages: `backend`، `tests`، `docs`، `.github`، `*.md`، `.git`، `.gitignore`.
+- **`vercel.json` (هدرها، اعمال‌شده):** `Cache-Control: no-cache` برای `sw.js` و `index.html` تا نسخه‌ی جدید سریع دیده شود.
 - **پیکربندی:** `remote: false` و `apiBase` خالی باید بمانند. هیچ آدرس بک‌اند در نسخه‌ی عمومی نباشد.
-- **Service Worker:** با هر انتشار `VERSION` را افزایش دهید (فعلی `v3.2.43`).
+- **Service Worker:** با هر تغییر در فایل‌های برنامه `VERSION` را افزایش دهید (فعلی `v3.2.47`، همان نسخه‌ی منتشرشده روی GitHub Pages).
 - **آدرس:** تغییر آدرس باید با پشتیبان رمزشده همراه باشد (بخش ۲).
 
 ## ۶. تصمیم‌هایی که از مالک لازم است

@@ -1,0 +1,8 @@
+# فهرست حذف مشابه GitHub Pages: فقط نسخه‌ی استاتیک منتشر شود.
+backend
+tests
+docs
+.github
+.git
+.gitignore
+*.md
