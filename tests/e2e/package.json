@@ -44,7 +44,7 @@
     "test:backup-photos": "node --test backup.photos.browser.test.js",
     "test:export-server": "node --test server.export.test.js server.export.real.test.js",
     "test:compat": "node --test browser.compat.test.js",
-    "test:compat-local": "node --test --test-concurrency=1 persistence.browser.test.js local-encryption.test.js photo-store.browser.test.js photo-store.concurrency.browser.test.js image-prep.browser.test.js order-photos.browser.test.js order-photos.cleanup.browser.test.js photo-check.browser.test.js backup.photos.browser.test.js order-detail.photos.browser.test.js order-form.browser.test.js order-edit.browser.test.js order-payments.browser.test.js customer-finance.browser.test.js customer-rename.browser.test.js local.origin-transfer.browser.test.js dashboard-figures.browser.test.js order-status-flow.browser.test.js order-cancel-backup.browser.test.js customer-profile-picker.browser.test.js measure-profile.browser.test.js receipt-print.browser.test.js staff-wages.browser.test.js finance-report.browser.test.js order-history.browser.test.js",
+    "test:compat-local": "node --test --test-concurrency=1 persistence.browser.test.js local-encryption.test.js photo-store.browser.test.js photo-store.concurrency.browser.test.js image-prep.browser.test.js order-photos.browser.test.js order-photos.cleanup.browser.test.js photo-check.browser.test.js backup.photos.browser.test.js order-detail.photos.browser.test.js order-form.browser.test.js order-edit.browser.test.js order-payments.browser.test.js customer-finance.browser.test.js customer-rename.browser.test.js local.origin-transfer.browser.test.js dashboard-figures.browser.test.js order-status-flow.browser.test.js order-cancel-backup.browser.test.js customer-profile-picker.browser.test.js measure-profile.browser.test.js receipt-print.browser.test.js order-measure-panel.browser.test.js staff-wages.browser.test.js finance-report.browser.test.js order-history.browser.test.js",
     "test:restore-server": "node --test server.restore.test.js server.restore.real.test.js",
     "test:undo": "node --test transactions.undo.test.js",
     "test:undo-server": "node --test server.undo.test.js",
@@ -54,7 +54,8 @@
     "test:dashboard-figures": "node --test --test-concurrency=1 dashboard-figures.browser.test.js",
     "test:order-status-flow": "node --test --test-concurrency=1 order-status-flow.browser.test.js",
     "test:customer-profile": "node --test --test-concurrency=1 customer-profile-picker.browser.test.js measure-profile.browser.test.js",
-    "test:receipt-print": "node --test --test-concurrency=1 receipt-print.browser.test.js"
+    "test:receipt-print": "node --test --test-concurrency=1 receipt-print.browser.test.js",
+    "test:measure-panel": "node --test --test-concurrency=1 order-measure-panel.browser.test.js"
   },
   "devDependencies": {
     "playwright": "1.47.2"
