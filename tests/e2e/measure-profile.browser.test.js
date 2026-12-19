@@ -93,17 +93,19 @@ async function saveProfileEditor(page) {
 test("ویرایشگر پروفایل: ۹ اندازه‌ی پیش‌فرض خالی است؛ فقط مقدار واردشده و توضیح ذخیره می‌شود", async () => {
   const page = await openApp();
   await createCustomerWithOrder(page, "اندازه-الف تست");
+  // توضیح‌های قبلی (داده‌ی ذخیره‌شده) بدون نمایش در UI باید پس از ذخیره حفظ شوند
+  await page.evaluate(() => { const c = state.customers.find((x) => x.name === "اندازه-الف تست"); c.measureNotes = { bust: "دور سینه از برجسته‌ترین قسمت سینه", arm: "از شانه تا آرنج" }; return persist(); });
   await openProfileEditor(page, "اندازه-الف تست");
   assert.equal(await page.locator("#customerMeasureEditor .m-row").count(), 9, "نه اندازه‌ی پیش‌فرض");
   assert.equal(await page.inputValue("#customerMeasuresForm [name=m_sleeve]"), "", "خالی یعنی ثبت‌نشده، بدون عدد فرضی");
+  assert.equal(await page.locator("#customerMeasureEditor input[name=n_bust]").isVisible(), false, "فیلد توضیح دیده نمی‌شود");
+  assert.doesNotMatch(await page.textContent("#customerMeasureEditor"), /توضیح اندازه‌گیری/, "عنوان توضیح نشان داده نمی‌شود");
   await page.fill("#customerMeasuresForm [name=m_bust]", "۹۰");
-  await page.fill("#customerMeasuresForm [name=n_bust]", "دور سینه از برجسته‌ترین قسمت سینه اندازه‌گیری شود.");
-  await page.fill("#customerMeasuresForm [name=n_arm]", "از شانه تا آرنج");
   await saveProfileEditor(page);
 
   const c = await customerOf(page, "اندازه-الف تست");
   assert.deepEqual(c.measures, { bust: 90 }, "فقط عدد واردشده ذخیره شده");
-  assert.deepEqual(c.measureNotes, { bust: "دور سینه از برجسته‌ترین قسمت سینه اندازه‌گیری شود.", arm: "از شانه تا آرنج" });
+  assert.deepEqual(c.measureNotes, { bust: "دور سینه از برجسته‌ترین قسمت سینه", arm: "از شانه تا آرنج" }, "توضیح‌های قبلی حذف نشده‌اند");
   assert.match(await page.textContent("#customerDetail"), /۱ اندازه ثبت شده/, "کارت خلاصه‌ی اندازه‌ها نشان داده می‌شود");
   assert.equal(pageErrors.length, 0, pageErrors.join(" | "));
 });
@@ -115,17 +117,19 @@ test("اندازه‌ی سفارشی در پروفایل: افزودن، ویر�
   const id = await addCustomRow(page, "#customerMeasureEditor");
   await page.fill(`#customerMeasuresForm [name=cn_${id}]`, "قد فاق");
   await page.fill(`#customerMeasuresForm [name=cv_${id}]`, "۲۵");
-  await page.fill(`#customerMeasuresForm [name=cnote_${id}]`, "از کمر تا روی باسن");
   await saveProfileEditor(page);
   let c = await customerOf(page, "سفارشی-ب تست");
-  assert.deepEqual(c.customMeasures, [{ id, name: "قد فاق", value: 25, unit: "cm", note: "از کمر تا روی باسن" }]);
+  assert.deepEqual(c.customMeasures, [{ id, name: "قد فاق", value: 25, unit: "cm", note: "" }]);
 
+  // توضیح ذخیره‌شده‌ی اندازه‌ی سفارشی (بدون نمایش در UI) پس از ویرایش حفظ می‌شود
+  await page.evaluate(() => { const x = state.customers.find((m) => m.name === "سفارشی-ب تست"); x.customMeasures[0].note = "از کمر تا روی باسن"; return persist(); });
   await openProfileEditor(page, "سفارشی-ب تست");
+  assert.equal(await page.locator(`#customerMeasuresForm [name=cnote_${id}]`).isVisible(), false, "فیلد توضیح دیده نمی‌شود");
   await page.fill(`#customerMeasuresForm [name=cv_${id}]`, "۲۶");
   await page.selectOption(`#customerMeasuresForm [name=cu_${id}]`, "inch");
   await saveProfileEditor(page);
   c = await customerOf(page, "سفارشی-ب تست");
-  assert.deepEqual(c.customMeasures.map((m) => [m.value, m.unit]), [[26, "inch"]], "ویرایش واحد و مقدار ذخیره شد");
+  assert.deepEqual(c.customMeasures.map((m) => [m.value, m.unit, m.note]), [[26, "inch", "از کمر تا روی باسن"]], "ویرایش واحد و مقدار ذخیره شد و توضیح ماند");
 
   await openProfileEditor(page, "سفارشی-ب تست");
   const id2 = await addCustomRow(page, "#customerMeasureEditor");
@@ -185,11 +189,12 @@ test("ویرایش سفارش: اندازه‌های همان سفارش نشا�
   const page = await openApp();
   await createCustomerWithOrder(page, "ویرایش-د تست");
   const order = (await ordersOf(page, "ویرایش-د تست"))[0];
+  // توضیح قبلی سفارش (داده‌ی ذخیره‌شده، بدون نمایش در UI)
+  await page.evaluate((id) => { const o = state.orders.find((x) => x.id === id); o.measureNotes = { hip: "از برجستگی باسن" }; return persist(); }, order.id);
   await page.evaluate((id) => { go("orders"); openOrderEdit(state.orders.find((o) => o.id === id)); }, order.id);
   await page.waitForSelector("#orderForm.show");
   await ensureMeasurePanel(page);
   await page.fill("#orderForm [name=m_hip]", "۱۰۰");
-  await page.fill("#orderForm [name=n_hip]", "از برجستگی باسن");
   const cid = await addCustomRow(page, "#orderMeasureInputs");
   await page.fill(`#orderForm [name=cn_${cid}]`, "فاصله سینه");
   await page.fill(`#orderForm [name=cv_${cid}]`, "۱۸");
@@ -197,13 +202,13 @@ test("ویرایش سفارش: اندازه‌های همان سفارش نشا�
   await page.waitForFunction(() => !document.getElementById("orderForm").classList.contains("show"), null, { timeout: 15000 });
   const saved = (await ordersOf(page, "ویرایش-د تست"))[0];
   assert.deepEqual(saved.measures, { hip: 100 });
-  assert.deepEqual(saved.measureNotes, { hip: "از برجستگی باسن" });
+  assert.deepEqual(saved.measureNotes, { hip: "از برجستگی باسن" }, "توضیح قبلی سفارش حفظ شده");
   assert.equal(saved.customMeasures[0].name, "فاصله سینه");
   await page.evaluate((id) => openOrderDetail(id), order.id);
   await page.waitForSelector("#odTitle");
   const card = await page.textContent(".od-measures");
   assert.match(card, /فاصله سینه/, "کارت سفارش اندازه‌ی سفارشی را نشان می‌دهد");
-  assert.match(card, /از برجستگی باسن/, "کارت سفارش توضیح را نشان می‌دهد");
+  assert.doesNotMatch(card, /از برجستگی باسن/, "کارت سفارش توضیح را نشان نمی‌دهد");
   assert.equal(pageErrors.length, 0, pageErrors.join(" | "));
 });
 
