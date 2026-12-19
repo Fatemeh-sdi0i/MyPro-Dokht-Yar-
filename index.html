@@ -106,9 +106,11 @@
       <div class="page-heading cal-heading"><div><p class="eyebrow">موعد تحویل</p><h1 id="calTitle">تقویم کاری <span>▦</span></h1></div>
         <div class="cal-nav"><button class="chip" type="button" data-cal="prev" aria-label="ماه یا هفته‌ی قبل">‹</button><button class="chip" type="button" data-cal="today">امروز</button><button class="chip" type="button" data-cal="next" aria-label="ماه یا هفته‌ی بعد">›</button></div></div>
       <div class="cal-toolbar">
-        <div class="chips" role="group" aria-label="نمای تقویم"><button class="chip selected" type="button" data-cal-view="month" aria-pressed="true">ماه</button><button class="chip" type="button" data-cal-view="week" aria-pressed="false">هفته</button></div>
-        <div class="chips" role="group" aria-label="نوع سفارش"><button class="chip selected" type="button" data-cal-kind="all" aria-pressed="true">همه</button><button class="chip" type="button" data-cal-kind="sewing" aria-pressed="false">♟ دوخت</button><button class="chip" type="button" data-cal-kind="repair" aria-pressed="false">✂ تعمیر</button></div>
-        <div class="chips" role="group" aria-label="وضعیت سفارش"><button class="chip selected" type="button" data-cal-state="all" aria-pressed="true">همه</button><button class="chip" type="button" data-cal-state="open" aria-pressed="false">باز</button><button class="chip" type="button" data-cal-state="delivered" aria-pressed="false">تحویل‌شده</button></div>
+        <div class="seg cal-views" role="group" aria-label="نمای تقویم"><button class="seg-btn selected" type="button" data-cal-view="month" aria-pressed="true">ماه</button><button class="seg-btn" type="button" data-cal-view="week" aria-pressed="false">هفته</button></div>
+        <div class="cal-filters">
+          <div class="cal-filter" role="group" aria-label="نوع سفارش"><span class="cal-filter-label">نوع</span><div class="seg"><button class="seg-btn selected" type="button" data-cal-kind="all" aria-pressed="true">همه</button><button class="seg-btn" type="button" data-cal-kind="sewing" aria-pressed="false">دوخت</button><button class="seg-btn" type="button" data-cal-kind="repair" aria-pressed="false">تعمیر</button></div></div>
+          <div class="cal-filter" role="group" aria-label="وضعیت سفارش"><span class="cal-filter-label">وضعیت</span><div class="seg"><button class="seg-btn selected" type="button" data-cal-state="all" aria-pressed="true">همه</button><button class="seg-btn" type="button" data-cal-state="open" aria-pressed="false">باز</button><button class="seg-btn" type="button" data-cal-state="delivered" aria-pressed="false">تحویل‌شده</button></div></div>
+        </div>
       </div>
       <p class="cal-range" id="calRange" aria-live="polite"></p>
       <section class="panel cal-late" id="calLate" aria-labelledby="calLateTitle" hidden></section>
