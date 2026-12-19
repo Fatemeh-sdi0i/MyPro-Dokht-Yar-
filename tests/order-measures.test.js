@@ -46,3 +46,40 @@ test("hasAny و present: سفارش بدون اندازه و بدون مقدار
     { label: "دور باسن", value: 95 },
   ]);
 });
+
+test("اندازه‌های پیش‌فرض کامل‌اند و فقط چهار کلید سرور در حالت سرور ارسال می‌شوند", () => {
+  assert.deepEqual(M.SERVER_KEYS, ["bust", "waist", "hip", "length"]);
+  assert.deepEqual(M.FIELDS.map((f) => f.key), ["bust", "waist", "hip", "length", "sleeve", "arm", "wrist", "shoulder", "torso"]);
+  assert.equal(M.parseMeasure("90").value, 90);
+});
+
+test("اندازه‌ی سفارشی: نام، مقدار، واحد پیش‌فرض سانتی‌متر و توضیح اختیاری", () => {
+  assert.deepEqual(M.validateCustom({ name: " قد  فاق ", value: "۲۵", unit: "", note: "" }).item, { name: "قد فاق", value: 25, unit: "cm", note: "" });
+  assert.deepEqual(M.validateCustom({ name: "قد دامن", value: "24", unit: "inch", note: "از کمر تا زمین" }).item.unit, "inch");
+  assert.deepEqual(M.validateCustom({ name: "", value: "", unit: "cm", note: "" }), { empty: true }, "ردیف کاملاً خالی خطا نیست");
+});
+
+test("اندازه‌ی سفارشی نامعتبر خطا دارد: بدون نام، بدون مقدار، واحد ناشناخته، حد واحد و نام تکراری پیش‌فرض", () => {
+  assert.ok(M.validateCustom({ name: "", value: "20", unit: "cm" }).errors.name);
+  assert.ok(M.validateCustom({ name: "قد فاق", value: "", unit: "cm" }).errors.value);
+  assert.ok(M.validateCustom({ name: "قد فاق", value: "20", unit: "yard" }).errors.unit);
+  assert.ok(M.validateCustom({ name: "قد فاق", value: "130", unit: "inch" }).errors.value, "اینچ بالاتر از ۱۲۰ نمی‌پذیرد");
+  assert.ok(M.validateCustom({ name: "دور کمر", value: "70", unit: "cm" }).errors.name, "نام پیش‌فرض را نمی‌پذیرد");
+  assert.ok(M.validateCustom({ name: "قد فاق", value: "20", unit: "cm", note: "x".repeat(201) }).errors.note);
+});
+
+test("hasData و presentAll: توضیح و اندازه‌ی سفارشی هم داده‌ی اندازه‌اند", () => {
+  assert.equal(M.hasData({}), false);
+  assert.equal(M.hasData({ measureNotes: { bust: "از برجسته‌ترین قسمت" } }), true);
+  assert.equal(M.hasData({ customMeasures: [{ name: "قد فاق", value: 20, unit: "cm" }] }), true);
+  const rows = M.presentAll({ measures: { bust: 90 }, measureNotes: { arm: "از شانه تا آرنج" }, customMeasures: [{ name: "قد دامن", value: 60, unit: "inch", note: "" }] });
+  assert.deepEqual(rows.map((r) => [r.label, r.value]), [["دورسینه", 90], ["دور بازو", null], ["قد دامن", 60]]);
+  assert.equal(rows[1].note, "از شانه تا آرنج");
+  assert.equal(rows[2].unitLabel, "اینچ");
+});
+
+test("countOf: شمار اندازه‌های عددی پیش‌فرض و سفارشی؛ توضیح تنها شمرده نمی‌شود", () => {
+  assert.equal(M.countOf(undefined), 0);
+  assert.equal(M.countOf({ measureNotes: { bust: "x" } }), 0);
+  assert.equal(M.countOf({ measures: { bust: 90, arm: 30 }, customMeasures: [{ name: "قد فاق", value: 20, unit: "cm" }] }), 3);
+});

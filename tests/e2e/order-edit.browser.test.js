@@ -59,6 +59,7 @@ async function createOrder(page, { type = "sewing", customer, desc, price = "100
   await page.fill('#orderForm [name=description]', desc);
   await page.fill('#orderForm [name=price]', price);
   if (due) await page.fill('#orderForm [name=due]', due);
+  if (Object.keys(measures).length) await ensureMeasurePanel(page);
   for (const [name, v] of Object.entries(measures)) await page.fill(`#orderForm [name=${name}]`, v);
   await page.click('#orderForm button[type=submit]');
   await page.waitForFunction(() => !document.getElementById("orderForm").classList.contains("show"), null, { timeout: 15000 });
@@ -81,6 +82,15 @@ async function openEditFromDetail(page) {
   await page.waitForSelector("#orderForm.show");
 }
 
+// بخش اندازه‌ها در فرم سفارش بسته است؛ اگر بسته باشد باز می‌شود
+async function ensureMeasurePanel(page) {
+  if (await page.locator("#orderMeasurePanel").isHidden() && await page.locator("#orderMeasureOpen").isVisible()) {
+    await page.click("#orderMeasureOpen");
+    await page.waitForSelector("#orderMeasurePanel:not([hidden])");
+  }
+}
+
+
 async function submitEdit(page) {
   await page.click('#orderForm button[type=submit]');
   await page.waitForFunction(() => !document.getElementById("orderForm").classList.contains("show"), null, { timeout: 15000 });
@@ -99,7 +109,9 @@ test("فرم ثبت: بخش اندازه فقط برای دوخت دیده می�
   assert.match(await page.textContent('#orderForm [data-err-for="customer"]'), /نام مشتری/);
   await page.fill('#orderForm [name=customer]', "مشتری اندازه");
   await page.fill('#orderForm [name=description]', "دوخت مانتو");
+  await ensureMeasurePanel(page);
   await page.fill('#orderForm [name=m_bust]', "۹۰");
+  await ensureMeasurePanel(page);
   await page.fill('#orderForm [name=m_waist]', "۷۰٫۵");
   await page.click('#orderForm button[type=submit]');
   await page.waitForFunction(() => !document.getElementById("orderForm").classList.contains("show"), null, { timeout: 15000 });
@@ -126,7 +138,9 @@ test("ویرایش: شناسه و orderUid ثابت‌اند، وضعیت حفظ
   await page.fill('#orderForm [name=description]', "دوخت ویرایش‌شده");
   await page.fill('#orderForm [name=price]', "250000");
   await page.fill('#orderForm [name=due]', "۱۴۰۵/۱۰/۰۱");
+  await ensureMeasurePanel(page);
   await page.fill('#orderForm [name=m_waist]', "۶۵");
+  await ensureMeasurePanel(page);
   await page.fill('#orderForm [name=m_length]', "");
   await submitEdit(page);
   const after = await orderByCustomer(page, "ویرایش‌شونده");
@@ -176,7 +190,9 @@ test("ویرایش با اعداد نامعتبر ذخیره نمی‌شود و 
   const before = await orderByCustomer(page, "اعداد-نامعتبر");
   await openDetailFor(page, before.id);
   await openEditFromDetail(page);
+  await ensureMeasurePanel(page);
   await page.fill('#orderForm [name=m_bust]', "abc");
+  await ensureMeasurePanel(page);
   await page.fill('#orderForm [name=m_hip]', "۳۰۱");
   await page.click('#orderForm button[type=submit]');
   assert.match(await page.textContent('#orderForm [data-err-for="m_bust"]'), /فقط عدد/);

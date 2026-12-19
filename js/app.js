@@ -849,11 +849,8 @@ async function loadOrderPhotos(uid) {
   }
 }
 
-function measuresCardHtml(measures) {
-  const rows = OrderMeasures.present(measures);
-  const body = rows.length
-    ? `<dl class="od-measures">${rows.map((r) => `<div><dt>${esc(r.label)}</dt><dd>${toFaDigits(String(r.value))}</dd></div>`).join("")}</dl>`
-    : '<p class="od-muted">هنوز اندازه‌ای ثبت نشده است.</p>';
+function measuresCardHtml(o) {
+  const body = measuresDlHtml(o, "هنوز اندازه‌ای ثبت نشده است.");
   return `<section class="panel od-card"><h2 class="od-h">اندازه‌ها (سانتی‌متر)</h2>${body}</section>`;
 }
 
@@ -875,7 +872,7 @@ function renderOrderDetail() {
   $("#odTitle").textContent = `سفارش ${o.id}`;
   const typeLabel = esc(ORDER_TYPE[o.type] ?? "—");
   const locked = isOrderLocked(o);
-  const measureCard = o.type === "sewing" ? measuresCardHtml(o.measures) : "";
+  const measureCard = o.type === "sewing" ? measuresCardHtml(o) : "";
   const paymentCard = REMOTE ? remotePaymentCardHtml(o, locked) : paymentCardHtml(o, locked);
   const editCard = `<section class="panel od-card">
         <h2 class="od-h">ویرایش سفارش</h2>
@@ -1029,7 +1026,19 @@ function renderCustomerDetail(c) {
   }
   const deletedNote = c.deletedAt ? '<p class="od-note">این مشتری حذف شده است؛ سفارش‌هایش فقط برای مشاهده است.</p>' : "";
   const renameBtn = c.deletedAt ? "" : `<p><button class="chip" type="button" data-rename-customer="${esc(c.id)}">ویرایش نام</button></p>`;
-  $("#customerDetail").innerHTML = `${head}${renameBtn}${deletedNote}${customerFinanceHtml(c)}${note}`;
+  $("#customerDetail").innerHTML = `${head}${renameBtn}${deletedNote}${customerProfileHtml(c)}${customerFinanceHtml(c)}${note}`;
+}
+
+// پروفایل اندازه‌ی مشتری؛ اندازه‌های سفارش‌های قبلی جدا از این هستند و اینجا تغییر نمی‌کنند
+function customerProfileHtml(c) {
+  const count = OrderMeasures.countOf(c);
+  const rows = OrderMeasures.presentAll(c);
+  const names = rows.slice(0, 4).map((r) => r.label).join("، ") + (rows.length > 4 ? "…" : "");
+  const inner = `<span class="measure-card-title">اندازه‌ها</span>`
+    + `<span class="measure-card-sub">${count ? `${toFaDigits(String(count))} اندازه ثبت شده` : "اندازه‌ای ثبت نشده"}</span>`
+    + (rows.length ? `<span class="measure-card-names">${esc(names)}</span>` : "");
+  if (c.deletedAt) return `<div class="measure-card static">${inner}</div>`;
+  return `<button class="measure-card" type="button" data-edit-measures="${esc(c.id)}" aria-haspopup="dialog">${inner}<span class="measure-card-chev" aria-hidden="true">‹</span></button>`;
 }
 
 // وضعیت مالی مشتری از روی سفارش‌های زنده‌اش محاسبه می‌شود
@@ -2155,12 +2164,12 @@ async function resetData() {
 
 /* ---------- مودال‌ها ---------- */
 
-const MODALS = { order: "orderForm", payment: "paymentForm", void: "voidForm", customer: "customerForm", rename: "renameCustomerForm", staff: "staffForm", tx: "txForm", wage: "wagePayForm", assign: "assignForm" };
+const MODALS = { order: "orderForm", payment: "paymentForm", void: "voidForm", customer: "customerForm", rename: "renameCustomerForm", measures: "customerMeasuresForm", staff: "staffForm", tx: "txForm", wage: "wagePayForm", assign: "assignForm" };
 
 function openModal(which) {
   $("#modalBackdrop").classList.add("open");
   Object.entries(MODALS).forEach(([k, id]) => $("#" + id).classList.toggle("show", k === which));
-  if (which === "order") syncOrderTypeHint();
+  if (which === "order") { refreshCustomerOptions(); syncOrderTypeHint(); }
   $("#" + MODALS[which] + " input, #" + MODALS[which] + " select")?.focus();
 }
 
@@ -2175,6 +2184,7 @@ function closeModal() {
   voidPaymentId = null;
   staffEditId = null;
   renameCustomerId = null;
+  measuresCustomerId = null;
   wageStaffId = null;
   assignOrderUid = null;
   assignEditStaffId = null;
@@ -2236,17 +2246,272 @@ function orderByUid(uid) {
 
 // اندازه‌ها فقط برای دوخت (حالت محلی) دیده می‌شوند. اگر سفارش تعمیری اندازه‌ی ذخیره‌شده دارد،
 // آن‌ها حذف نمی‌شوند؛ فقط پنهان‌اند و یادداشتی نشان داده می‌شود
+// بخش اندازه‌ها در فرم سفارش: کارت خلاصه که پنل ویرایشگر را باز و بسته می‌کند؛ حالت سرور همیشه باز است
+let orderMeasuresOpen = false;
+
+function orderMeasureCountRaw(raw) {
+  return Object.values(raw.values).filter((v) => String(v || "").trim()).length
+    + raw.custom.filter((c) => String(c.name || "").trim() || String(c.value || "").trim()).length;
+}
+
+function updateOrderMeasureSummary() {
+  const count = orderMeasureCountRaw(readMeasureEditorRaw($("#orderMeasureInputs")));
+  $("#orderMeasureSummary").textContent = count ? `${toFaDigits(String(count))} اندازه ثبت شده` : "اندازه‌ای ثبت نشده";
+}
+
+function renderOrderMeasurePanel() {
+  const sewing = !$("#orderMeasureInputs").hidden;
+  const open = sewing && (REMOTE || orderMeasuresOpen);
+  $("#orderMeasurePanel").hidden = !open;
+  const btn = $("#orderMeasureOpen");
+  btn.setAttribute("aria-expanded", String(open));
+  btn.querySelector(".measure-card-chev").textContent = open ? "⌄" : "‹";
+  updateOrderMeasureSummary();
+}
+
+function toggleOrderMeasurePanel() {
+  orderMeasuresOpen = !orderMeasuresOpen;
+  renderOrderMeasurePanel();
+}
+
 function syncOrderMeasureSection(type) {
   const stored = orderByUid(orderFormEditUid);
-  const keepsStored = type !== "sewing" && OrderMeasures.hasAny(stored && stored.measures);
+  const keepsStored = type !== "sewing" && OrderMeasures.hasData(stored);
   // در حالت سرور اندازه فقط در ویرایش سفارش ثبت می‌شود (فرم ثبت جدید آن را نمی‌فرستد)
   $("#orderMeasureField").hidden = (REMOTE && !orderFormEditUid) || !(type === "sewing" || keepsStored);
   $("#orderMeasureInputs").hidden = type !== "sewing";
+  $("#orderMeasureOpen").hidden = REMOTE || type !== "sewing";
+  renderOrderMeasurePanel();
   const note = $("#orderMeasureNote");
   note.hidden = !keepsStored;
   note.textContent = keepsStored
     ? "این سفارش تعمیری است؛ اندازه‌های ثبت‌شده‌ی آن حفظ می‌شوند و در تعمیر نمایش داده نمی‌شوند. اگر دوباره دوخت شود، همان اندازه‌ها برمی‌گردند."
     : "";
+}
+
+/* ---------- ویرایشگر اندازه‌ها (فرم سفارش و پروفایل مشتری) ---------- */
+
+// شکل خام فرم: همه‌ی مقدارها رشته‌اند تا ورودی کاربر دست‌نخورده بماند
+function emptyMeasureRaw() { return { values: {}, notes: {}, custom: [] }; }
+
+// از داده‌ی ذخیره‌شده (مشتری یا سفارش) به شکل خام فرم
+function measureRawFrom(src, { copyIds = false } = {}) {
+  const raw = emptyMeasureRaw();
+  OrderMeasures.FIELDS.forEach((f) => {
+    const v = src && src.measures ? src.measures[f.key] : undefined;
+    if (typeof v === "number") raw.values[f.key] = toFaDigits(String(v));
+    const n = src && src.measureNotes ? src.measureNotes[f.key] : undefined;
+    if (typeof n === "string" && n) raw.notes[f.key] = n;
+  });
+  (Array.isArray(src && src.customMeasures) ? src.customMeasures : []).forEach((c) => {
+    raw.custom.push({
+      id: copyIds || !c.id ? Sync.uuid() : c.id,
+      name: c.name || "",
+      value: typeof c.value === "number" ? toFaDigits(String(c.value)) : "",
+      unit: c.unit || OrderMeasures.DEFAULT_UNIT,
+      note: c.note || "",
+    });
+  });
+  return raw;
+}
+
+function isEmptyMeasureRaw(raw) {
+  return raw.custom.length === 0
+    && Object.values(raw.values).every((v) => !String(v || "").trim())
+    && Object.values(raw.notes).every((v) => !String(v || "").trim());
+}
+
+function measureEditorHtml(raw, serverOnly) {
+  const keys = serverOnly ? OrderMeasures.SERVER_KEYS : OrderMeasures.FIELDS.map((f) => f.key);
+  const std = OrderMeasures.FIELDS.filter((f) => keys.includes(f.key)).map((f) => `
+    <div class="m-row">
+      <label>${esc(f.label)}<input name="${f.input}" type="text" inputmode="decimal" placeholder="سانتی‌متر" value="${esc(raw.values[f.key] || "")}"></label>
+      ${serverOnly ? "" : `<label class="m-wide">توضیح اندازه‌گیری<input name="n_${f.key}" type="text" maxlength="${OrderMeasures.NOTE_MAX}" placeholder="مثلاً از برجسته‌ترین قسمت سینه" value="${esc(raw.notes[f.key] || "")}"></label>`}
+      <small class="field-err" data-err-for="${f.input}" role="alert"></small>
+    </div>`).join("");
+  if (serverOnly) return `<div class="m-std">${std}</div>`;
+  const custom = raw.custom.map((c) => {
+    const id = esc(c.id);
+    const units = Object.entries(OrderMeasures.UNITS)
+      .map(([k, u]) => `<option value="${k}"${k === c.unit ? " selected" : ""}>${esc(u.label)}</option>`).join("");
+    return `
+    <div class="m-row m-custom" data-custom="${id}">
+      <label>نام اندازه<input name="cn_${id}" type="text" maxlength="${OrderMeasures.NAME_MAX}" placeholder="مثلاً قد فاق" value="${esc(c.name)}"></label>
+      <label>مقدار<input name="cv_${id}" type="text" inputmode="decimal" value="${esc(c.value)}"></label>
+      <label>واحد<select name="cu_${id}">${units}</select></label>
+      <label class="m-wide">توضیح اندازه‌گیری<input name="cnote_${id}" type="text" maxlength="${OrderMeasures.NOTE_MAX}" value="${esc(c.note)}"></label>
+      <small class="field-err" data-err-for="cn_${id}" role="alert"></small>
+      <small class="field-err" data-err-for="cv_${id}" role="alert"></small>
+      <small class="field-err" data-err-for="cu_${id}" role="alert"></small>
+      <small class="field-err" data-err-for="cnote_${id}" role="alert"></small>
+      <button class="chip m-wide" type="button" data-m-remove="${id}">حذف این اندازه</button>
+    </div>`;
+  }).join("");
+  return `<div class="m-std">${std}</div>
+    <div class="m-custom-list">${custom}</div>
+    <p><button class="chip" type="button" data-m-add>＋ افزودن اندازه جدید</button></p>`;
+}
+
+// نمایش ویرایشگر؛ serverOnly فقط چهار اندازه‌ی ذخیره‌شونده‌ی سرور را نشان می‌دهد (حالت سرور بدون تغییر)
+function renderMeasureEditor(container, raw, serverOnly) {
+  container.dataset.serverOnly = serverOnly ? "1" : "";
+  container.innerHTML = measureEditorHtml(raw, serverOnly);
+}
+
+function readMeasureEditorRaw(container) {
+  const serverOnly = container.dataset.serverOnly === "1";
+  const get = (n) => { const el = container.querySelector(`[name="${n}"]`); return el ? el.value : ""; };
+  const raw = emptyMeasureRaw();
+  OrderMeasures.FIELDS
+    .filter((f) => (serverOnly ? OrderMeasures.SERVER_KEYS : OrderMeasures.FIELDS.map((x) => x.key)).includes(f.key))
+    .forEach((f) => {
+      raw.values[f.key] = get(f.input);
+      if (!serverOnly) raw.notes[f.key] = get("n_" + f.key);
+    });
+  if (!serverOnly) {
+    container.querySelectorAll("[data-custom]").forEach((row) => {
+      const id = row.dataset.custom;
+      raw.custom.push({ id, name: get("cn_" + id), value: get("cv_" + id), unit: get("cu_" + id) || OrderMeasures.DEFAULT_UNIT, note: get("cnote_" + id) });
+    });
+  }
+  return raw;
+}
+
+// اعتبارسنجی کل ویرایشگر. خروجی: errors (کلید = نام فیلد) و saved (فقط بخش‌های لازم)
+function validateMeasureRaw(raw, serverOnly) {
+  const errors = {};
+  const measures = {};
+  const notes = {};
+  const keys = serverOnly ? OrderMeasures.SERVER_KEYS : OrderMeasures.FIELDS.map((f) => f.key);
+  OrderMeasures.FIELDS.filter((f) => keys.includes(f.key)).forEach((f) => {
+    const r = OrderMeasures.parseMeasure(raw.values[f.key]);
+    if (r.error) errors[f.input] = r.error;
+    else if (r.value !== null) measures[f.key] = r.value;
+    if (!serverOnly) {
+      const n = OrderMeasures.parseNote(raw.notes[f.key]);
+      if (n.error) errors["n_" + f.key] = n.error;
+      else if (n.value) notes[f.key] = n.value;
+    }
+  });
+  const customMeasures = [];
+  const seen = new Set();
+  if (!serverOnly) {
+    const fieldOf = { name: "cn_", value: "cv_", unit: "cu_", note: "cnote_" };
+    raw.custom.forEach((c) => {
+      const r = OrderMeasures.validateCustom(c);
+      if (r.empty) return;
+      if (r.errors) {
+        Object.entries(r.errors).forEach(([k, msg]) => { errors[fieldOf[k] + c.id] = msg; });
+        return;
+      }
+      const k = CustomerMatch.key(r.item.name);
+      if (seen.has(k)) { errors["cn_" + c.id] = "اندازه‌ی سفارشی با این نام تکراری است."; return; }
+      seen.add(k);
+      customMeasures.push({ id: c.id, ...r.item });
+    });
+  }
+  const saved = {};
+  if (Object.keys(measures).length) saved.measures = measures;
+  if (Object.keys(notes).length) saved.measureNotes = notes;
+  if (customMeasures.length) saved.customMeasures = customMeasures;
+  return { errors, saved };
+}
+
+// بخش‌های اندازه‌ی یک سفارش یا مشتری را از روی خروجی اعتبارسنجی جایگزین یا پاک می‌کند
+function applyMeasureSaved(target, saved) {
+  ["measures", "measureNotes", "customMeasures"].forEach((k) => {
+    if (saved[k] !== undefined) target[k] = saved[k];
+    else delete target[k];
+  });
+}
+
+// فهرست نمایشی اندازه‌ها برای کارت سفارش و پنل مشتری
+function measuresDlHtml(src, emptyText) {
+  const rows = OrderMeasures.presentAll(src);
+  if (!rows.length) return `<p class="od-muted">${esc(emptyText)}</p>`;
+  return `<dl class="od-measures">${rows.map((r) => `<div><dt>${esc(r.label)}${r.note ? `<small class="m-note-text">${esc(r.note)}</small>` : ""}</dt><dd>${r.value === null ? "—" : toFaDigits(String(r.value))}${r.custom ? " " + esc(r.unitLabel) : ""}</dd></div>`).join("")}</dl>`;
+}
+
+// کلیک‌های افزودن و حذف اندازه‌ی سفارشی؛ مقدارهای واردشده حفظ می‌شوند
+function onMeasureEditorClick(e) {
+  const container = e.currentTarget;
+  const add = e.target.closest("[data-m-add]");
+  const rm = e.target.closest("[data-m-remove]");
+  if (!add && !rm) return;
+  const raw = readMeasureEditorRaw(container);
+  if (add) raw.custom.push({ id: Sync.uuid(), name: "", value: "", unit: OrderMeasures.DEFAULT_UNIT, note: "" });
+  if (rm) raw.custom = raw.custom.filter((c) => c.id !== rm.dataset.mRemove);
+  renderMeasureEditor(container, raw, container.dataset.serverOnly === "1");
+  if (container.id === "orderMeasureInputs") updateOrderMeasureSummary();
+}
+
+// فرم سفارش جدید از صفر: نام، اندازه‌ها و پیشنهاد مشتری پاک می‌شوند
+function resetOrderFormForNew() {
+  $("#orderForm").reset();
+  clearOrderFieldErrors();
+  $("#orderCustomerInfo").hidden = true;
+  pickedCustomerId = null;
+  orderMeasuresOpen = false;
+  renderMeasureEditor($("#orderMeasureInputs"), emptyMeasureRaw(), REMOTE);
+}
+
+/* ---------- انتخاب مشتری موجود در فرم سفارش (حالت محلی) ---------- */
+
+let pickedCustomerId = null; // برای اینکه اندازه‌های پروفایل فقط وقتی انتخاب عوض می‌شود پر شوند
+
+// پیشنهاد نام مشتری‌های زنده در فهرست فرم سفارش
+function refreshCustomerOptions() {
+  pickedCustomerId = null;
+  const dl = $("#orderCustomerOptions");
+  if (!dl) return;
+  if (REMOTE) { dl.innerHTML = ""; return; }
+  dl.innerHTML = liveCustomers().map((c) => `<option value="${esc(c.name)}"></option>`).join("");
+}
+
+// هر وقت نام وارد‌شده با یک مشتری زنده یکی باشد، او انتخاب می‌شود (با تطبیق ی/ي، ک/ك و فاصله)
+function syncCustomerPick() {
+  if (REMOTE) return;
+  const form = $("#orderForm");
+  const info = $("#orderCustomerInfo");
+  const typed = form.elements.customer.value;
+  const hits = CustomerMatch.liveByName(state.customers, typed);
+  if (hits.length > 1) {
+    form.elements.customerId.value = "";
+    info.textContent = "چند مشتری با این نام وجود دارد؛ پیش از ثبت سفارش آن‌ها را بررسی کنید.";
+    info.hidden = false;
+    pickedCustomerId = null;
+    return;
+  }
+  const c = hits[0] || null;
+  form.elements.customerId.value = c ? c.id : "";
+  if (!c) {
+    info.hidden = true;
+    info.textContent = "";
+    pickedCustomerId = null;
+    return;
+  }
+  const count = state.orders.filter((o) => !o.deletedAt && o.customerId === c.id).length;
+  let text = `مشتری موجود: ${c.name}`;
+  if (c.phone) text += ` · ☎ ${toFaDigits(c.phone)}`;
+  text += ` · ${toFaDigits(String(count))} سفارش قبلی`;
+  if (pickedCustomerId !== c.id) {
+    pickedCustomerId = c.id;
+    if (applyProfileToOrderForm(c)) text += ". اندازه‌ها از پروفایل او پر شد؛ می‌توانید تغییر دهید. پروفایل خودش تغییر نمی‌کند.";
+  }
+  info.textContent = text;
+  info.hidden = false;
+}
+
+// پر کردن اندازه‌های فرم سفارش جدید از پروفایل مشتری؛ فقط وقتی فیلدها خالی‌اند و نوع دوخت است
+function applyProfileToOrderForm(c) {
+  if (orderFormEditUid || !OrderMeasures.hasData(c)) return false;
+  const f = $("#orderForm");
+  if (f.elements.type.value !== "sewing") return false;
+  const container = $("#orderMeasureInputs");
+  if (!isEmptyMeasureRaw(readMeasureEditorRaw(container))) return false;
+  renderMeasureEditor(container, measureRawFrom(c, { copyIds: true }), REMOTE);
+  updateOrderMeasureSummary();
+  return true;
 }
 
 // حالت فرم: ثبت جدید (null) یا ویرایش یک سفارش محلی. وضعیت و عکس‌ها در ویرایش دیده نمی‌شوند
@@ -2279,10 +2544,8 @@ function openOrderEdit(o) {
   f.elements.due.value = o.due && o.due !== "تعیین نشده" ? o.due : "";
   f.elements.price.value = o.price ?? "";
   if (REMOTE) f.elements.status.value = o.status; // در ویرایش دیده نمی‌شود؛ فقط برای سازگاری با فرم
-  OrderMeasures.FIELDS.forEach((fd) => {
-    const v = o.measures && o.measures[fd.key];
-    f.elements[fd.input].value = typeof v === "number" ? toFaDigits(String(v)) : "";
-  });
+  renderMeasureEditor($("#orderMeasureInputs"), measureRawFrom(o), REMOTE);
+  orderMeasuresOpen = false;
   openModal("order");
 }
 
@@ -2333,11 +2596,10 @@ async function saveOrderForm(e) {
       if (price !== null && deposit > price) errors.deposit = "بیعانه نمی‌تواند از مبلغ کل بیشتر باشد.";
     }
   }
-  let measures = {};
+  let measureData = { errors: {}, saved: {} };
   if (type === "sewing" && (!REMOTE || orderFormEditUid)) {
-    const parsed = OrderMeasures.fromInputs((name) => d.get(name));
-    Object.assign(errors, parsed.errors);
-    measures = parsed.values;
+    measureData = validateMeasureRaw(readMeasureEditorRaw($("#orderMeasureInputs")), REMOTE);
+    Object.assign(errors, measureData.errors);
   }
   const errorNames = Object.keys(errors);
   if (errorNames.length) {
@@ -2347,7 +2609,7 @@ async function saveOrderForm(e) {
   }
   if (!REMOTE && migrationBlocked()) return refuseMigration();
 
-  if (REMOTE && orderFormEditUid) return saveRemoteOrderEdit({ description, type, price, dueIso, measures });
+  if (REMOTE && orderFormEditUid) return saveRemoteOrderEdit({ description, type, price, dueIso, measures: measureData.saved.measures || {} });
 
   if (REMOTE) {
     const ok = await run(async () => {
@@ -2367,7 +2629,7 @@ async function saveOrderForm(e) {
     return;
   }
 
-  if (orderFormEditUid) return saveOrderEdit({ customerName, description, type, price, dueIso, measures });
+  if (orderFormEditUid) return saveOrderEdit({ customerName, description, type, price, dueIso, measureSaved: measureData.saved });
 
   // تاریخ تحویل محلی باید تاریخ شمسی معتبر باشد؛ خالی یعنی «تعیین نشده»
   const dueText = dueIso ? toFaDigits(Jalali.isoToJalaliString(dueIso)) : "تعیین نشده";
@@ -2390,7 +2652,7 @@ async function saveOrderForm(e) {
     price,
     history: [OrderHistory.createdEntry(new Date().toISOString())],
   };
-  if (type === "sewing" && OrderMeasures.hasAny(measures)) order.measures = measures;
+  if (type === "sewing") applyMeasureSaved(order, measureData.saved);
   if (deposit > 0) order.payments = [OrderPayments.makePayment(order, { amount: deposit, date: todayJalaliText(), note: "بیعانه" })];
   // بدون عکس و بدون بخش عکس (اسکریپت‌ها نیامده‌اند): رفتار قبلی؛ در غیر این صورت بررسی عکس باقی‌مانده هم انجام می‌شود
   if (orderPhotoDrafts.length === 0 && !orderPhotosEnabled()) {
@@ -2407,7 +2669,7 @@ async function saveOrderForm(e) {
 
 // ویرایش سفارش محلی: id و orderUid ثابت‌اند؛ وضعیت، عکس‌ها و تاریخ ثبت دست‌نخورده می‌مانند.
 // اگر ذخیره ناموفق باشد، سفارش و مشتری تازه‌ساخته‌شده به حالت قبل برمی‌گردند و فرم باز می‌ماند.
-async function saveOrderEdit({ customerName, description, type, price, dueIso, measures }) {
+async function saveOrderEdit({ customerName, description, type, price, dueIso, measureSaved }) {
   const order = orderByUid(orderFormEditUid);
   if (!order || order.deletedAt) {
     toast("این سفارش پیدا نشد یا حذف شده است.");
@@ -2435,8 +2697,8 @@ async function saveOrderEdit({ customerName, description, type, price, dueIso, m
   order.due = dueIso ? toFaDigits(Jalali.isoToJalaliString(dueIso)) : "تعیین نشده";
   order.price = price;
   if (type === "sewing") {
-    if (OrderMeasures.hasAny(measures)) order.measures = measures;
-    else delete order.measures; // همه‌ی اندازه‌ها در فرم خالی شده‌اند؛ این نتیجه‌ی تصمیم صریح کاربر است
+    // همه‌ی اندازه‌ها در فرم خالی شده‌اند؛ این نتیجه‌ی تصمیم صریح کاربر است
+    applyMeasureSaved(order, measureSaved);
   } // تعمیر: اندازه‌های ذخیره‌شده دست‌نخورده می‌مانند
   // فقط مقدارهای واقعاً عوض‌شده ثبت می‌شوند؛ اگر ذخیره ناموفق باشد، فهرست قبلی با snapshot برمی‌گردد
   const changes = OrderHistory.diff(before, order, new Date().toISOString());
@@ -2856,8 +3118,8 @@ async function saveRemoteOrderEdit({ description, type, price, dueIso, measures 
   const body = { description, type, price, due_on: dueIso, version: o.version };
   if (type === "sewing") {
     body.measures = {};
-    for (const f of OrderMeasures.FIELDS) {
-      body.measures[f.key] = typeof measures[f.key] === "number" ? measures[f.key] : null;
+    for (const key of OrderMeasures.SERVER_KEYS) {
+      body.measures[key] = typeof measures[key] === "number" ? measures[key] : null;
     }
   }
   if (await runDirect(() => Api.patchOrder(o.uuid, body), "اطلاعات سفارش ذخیره شد.")) closeModal();
@@ -3404,6 +3666,59 @@ async function recoverPhotosOnBoot() {
 // شناسه و پیوند سفارش‌ها ثابت می‌ماند؛ فقط نام تغییر می‌کند. اگر ذخیره ناموفق باشد، تغییرات برگردانده می‌شوند.
 let renameCustomerId = null;
 
+/* ---------- اندازه‌های پروفایل مشتری (حالت محلی) ---------- */
+
+let measuresCustomerId = null;
+
+function setMeasuresFormError(name, msg) {
+  const el = $(`#customerMeasuresForm [data-err-for="${name}"]`);
+  if (el) el.textContent = msg || "";
+}
+
+function clearMeasuresFormErrors() {
+  $$("#customerMeasuresForm [data-err-for]").forEach((el) => { el.textContent = ""; });
+}
+
+function openCustomerMeasures(id) {
+  if (REMOTE) return;
+  if (migrationBlocked()) return refuseMigration();
+  const c = state.customers.find((x) => x.id === id);
+  if (!c || c.deletedAt) { toast("این مشتری قابل ویرایش نیست."); return; }
+  measuresCustomerId = id;
+  $("#customerMeasuresForm").reset();
+  renderMeasureEditor($("#customerMeasureEditor"), measureRawFrom(c), false);
+  $("#customerMeasuresTitle").textContent = `اندازه‌های «${c.name}»`;
+  clearMeasuresFormErrors();
+  openModal("measures");
+}
+
+async function submitCustomerMeasures(e) {
+  e.preventDefault();
+  if (REMOTE) return;
+  if (migrationBlocked()) return refuseMigration();
+  const c = state.customers.find((x) => x.id === measuresCustomerId);
+  if (!c || c.deletedAt) { toast("این مشتری قابل ویرایش نیست."); closeModal(); return; }
+  clearMeasuresFormErrors();
+  const v = validateMeasureRaw(readMeasureEditorRaw($("#customerMeasureEditor")), false);
+  const errorNames = Object.keys(v.errors);
+  if (errorNames.length) {
+    errorNames.forEach((name) => setMeasuresFormError(name, v.errors[name]));
+    e.target.elements[errorNames[0]].focus();
+    return;
+  }
+  const r = CustomerLink.setCustomerMeasures(state, c.id, v.saved);
+  if (!r.ok) { toast(r.reason); return; }
+  if (!(await persist())) {
+    // ذخیره نشد: پروفایل به حالت قبل برمی‌گردد و فرم باز می‌ماند
+    CustomerLink.restoreCustomerMeasures(c, r.prev);
+    toast("اندازه‌ها ذخیره نشد؛ دوباره تلاش کنید.");
+    return;
+  }
+  closeModal();
+  refreshCustomerDetail();
+  toast("اندازه‌های مشتری ذخیره شد. اندازه‌های سفارش‌های قبلی تغییر نمی‌کنند.");
+}
+
 function setRenameError(msg) {
   const el = $('#renameCustomerForm [data-err-for="name"]');
   if (el) el.textContent = msg;
@@ -3448,7 +3763,7 @@ async function submitRenameCustomer(e) {
 async function submitCustomer(e) {
   e.preventDefault();
   const d = new FormData(e.target);
-  const name = String(d.get("name")).trim();
+  const name = REMOTE ? String(d.get("name")).trim() : CustomerMatch.clean(d.get("name")); // حالت سرور بدون تغییر
   const phone = String(d.get("phone")).trim();
   const note = String(d.get("note") || "").trim();
   if (!name) { toast("نام مشتری را وارد کنید."); return; }
@@ -3462,7 +3777,7 @@ async function submitCustomer(e) {
   if (migrationBlocked()) return refuseMigration();
   // حالت محلی: نام تکراری (حتی حذف‌شده) ثبت نمی‌شود تا سفارش‌های
   // مشتری حذف‌شده به مشتری فعال تازه وصل نشوند.
-  const same = state.customers.find((c) => c.name === name);
+  const same = CustomerMatch.sameName(state.customers, name)[0];
   if (same) {
     toast(same.deletedAt
       ? "یک مشتری حذف‌شده با همین نام وجود دارد؛ آن را از بخش «حذف‌شده‌ها» بازگردانید."
@@ -3832,7 +4147,7 @@ function bindEvents() {
 
   $("#customerSearch").addEventListener("input", renderCustomers);
 
-  $("#addOrderBtn").addEventListener("click", () => openModal("order"));
+  $("#addOrderBtn").addEventListener("click", () => { resetOrderFormForNew(); openModal("order"); });
   $("#addCustomerBtn").addEventListener("click", () => openModal("customer"));
   $("#addStaffBtn").addEventListener("click", () => openStaffForm(null));
   $("#reportsContent").addEventListener("change", onFinanceControl);
@@ -3866,6 +4181,13 @@ function bindEvents() {
   });
 
   $("#orderForm").addEventListener("submit", submitOrder);
+  $("#orderForm").elements.customer.addEventListener("input", syncCustomerPick);
+  $("#orderMeasureInputs").addEventListener("click", onMeasureEditorClick);
+  $("#orderMeasureInputs").addEventListener("input", updateOrderMeasureSummary);
+  $("#orderMeasureOpen").addEventListener("click", toggleOrderMeasurePanel);
+  $("#customerMeasureEditor").addEventListener("click", onMeasureEditorClick);
+  $("#customerMeasuresForm").addEventListener("submit", submitCustomerMeasures);
+  $("#customerMeasuresForm").addEventListener("input", (e) => { if (e.target.name) setMeasuresFormError(e.target.name, ""); });
   $("#orderForm [name=type]").addEventListener("change", syncOrderTypeHint);
   $("#orderForm").addEventListener("input", (e) => {
     if (e.target.name) setOrderFieldError(e.target.name, "");
@@ -3879,6 +4201,8 @@ function bindEvents() {
   $("#customerDetail").addEventListener("click", (e) => {
     const rn = e.target.closest("[data-rename-customer]");
     if (rn) return openRenameCustomer(rn.dataset.renameCustomer);
+    const em = e.target.closest("[data-edit-measures]");
+    if (em) return openCustomerMeasures(em.dataset.editMeasures);
     const b = e.target.closest("[data-cust-order]");
     if (b) openOrderDetail(b.dataset.custOrder);
   });
