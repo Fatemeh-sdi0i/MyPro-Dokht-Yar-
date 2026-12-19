@@ -383,78 +383,154 @@ tr.urg-today td:first-child,tr.urg-near td:first-child{box-shadow:inset 3px 0 0 
   #receiptArea .rc-payment-amount{font-size:20pt}
 }
 
-/* ---------- تقویم کاری ---------- */
-.cal-heading{align-items:center}
-.cal-nav{display:flex;gap:8px;align-items:center}
-.cal-nav .round-btn{width:36px;height:36px}
-.cal-range{margin:-8px 0 14px;color:#6f5a4a;font-weight:600;font-size:14px}
-.cal-toolbar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:14px}
-.cal-toolbar .chips{gap:6px}
-.cal-late{margin-bottom:16px;border:1px solid #e9c3b5;background:linear-gradient(145deg,#fff5f1,#f7e3da)}
-.cal-late .panel-heading h2{color:#9a3f2a}
-.cal-late-list{display:grid;gap:8px;margin-top:12px}
-.cal-layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
-.cal-board{min-width:0;padding:14px}
-.cal-day{min-width:0;position:sticky;top:12px}
-.cal-week-head,.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
-.cal-week-head span{text-align:center;font-size:11px;color:#8a7767;font-weight:700;padding:4px 0}
-.cal-cell{position:relative;min-height:66px;border:1px solid #eadbd2;background:#fff8f3;border-radius:14px;padding:6px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;cursor:pointer;font:inherit;color:var(--ink,#202238);text-align:right;min-width:0}
-.cal-cell:hover{border-color:#c7a47d}
-.cal-cell.out{opacity:.45}
-.cal-cell.today{box-shadow:inset 0 0 0 2px #c7a47d;background:#fff}
-.cal-cell.today .cal-num{background:#101b38;color:#fff;border-radius:50%;min-width:24px;text-align:center}
-.cal-cell.selected{background:#101b38;color:#fff;border-color:#101b38}
-.cal-cell.selected .cal-dots i{background:#e9d2b8}
-.cal-cell.selected .cal-count{background:#c7a47d;color:#101b38}
-.cal-cell.busy{background:#f6eadb}
-.cal-cell.late:not(.selected){border-color:#d99a86}
-.cal-num{font-weight:700;font-size:13px;padding:0 4px}
-.cal-count{font-size:10px;font-weight:700;background:#101b38;color:#fff;border-radius:10px;padding:1px 7px;align-self:flex-end}
-.cal-dots{display:flex;gap:3px;margin-top:auto;padding:0 2px}
-.cal-dots i{width:6px;height:6px;border-radius:50%;background:#c7a47d;display:inline-block}
+/* ---------- تقویم کاری (طراحی دوم) ---------- */
+.cal-heading{align-items:flex-end;gap:12px;flex-wrap:wrap}
+.cal-heading h1{font-size:28px}
+.cal-nav{display:flex;gap:6px;align-items:center;background:#fff8f3;border:1px solid #eadbd2;border-radius:30px;padding:4px}
+.cal-nav .chip{border:0;background:transparent;padding:7px 12px;min-width:36px}
+.cal-nav [data-cal="today"]{background:#101b38;color:#fff;border-radius:24px}
+.cal-range{margin:0 0 14px;font-size:15px;font-weight:700;color:#101b38}
+.cal-toolbar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.cal-toolbar .seg{display:inline-flex;background:#f3e6dc;border-radius:24px;padding:3px;gap:2px}
+.cal-toolbar .seg-btn{border:0;background:transparent;color:#5a4d57;font:600 12px Vazirmatn;padding:7px 14px;border-radius:20px;cursor:pointer;white-space:nowrap}
+.cal-toolbar .seg-btn.selected{background:#101b38;color:#fff;box-shadow:0 3px 8px #101b3833}
+.cal-filters{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.cal-filter{display:flex;align-items:center;gap:6px}
+.cal-filter-label{font-size:11px;color:#8a7767;font-weight:600}
+.cal-filter .seg{display:inline-flex;background:#fff8f3;border:1px solid #eadbd2;border-radius:24px;padding:2px;gap:2px}
+.cal-filter .seg-btn{border:0;background:transparent;color:#5a4d57;font:600 11px Vazirmatn;padding:5px 11px;border-radius:18px;cursor:pointer;white-space:nowrap}
+.cal-filter .seg-btn.selected{background:#c7a47d;color:#101b38}
+
+/* هشدار دیرکرد: نواری باریک بالای تقویم */
+.cal-late{margin-bottom:14px;padding:12px 14px;border:1px solid #efcbbd;background:#fdf3ee;border-radius:18px;box-shadow:none}
+.cal-late[hidden]{display:none}
+.cal-late-title{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:800;color:#9a3f2a}
+.cal-late-title i{width:8px;height:8px;border-radius:50%;background:#9a3f2a;box-shadow:0 0 0 4px #9a3f2a22}
+.cal-late-chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 2px;margin:0 -2px;scrollbar-width:thin}
+.cal-chip{display:inline-flex;align-items:baseline;gap:6px;border:1px solid #e6c2b3;background:#fff;border-radius:22px;padding:6px 12px;font:inherit;color:#202238;cursor:pointer;white-space:nowrap;flex:0 0 auto}
+.cal-chip b{font-size:12px}
+.cal-chip small{font-size:10px;color:#9a3f2a;font-weight:700}
+.cal-chip:hover{border-color:#c7a47d}
+.cal-late-more{align-self:center;font-size:12px;color:#9a3f2a;font-weight:700;white-space:nowrap}
+
+.cal-layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:18px;align-items:start}
+.cal-board{min-width:0;padding:16px}
+.cal-day{min-width:0;position:sticky;top:14px;padding:18px}
+
+/* شبکه‌ی ماه */
+.cal-grid-head,.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.cal-grid-head{margin-bottom:6px}
+.cal-grid-head span{text-align:center;font-size:11px;font-weight:700;color:#8a7767;padding:2px 0 6px}
+.cal-cell{position:relative;min-width:0;min-height:98px;border:1px solid #eadbd2;background:#fffaf6;border-radius:14px;padding:7px 7px 6px;display:flex;flex-direction:column;gap:4px;cursor:pointer;font:inherit;color:#202238;text-align:right;overflow:hidden;transition:border-color .15s,box-shadow .15s,background .15s}
+.cal-cell:hover{border-color:#c7a47d;box-shadow:0 4px 12px #101b3812}
+.cal-cell:focus-visible,.cal-wday-head:focus-visible,.cal-row:focus-visible,.cal-mini:focus-visible,.cal-chip:focus-visible{outline:2px solid #c7a47d;outline-offset:2px}
+.cal-cell.out{background:transparent;border-color:transparent;opacity:.45}
+.cal-cell.busy{background:#f7eee3}
+.cal-cell-top{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.cal-num{font-size:13px;font-weight:800;min-width:26px;height:26px;display:inline-grid;place-items:center;border-radius:50%}
+.cal-cell.today .cal-num{background:#c7a47d;color:#101b38;box-shadow:0 0 0 3px #c7a47d33}
+.cal-count{font-size:10px;font-weight:800;background:#101b38;color:#fff;border-radius:10px;padding:1px 7px;min-width:20px;text-align:center}
+.cal-cell.busy .cal-count{background:#c7a47d;color:#101b38}
+.cal-cell.selected{background:#fff;border:2px solid #101b38;padding:6px 6px 5px;box-shadow:0 6px 16px #101b3822}
+.cal-bars{display:flex;flex-direction:column;gap:3px;min-width:0}
+.cal-bar{display:block;font-size:10.5px;line-height:1.5;padding:1px 6px;border-radius:6px;background:#f1e4d8;color:#101b38;border-right:3px solid #c7a47d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.cal-bar.late{background:#fbeae3;color:#9a3f2a;border-right-color:#9a3f2a}
+.cal-bar.done{background:#eef4ec;color:#4b6b45;border-right-color:#8fae86;opacity:.85}
+.cal-more{font-size:10px;font-weight:700;color:#7d6f66;padding-right:4px}
+.cal-dots{display:none}
+.cal-dots i{width:7px;height:7px;border-radius:50%;background:#c7a47d;display:inline-block}
 .cal-dots i.late{background:#9a3f2a}
-.cal-dots i.done{background:#7fa074}
-.cal-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:start}
-.cal-wday{background:#fff8f3;border:1px solid #eadbd2;border-radius:14px;padding:6px;min-width:0;display:grid;gap:6px;align-content:start}
-.cal-wday.today{box-shadow:inset 0 0 0 2px #c7a47d}
-.cal-wday.selected{border-color:#101b38}
-.cal-wday-head{border:0;background:transparent;font:inherit;color:inherit;display:grid;gap:2px;justify-items:center;cursor:pointer;padding:4px 0;border-bottom:1px solid #eadbd2}
-.cal-wday-head span{font-size:10px;color:#8a7767}
-.cal-wday-head b{font-size:16px}
-.cal-empty{font-size:11px;text-align:center;margin:4px 0}
-.cal-more{justify-self:center;font-size:10px;padding:4px 9px}
-.cal-item{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center;width:100%;border:1px solid #eadbd2;background:#fff;border-radius:12px;padding:8px 9px;font:inherit;color:var(--ink,#202238);text-align:right;cursor:pointer;min-width:0}
-.cal-item:hover{border-color:#c7a47d}
-.cal-item-type{font-size:14px;color:#b08c6e}
-.cal-item-main{display:grid;min-width:0}
-.cal-item-main b{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cal-item-main small{font-size:10px;color:#7d6f66;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cal-item .status{grid-column:2;justify-self:start;font-size:9px;padding:3px 8px}
-.cal-item .urg{grid-column:2;justify-self:start;font-size:10px;border-radius:10px;padding:2px 8px}
-.cal-item.late{border-color:#d99a86;background:#fff4ef}
-.cal-item.late .cal-item-type{color:#9a3f2a}
-.cal-item.done{opacity:.72;background:#f3f7f1;border-style:dashed;border-color:#b9cdb2}
-.cal-item.done b{text-decoration:line-through;text-decoration-color:#7fa074}
-.urg-ok,.urg-done{display:none}
-.cal-day .cal-day-head{border-bottom:1px solid #eadbd2;padding-bottom:12px;margin-bottom:12px}
-.cal-day h2{margin:0;font-size:18px}
-.cal-count-big{display:inline-block;margin-top:6px;font-size:12px;color:#6f5a4a;font-weight:600}
-.cal-day-list{display:grid;gap:8px}
-.cal-day-list .cal-item{grid-template-columns:auto 1fr auto}
-.cal-day-list .cal-item .status{grid-column:auto;justify-self:end}
-.cal-day-list .cal-item .urg{grid-column:auto;justify-self:end}
+.cal-dots i.done{background:#8fae86}
+
+/* نمای هفته (دسکتاپ): ستون‌ها با کارت‌های کوچک */
+.cal-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:stretch}
+.cal-wday{background:#fffaf6;border:1px solid #eadbd2;border-radius:14px;min-width:0;display:flex;flex-direction:column;min-height:300px;overflow:hidden}
+.cal-wday.today{border-color:#c7a47d;box-shadow:inset 0 0 0 1px #c7a47d}
+.cal-wday.selected{border-color:#101b38;box-shadow:inset 0 0 0 1px #101b38}
+.cal-wday-head{border:0;background:#f7ece3;font:inherit;color:#202238;display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 4px;cursor:pointer;position:relative}
+.cal-wday.selected .cal-wday-head{background:#101b38;color:#fff}
+.cal-wday-name{font-size:10.5px;color:#8a7767}
+.cal-wday.selected .cal-wday-name{color:#e5c5a7}
+.cal-wday-num{font-size:18px}
+.cal-wday-head .cal-count{margin-top:3px}
+.cal-wday-items{display:flex;flex-direction:column;gap:5px;padding:7px;min-width:0}
+.cal-mini{display:flex;align-items:center;gap:6px;width:100%;min-width:0;border:1px solid #eadbd2;background:#fff;border-radius:10px;padding:6px 7px;font:inherit;font-size:11px;color:#202238;text-align:right;cursor:pointer}
+.cal-mini span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.cal-mini i{width:7px;height:7px;border-radius:50%;background:#c7a47d;flex:0 0 auto}
+.cal-mini.late{border-color:#e6b8a7;background:#fff6f2}
+.cal-mini.late i{background:#9a3f2a}
+.cal-mini.done{background:#f5f8f3;border-style:dashed;border-color:#b9cdb2;color:#5a6b55}
+.cal-mini.done i{background:#8fae86}
+.cal-mini.done span{text-decoration:line-through;text-decoration-color:#8fae86}
+.cal-more-btn{border:0;background:transparent;color:#8a7767;font:600 11px Vazirmatn;cursor:pointer;padding:4px}
+.cal-more-btn:hover{color:#101b38}
+
+/* پنل روز انتخاب‌شده */
+.cal-day-head{padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid #eadbd2}
+.cal-day h2{margin:2px 0 10px;font-size:21px}
+.cal-day .eyebrow{margin:0;font-size:12px;color:#8a7767}
+.cal-summary{display:flex;flex-wrap:wrap;gap:6px}
+.cal-summary span{font-size:11px;background:#f3e6dc;color:#4d4650;border-radius:14px;padding:4px 10px}
+.cal-summary span b{font-size:12px}
+.cal-summary span.warn{background:#fbeae3;color:#9a3f2a}
+.cal-summary span.ok{background:#eaf2e6;color:#4b6b45}
+.cal-day-list{display:flex;flex-direction:column;gap:8px}
+.cal-row{display:grid;grid-template-columns:4px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;border:1px solid #eadbd2;background:#fff;border-radius:14px;padding:10px 12px 10px 10px;font:inherit;color:#202238;text-align:right;cursor:pointer;position:relative;overflow:hidden}
+.cal-row:hover{border-color:#c7a47d;box-shadow:0 4px 12px #101b3812}
+.cal-row-rail{align-self:stretch;border-radius:4px;background:#c7a47d}
+.cal-row.late .cal-row-rail{background:#9a3f2a}
+.cal-row.done .cal-row-rail{background:#8fae86}
+.cal-row.late{background:#fffaf8;border-color:#efcbbd}
+.cal-row.done{background:#fbfcfa;opacity:.8}
+.cal-row-body{display:flex;flex-direction:column;gap:2px;min-width:0}
+.cal-row-body b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cal-row-body small{font-size:11px;color:#7d6f66;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cal-type{color:#9a7b60;margin-left:4px}
+.cal-row.done .cal-row-body b{text-decoration:line-through;text-decoration-color:#8fae86}
+.cal-row-side{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.cal-row-side .status{font-size:10px;padding:3px 9px;white-space:nowrap}
+.cal-row-side .urg{font-size:10px;border-radius:10px;padding:2px 8px;white-space:nowrap}
+.cal-empty-day{font-size:13px;color:#8a7767;background:#fff8f3;border:1px dashed #e0cbbd;border-radius:14px;padding:16px;text-align:center;margin:0}
+.cal-day .muted{font-size:13px}
+
+@media(max-width:1100px){.cal-layout{grid-template-columns:minmax(0,1fr) 290px}}
+
+/* موبایل: تقویم جمع‌وجور، نوار هفته و فهرست روز انتخابی */
 @media(max-width:760px){
-  .cal-heading{flex-wrap:wrap;gap:10px}
-  .cal-toolbar{gap:8px}
-  .cal-layout{grid-template-columns:1fr}
-  .cal-day{position:static}
-  .cal-board{padding:10px}
-  .cal-cell{min-height:50px;padding:4px}
-  .cal-cell .cal-count{font-size:9px;padding:0 5px}
-  .cal-week{grid-template-columns:1fr;gap:8px}
-  .cal-wday{grid-template-columns:1fr}
-  .cal-wday-head{grid-auto-flow:column;justify-content:space-between;justify-items:start;align-items:center;padding:2px 2px 6px}
-  .cal-wday-head b{font-size:14px}
-  .cal-day-list .cal-item{grid-template-columns:auto 1fr}
-  .cal-day-list .cal-item .status,.cal-day-list .cal-item .urg{grid-column:2;justify-self:start}
+  .cal-heading{align-items:stretch}
+  .cal-heading h1{font-size:23px}
+  .cal-nav{align-self:stretch;justify-content:space-between}
+  .cal-toolbar{flex-direction:column;align-items:stretch;gap:8px;margin-bottom:10px}
+  .cal-toolbar .seg{display:flex}
+  .cal-toolbar .seg-btn{flex:1;text-align:center;padding:8px 6px}
+  .cal-filters{display:grid;grid-template-columns:1fr;gap:6px}
+  .cal-filter{gap:8px}
+  .cal-filter-label{width:40px;flex:0 0 auto}
+  .cal-filter .seg{flex:1;display:flex}
+  .cal-filter .seg-btn{flex:1;text-align:center;padding:6px 4px;font-size:11px}
+  .cal-late{padding:10px 12px;margin-bottom:10px}
+  .cal-layout{grid-template-columns:1fr;gap:12px}
+  .cal-day{position:static;padding:14px}
+  .cal-board{padding:8px}
+  .cal-grid-head{gap:3px}
+  .cal-grid{gap:3px}
+  .cal-grid-head span{font-size:10px;padding:0 0 4px}
+  .cal-cell{min-height:50px;padding:4px 3px;align-items:center;border-radius:10px;gap:2px}
+  .cal-cell-top{justify-content:center;flex-direction:column;gap:1px}
+  .cal-num{min-width:0;height:auto;font-size:12px;width:auto;border-radius:0}
+  .cal-cell.today .cal-num{background:transparent;color:#101b38;box-shadow:none;text-decoration:underline;text-decoration-color:#c7a47d;text-decoration-thickness:3px;text-underline-offset:3px}
+  .cal-count{font-size:9px;padding:0 5px;min-width:0}
+  .cal-bars{display:none}
+  .cal-dots{display:flex;gap:2px;justify-content:center;flex-wrap:wrap}
+  .cal-dots i{width:5px;height:5px}
+  .cal-cell.selected{padding:3px 2px}
+  .cal-wday-items{display:none}
+  .cal-week{gap:4px}
+  .cal-wday{min-height:0;border-radius:12px}
+  .cal-wday-head{padding:6px 2px;border-radius:12px}
+  .cal-wday-name{font-size:9.5px}
+  .cal-wday-num{font-size:15px}
+  .cal-wday-head .cal-count{position:static;margin-top:2px;font-size:9px;padding:0 5px}
+  .cal-row{padding:9px 10px 9px 8px;grid-template-columns:3px minmax(0,1fr) auto}
+  .cal-row-side .urg{display:none}
 }
