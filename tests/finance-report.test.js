@@ -144,3 +144,74 @@ test("بازه‌ی بدون رویداد همه‌ی جمع‌های بازه �
   assert.equal(r.wagesPaid, 0);
   assert.equal(r.netCash, 0);
 });
+
+// ---------- سری ماهانه، بدهکاران و مانده‌ی دستمزد (برای نمایش گزارش) ----------
+
+test("سری ماهانه: هر ماه همان ورودی و خروجی build را دارد و جمع ماه‌ها با جمع بازه‌ی سال برابر است", () => {
+  const data = {
+    orders: [
+      { id: "a", created: "۱۴۰۵/۰۱/۱۰", price: 1000, payments: [{ amount: 400, date: "۱۴۰۵/۰۱/۱۵" }] },
+      { id: "b", created: "۱۴۰۵/۰۳/۱۰", price: 500, payments: [{ amount: 500, date: "۱۴۰۵/۰۳/۲۰" }] },
+    ],
+    staff: [],
+    transactions: [
+      { id: 1, kind: "expense", amount: 200, occurred_on: "2026-04-28" },
+      { id: 2, kind: "income", amount: 300, occurred_on: "2026-05-27" },
+    ],
+  };
+  const series = FinanceReport.monthlySeries(data, 1405);
+  assert.equal(series.length, 12);
+  const jan = series[0];
+  assert.equal(jan.cashIn, 400);
+  assert.equal(jan.net, 400);
+  const yearIn = series.reduce((s, m) => s + m.cashIn, 0);
+  const yearOut = series.reduce((s, m) => s + m.cashOut, 0);
+  const whole = FinanceReport.build(data, FinanceReport.customRange("۱۴۰۵/۰۱/۰۱", "۱۴۰۵/۱۲/۲۹"));
+  assert.equal(yearIn, whole.cashIn);
+  assert.equal(yearOut, whole.cashOut);
+});
+
+test("سری ماهانه: داده‌ی خالی همه‌ی ماه‌ها صفر است", () => {
+  const series = FinanceReport.monthlySeries({ orders: [], staff: [], transactions: [] }, 1405);
+  assert.ok(series.every((m) => m.cashIn === 0 && m.cashOut === 0 && m.net === 0));
+});
+
+test("بدهکاران: جمع بدهی‌ها دقیقاً برابر owedNow در build است و حذف‌شده‌ها نیستند", () => {
+  const data = {
+    orders: [
+      { id: "a", customer: "مریم", customerId: "c1", status: "progress", created: "۱۴۰۵/۰۱/۱۰", price: 1000, payments: [{ amount: 300, date: "۱۴۰۵/۰۱/۱۰" }] },
+      { id: "b", customer: "مریم", customerId: "c1", status: "waiting", created: "۱۴۰۵/۰۲/۱۰", price: 500, payments: [] },
+      { id: "c", customer: "سارا", customerId: "c2", status: "delivered", created: "۱۴۰۵/۰۲/۱۰", price: 800, payments: [{ amount: 800, date: "۱۴۰۵/۰۲/۱۱" }] },
+      { id: "d", customer: "نگار", customerId: "c3", status: "cancelled", created: "۱۴۰۵/۰۳/۱۰", price: 200, payments: [] },
+      { id: "e", customer: "حذف", customerId: "c4", status: "waiting", created: "۱۴۰۵/۰۳/۱۰", price: 900, payments: [], deletedAt: "x" },
+    ],
+    staff: [],
+    transactions: [],
+  };
+  const list = FinanceReport.debtors(data);
+  const total = list.reduce((s, d) => s + d.owed, 0);
+  const whole = FinanceReport.build(data, FinanceReport.customRange("۱۴۰۵/۰۱/۰۱", "۱۴۰۵/۱۲/۲۹"));
+  assert.equal(total, whole.owedNow);
+  assert.deepEqual(list.map((d) => d.name), ["مریم", "نگار"]);
+  assert.equal(list[0].owed, 1200);
+  assert.equal(list[0].orders, 2);
+  assert.equal(list[1].cancelledOrders, 1, "سفارش لغوشده جدا شمرده می‌شود");
+});
+
+test("مانده‌ی دستمزد همکاران: جمع با wagesRemainingNow برابر است و پرداخت بیش از توافق منفی می‌شود", () => {
+  const data = {
+    orders: [
+      { id: "a", status: "progress", created: "۱۴۰۵/۰۱/۱۰", price: 1000, payments: [], assignments: [{ staffId: 1, wage: 300 }, { staffId: 2, wage: 100 }] },
+    ],
+    staff: [
+      { id: 1, name: "فاطمه", wagePayments: [{ amount: 100, date: "۱۴۰۵/۰۱/۲۰" }] },
+      { id: 2, name: "زهرا", wagePayments: [{ amount: 250, date: "۱۴۰۵/۰۱/۲۰" }] },
+    ],
+    transactions: [],
+  };
+  const rows = FinanceReport.staffBalances(data);
+  const whole = FinanceReport.build(data, FinanceReport.customRange("۱۴۰۵/۰۱/۰۱", "۱۴۰۵/۱۲/۲۹"));
+  assert.equal(rows.reduce((s, r) => s + r.remaining, 0), whole.wagesRemainingNow);
+  assert.equal(rows.find((r) => r.name === "فاطمه").remaining, 200);
+  assert.equal(rows.find((r) => r.name === "زهرا").remaining, -150);
+});

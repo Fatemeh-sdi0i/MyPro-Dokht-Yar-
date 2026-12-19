@@ -1930,10 +1930,27 @@ function finCurrentRange() {
   return FinanceReport.monthRange(finYear, finMonth);
 }
 
+function finChartYear(range) {
+  if (finMode === "custom") {
+    const y = parseInt(toEnDigits(finFrom).split("/")[0], 10);
+    if (Number.isInteger(y) && y >= 1300 && y <= 1500) return y;
+  }
+  return finYear;
+}
+
+function rptKpi(tone, label, value, sub) {
+  return `<article class="rpt-kpi ${tone}"><span>${esc(label)}</span><strong>${value}</strong><small>${sub}</small></article>`;
+}
+
+function rptLine(label, value, note, tone = "") {
+  const neg = value < 0;
+  return `<div class="rpt-line ${tone}"><div><b>${esc(label)}</b>${note ? `<small>${esc(note)}</small>` : ""}</div><span class="rpt-val">${neg ? "−" : ""}${formatMoney(Math.abs(value))}</span></div>`;
+}
+
 function financeSectionHtml() {
   finInitDefaults();
   const range = finCurrentRange();
-  const cur = state.settings.currency;
+  const cur = esc(state.settings.currency);
   const monthOpts = FinanceReport.MONTHS
     .map((name, i) => `<option value="${i + 1}" ${i + 1 === finMonth ? "selected" : ""}>${name}</option>`).join("");
   const modeCustom = finMode === "custom";
@@ -1953,49 +1970,115 @@ function financeSectionHtml() {
     </form>
     <p class="field-err" id="frError">${range.error ? esc(range.error) : ""}</p>`;
 
-  if (range.error) {
-    return `<section class="panel fin-report"><h2 class="panel-title">گزارش مالی و عملکرد خیاطی</h2>${controls}</section>`;
-  }
-  const r = FinanceReport.build(state, range);
-  const period = `${range.label}`;
-  const metrics = `
-    <div class="customer-stats fin-stats">
-      <article class="stat-card navy"><label>سفارش‌های ثبت‌شده در بازه</label><strong>${toFaDigits(r.orderCount)}</strong><small>${formatMoney(r.orderTotal)} ${esc(cur)}</small></article>
-      <article class="stat-card cream"><label>پرداخت واقعی مشتری‌ها</label><strong class="small-num">${formatMoney(r.paymentsIn)}</strong><small>${toFaDigits(r.paymentCount)} پرداخت معتبر</small></article>
-      <article class="stat-card cream"><label>مانده‌ی بدهی مشتری‌ها (تا امروز)</label><strong class="small-num">${formatMoney(r.owedNow)}</strong><small>${toFaDigits(r.owingCustomers)} سفارش بدهکار</small></article>
-      <article class="stat-card navy"><label>دستمزد توافق‌شده (سفارش‌های بازه)</label><strong class="small-num">${formatMoney(r.agreedWages)}</strong><small>${toFaDigits(r.unsetWages)} تخصیص بدون دستمزد</small></article>
-      <article class="stat-card cream"><label>دستمزد پرداخت‌شده در بازه</label><strong class="small-num">${formatMoney(r.wagesPaid)}</strong><small>${toFaDigits(r.wagePaymentCount)} پرداخت</small></article>
-      <article class="stat-card navy"><label>مانده‌ی دستمزد همکاران (تا امروز)</label><strong class="small-num">${formatMoney(r.wagesRemainingNow)}</strong><small>توافق منهای پرداخت</small></article>
+  const head = `
+    <div class="rpt-head">
+      <div><p class="eyebrow">گزارش مالی و عملکرد خیاطی</p><h2>${esc(range.error ? "بازه‌ی نامعتبر" : range.label)}</h2></div>
+      <p class="rpt-hint">همه‌ی بخش‌های مالی این صفحه با همین بازه هماهنگ‌اند. مانده‌ی بدهی و دستمزد همیشه تا امروز حساب می‌شوند.</p>
     </div>`;
-  const rows = [
-    ["مبلغ سفارش‌های ثبت‌شده در بازه", r.orderTotal, "جمع قیمت سفارش‌های زنده که در بازه ثبت شده‌اند"],
-    ["منهای دستمزد توافق‌شده همان سفارش‌ها", -r.agreedWages, "دستمزد خالی صفر حساب می‌شود"],
-    ["سود تخمینی بر اساس توافق", r.agreedMargin, r.unsetWages ? `تخمینی و قطعی نیست: ${toFaDigits(r.unsetWages)} تخصیص دستمزد ندارد؛ این سود از سود واقعی بیشتر نشان داده می‌شود` : "مبلغ سفارش‌ها منهای دستمزد توافق‌شده؛ تخمینی است و هزینه‌های دستی را لحاظ نمی‌کند"],
-    ["پرداخت واقعی مشتری‌ها در بازه", r.paymentsIn, "پرداخت‌های باطل‌شده حساب نمی‌شوند"],
-    ["درآمد دستی ثبت‌شده در امور مالی", r.manualIncome, "تراکنش‌های نوع درآمد"],
-    ["منهای پرداخت واقعی دستمزد در بازه", -r.wagesPaid, "پرداخت‌های دستمزد همکاران"],
-    ["منهای هزینه‌ی دستی ثبت‌شده", -r.manualExpense, "تراکنش‌های نوع هزینه"],
-    ["خالص جریان نقدی ثبت‌شده", r.netCash, "فقط آنچه ثبت شده؛ هزینه‌ی ثبت‌نشده لحاظ نمی‌شود"],
-  ];
-  const table = `
-    <div class="table-wrap"><table class="fin-table"><thead><tr><th>مورد</th><th>مبلغ (${esc(cur)})</th><th>توضیح</th></tr></thead><tbody>
-      ${rows.map(([a, v, d]) => `<tr class="${a.startsWith("سود") || a.startsWith("خالص") ? "fin-total" : ""}"><td>${esc(a)}</td><td class="fin-num">${v < 0 ? "−" : ""}${formatMoney(Math.abs(v))}</td><td class="od-muted">${esc(d)}</td></tr>`).join("")}
-    </tbody></table></div>`;
+
+  if (range.error) {
+    return `<div class="rpt fin-report">${head}<section class="panel rpt-period">${controls}</section></div>`;
+  }
+
+  const r = FinanceReport.build(state, range);
+  const chartYear = finChartYear(range);
+  const series = FinanceReport.monthlySeries(state, chartYear);
+  const debts = FinanceReport.debtors(state);
+  const staff = FinanceReport.staffBalances(state);
+  const seriesMax = Math.max(1, ...series.flatMap((m) => [m.cashIn, m.cashOut]));
+  const seriesTotal = series.reduce((sum, m) => sum + m.cashIn + m.cashOut, 0);
+  const pct = (v) => Math.round((v / seriesMax) * 100);
+
+  const kpis = `
+    <div class="rpt-kpis">
+      ${rptKpi("navy", "سفارش‌های ثبت‌شده", toFaDigits(r.orderCount), `ارزش ${formatMoney(r.orderTotal)} ${cur}`)}
+      ${rptKpi("cream", "دریافتی واقعی از مشتری‌ها", formatMoney(r.paymentsIn), `${toFaDigits(r.paymentCount)} پرداخت معتبر`)}
+      ${rptKpi("cream", "دستمزد پرداخت‌شده", formatMoney(r.wagesPaid), `${toFaDigits(r.wagePaymentCount)} پرداخت · توافق‌شده ${formatMoney(r.agreedWages)}`)}
+      ${rptKpi("navy", "مانده‌ی بدهی مشتری‌ها", formatMoney(r.owedNow), `${toFaDigits(r.owingCustomers)} سفارش بدهکار · تا امروز`)}
+    </div>`;
+
+  const marginNote = r.unsetWages
+    ? `تخمینی و قطعی نیست: ${toFaDigits(r.unsetWages)} تخصیص دستمزد ندارد؛ این سود از سود واقعی بیشتر نشان داده می‌شود`
+    : "مبلغ سفارش‌ها منهای دستمزد توافق‌شده؛ تخمینی است و هزینه‌های دستی را لحاظ نمی‌کند";
+
+  const statement = `
+    <section class="panel rpt-card">
+      <h2>صورت سود و جریان نقدی</h2>
+      <p class="rpt-sub">سود تخمینی بر اساس توافق است؛ جریان نقدی فقط شامل آنچه واقعاً ثبت شده است.</p>
+      <div class="rpt-block"><h3>سود بر اساس توافق</h3>
+        ${rptLine("مبلغ سفارش‌های ثبت‌شده در بازه", r.orderTotal, "جمع قیمت سفارش‌های زنده که در بازه ثبت شده‌اند")}
+        ${rptLine("منهای دستمزد توافق‌شده همان سفارش‌ها", -r.agreedWages, "دستمزد خالی صفر حساب می‌شود")}
+        ${rptLine("سود تخمینی", r.agreedMargin, marginNote, "total")}
+      </div>
+      <div class="rpt-block"><h3>جریان نقدی ثبت‌شده</h3>
+        ${rptLine("پرداخت واقعی مشتری‌ها", r.paymentsIn, "پرداخت‌های باطل‌شده حساب نمی‌شوند")}
+        ${rptLine("درآمد دستی ثبت‌شده", r.manualIncome, "تراکنش‌های نوع درآمد")}
+        ${rptLine("منهای پرداخت واقعی دستمزد", -r.wagesPaid, "پرداخت‌های دستمزد همکاران")}
+        ${rptLine("منهای هزینه‌ی دستی ثبت‌شده", -r.manualExpense, "تراکنش‌های نوع هزینه")}
+        ${rptLine("خالص جریان نقدی", r.netCash, "فقط آنچه ثبت شده؛ هزینه‌ی ثبت‌نشده لحاظ نمی‌شود", "total")}
+      </div>
+      ${buildNotes(r)}
+    </section>`;
+
+  const debtTop = debts.slice(0, 5);
+  const debtRows = debtTop.length
+    ? debtTop.map((d) => `<li><span class="rpt-avatar">${esc(d.name[0] || "؟")}</span><div><b>${esc(d.name)}</b><small>${toFaDigits(d.orders)} سفارش${d.cancelledOrders ? ` · ${toFaDigits(d.cancelledOrders)} لغو شده` : ""}</small></div><span class="rpt-val">${formatMoney(d.owed)}</span></li>`).join("")
+    : `<li class="rpt-empty">بدهی بازی وجود ندارد.</li>`;
+  const moreDebt = debts.length > 5 ? `<small class="od-muted">و ${toFaDigits(debts.length - 5)} مشتری دیگر</small>` : "";
+  const staffRows = staff.filter((x) => x.agreed || x.paid);
+  const staffHtml = staffRows.length
+    ? staffRows.map((x) => `<li><div><b>${esc(x.name)}</b><small>توافق ${formatMoney(x.agreed)} · پرداخت ${formatMoney(x.paid)}${x.remaining < 0 ? " · بیش از توافق" : ""}</small></div><span class="rpt-val ${x.remaining < 0 ? "warn" : ""}">${x.remaining < 0 ? "−" : ""}${formatMoney(Math.abs(x.remaining))}</span></li>`).join("")
+    : `<li class="rpt-empty">توافق یا پرداخت دستمزدی ثبت نشده است.</li>`;
+
+  const balances = `
+    <section class="panel rpt-card">
+      <h2>مطالبات و دستمزد تا امروز</h2>
+      <p class="rpt-sub">این بخش به بازه‌ی انتخابی وابسته نیست.</p>
+      <div class="rpt-block"><h3>بدهی مشتری‌ها · جمع ${formatMoney(r.owedNow)} ${cur}</h3>
+        <ul class="rpt-list">${debtRows}</ul>${moreDebt}
+      </div>
+      <div class="rpt-block"><h3>مانده‌ی دستمزد همکاران · جمع ${formatMoney(r.wagesRemainingNow)} ${cur}</h3>
+        <ul class="rpt-list">${staffHtml}</ul>
+      </div>
+    </section>`;
+
+  const monthRows = series.map((m) => {
+    const mr = FinanceReport.monthRange(chartYear, m.month);
+    const hit = !mr.error && mr.start <= range.end && mr.end >= range.start;
+    return `<div class="rpt-month ${hit ? "hit" : ""}">
+        <span class="rpt-mname">${esc(FinanceReport.MONTHS[m.month - 1])}</span>
+        <div class="rpt-bars"><i class="in" style="width:${pct(m.cashIn)}%"></i><i class="out" style="width:${pct(m.cashOut)}%"></i></div>
+        <span class="rpt-val ${m.net < 0 ? "warn" : ""}">${m.net < 0 ? "−" : ""}${formatMoney(Math.abs(m.net))}</span>
+      </div>`;
+  }).join("");
+  const chart = `
+    <section class="panel rpt-card">
+      <h2>روند نقدی ماه‌های ${toFaDigits(chartYear)}</h2>
+      <p class="rpt-sub">ورودی و خروجی نقدی هر ماه بر اساس تاریخ رویداد. ماه‌های داخل بازه‌ی انتخابی مشخص شده‌اند.</p>
+      <div class="rpt-legend"><span><i style="background:#1c2a4b"></i>ورودی نقدی</span><span><i style="background:#c7a47d"></i>خروجی نقدی</span><span>ستون آخر: خالص ماه</span></div>
+      ${seriesTotal === 0
+        ? `<p class="rpt-empty">در سال ${toFaDigits(chartYear)} هنوز پرداخت یا تراکنشی با تاریخ معتبر ثبت نشده است.</p>`
+        : `<div class="rpt-months">${monthRows}</div>`}
+    </section>`;
+
+  return `
+    <div class="rpt fin-report">
+      ${head}
+      <section class="panel rpt-period">${controls}</section>
+      ${kpis}
+      <div class="rpt-grid">${statement}${balances}</div>
+      ${chart}
+    </div>`;
+}
+
+function buildNotes(r) {
   const notes = [];
   if (r.undatedOrders) notes.push(`${toFaDigits(r.undatedOrders)} سفارش تاریخ ثبت معتبر ندارد و در هیچ بازه‌ای نیست.`);
   if (r.undatedPayments) notes.push(`${toFaDigits(r.undatedPayments)} پرداخت تاریخ معتبر ندارد و در هیچ بازه‌ای نیست.`);
   if (r.undatedWagePayments) notes.push(`${toFaDigits(r.undatedWagePayments)} پرداخت دستمزد تاریخ معتبر ندارد و در هیچ بازه‌ای نیست.`);
   if (r.unsetWages) notes.push(`${toFaDigits(r.unsetWages)} تخصیص در بازه دستمزد توافق‌شده ندارد. سود تخمینی قطعی نیست و ممکن است بیشتر از سود واقعی نشان داده شود.`);
-  return `
-    <section class="panel fin-report">
-      <h2 class="panel-title">گزارش مالی و عملکرد خیاطی</h2>
-      <p class="od-muted">بازه: ${esc(period)}</p>
-      ${controls}
-      ${metrics}
-      ${table}
-      ${notes.length ? `<ul class="fin-notes">${notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
-      <p class="od-muted">مانده‌ی بدهی مشتری‌ها و مانده‌ی دستمزدها تا امروز حساب می‌شوند و به بازه وابسته نیستند. سوابق حذف‌شده در محاسبه نمی‌آیند.</p>
-    </section>`;
+  const items = notes.map((n) => `<li>${esc(n)}</li>`).join("");
+  return `${notes.length ? `<ul class="rpt-notes">${items}</ul>` : ""}<p class="rpt-sub">سوابق حذف‌شده در محاسبه نمی‌آیند.</p>`;
 }
 
 function onFinanceControl(e) {
@@ -2024,22 +2107,22 @@ function renderReports() {
   const delivered = countByStatus("delivered");
   const revenue = deliveredRevenue();
   const avg = delivered ? Math.round(revenue / delivered) : 0;
+  const cur = esc(state.settings.currency);
 
-  const statusBars = Object.keys(ORDER_STATUS)
-    .map((k) => {
-      const n = countByStatus(k);
-      const pct = total ? Math.round((n / total) * 100) : 0;
-      return `<div class="bar-row"><span>${ORDER_STATUS[k]}</span><div class="bar"><i style="width:${pct}%"></i></div><b>${toFaDigits(n)}</b></div>`;
-    })
-    .join("");
+  const statusKeys = Object.keys(ORDER_STATUS);
+  const stack = total
+    ? statusKeys.map((k) => {
+        const n = countByStatus(k);
+        return n ? `<i class="seg ${k}" style="width:${((n / total) * 100).toFixed(2)}%" title="${ORDER_STATUS[k]}: ${toFaDigits(n)}"></i>` : "";
+      }).join("")
+    : "";
+  const statusRows = statusKeys.map((k) => `<div class="rpt-status"><i class="seg ${k}"></i><span>${ORDER_STATUS[k]}</span><b>${toFaDigits(countByStatus(k))}</b></div>`).join("");
 
-  const typeBars = Object.keys(ORDER_TYPE)
-    .map((k) => {
-      const n = orders.filter((o) => o.type === k).length;
-      const pct = total ? Math.round((n / total) * 100) : 0;
-      return `<div class="bar-row"><span>${ORDER_TYPE[k]}</span><div class="bar"><i style="width:${pct}%"></i></div><b>${toFaDigits(n)}</b></div>`;
-    })
-    .join("");
+  const typeRows = Object.keys(ORDER_TYPE).map((k) => {
+    const n = orders.filter((o) => o.type === k).length;
+    const pct = total ? Math.round((n / total) * 100) : 0;
+    return `<div class="rpt-bar-row"><span>${ORDER_TYPE[k]}</span><div class="bar"><i style="width:${pct}%"></i></div><b>${toFaDigits(n)}</b></div>`;
+  }).join("");
 
   // گروه‌بندی با شناسه‌ی مشتری (در داده‌ی مهاجرت‌نشده، با نام)؛ نام نمایشی از خود مشتری خوانده می‌شود
   const counts = new Map();
@@ -2052,21 +2135,34 @@ function renderReports() {
   const top = [...counts.values()]
     .sort((a, b) => b.n - a.n)
     .slice(0, 5)
-    .map(({ name, n }) => `<div class="upcoming-row"><span class="mini-avatar">${esc(name[0])}</span><div class="who"><b>${esc(name)}</b></div><span class="date-pill">${toFaDigits(n)} سفارش</span></div>`)
+    .map(({ name, n }) => `<li><span class="rpt-avatar">${esc(name[0] || "؟")}</span><div><b>${esc(name)}</b></div><span class="rpt-pill">${toFaDigits(n)} سفارش</span></li>`)
     .join("");
 
   $("#reportsContent").innerHTML = `
-    ${REMOTE ? "" : financeSectionHtml()}
-    <div class="customer-stats">
-      <article class="stat-card navy"><label>کل سفارش‌ها</label><strong>${toFaDigits(total)}</strong></article>
-      <article class="stat-card cream"><label>تحویل‌شده</label><strong>${toFaDigits(delivered)}</strong></article>
-      <article class="stat-card cream"><label>درآمد تحویل‌شده (${esc(state.settings.currency)})</label><strong class="small-num">${formatMoney(revenue)}</strong></article>
-      <article class="stat-card navy"><label>میانگین هر سفارش</label><strong class="small-num">${formatMoney(avg)}</strong></article>
-    </div>
-    <div class="dashboard-grid">
-      <section class="panel"><h2 class="panel-title">وضعیت سفارش‌ها</h2>${statusBars}</section>
-      <section class="panel"><h2 class="panel-title">نوع سفارش‌ها</h2>${typeBars}</section>
-      <section class="panel"><h2 class="panel-title">پرسفارش‌ترین مشتری‌ها</h2>${top || '<div class="detail-empty">داده‌ای نیست.</div>'}</section>
+    <div class="rpt">
+      ${REMOTE ? "" : financeSectionHtml()}
+      <div class="rpt-head rpt-overview-head"><div><p class="eyebrow">همه‌ی زمان‌ها</p><h2>نمای کلی سفارش‌ها</h2></div></div>
+      <div class="rpt-kpis rpt-kpis-sm">
+        ${rptKpi("navy", "کل سفارش‌ها", toFaDigits(total), "سفارش‌های زنده")}
+        ${rptKpi("cream", "تحویل‌شده", toFaDigits(delivered), "سفارش‌های تحویل‌شده")}
+        ${rptKpi("cream", `درآمد تحویل‌شده (${cur})`, formatMoney(revenue), "جمع قیمت سفارش‌های تحویل‌شده")}
+        ${rptKpi("navy", "میانگین هر سفارش تحویل‌شده", formatMoney(avg), `${cur} · بر اساس قیمت`)}
+      </div>
+      <div class="rpt-grid rpt-grid-3">
+        <section class="panel rpt-card">
+          <h2>وضعیت سفارش‌ها</h2>
+          <div class="rpt-stack">${stack}</div>
+          <div class="rpt-status-list">${statusRows}</div>
+        </section>
+        <section class="panel rpt-card">
+          <h2>نوع سفارش‌ها</h2>
+          ${typeRows}
+        </section>
+        <section class="panel rpt-card">
+          <h2>پرسفارش‌ترین مشتری‌ها</h2>
+          ${top ? `<ul class="rpt-list">${top}</ul>` : '<div class="detail-empty">داده‌ای نیست.</div>'}
+        </section>
+      </div>
     </div>`;
 }
 

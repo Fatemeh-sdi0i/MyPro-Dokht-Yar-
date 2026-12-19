@@ -140,7 +140,51 @@
     return out;
   }
 
-  const api = { MONTHS, isoOf, monthRange, customRange, inRange, build };
+  /*
+   * سری ماهانه‌ی یک سال شمسی. همان قاعده‌ی build را برای هر ماه جداگانه اجرا می‌کند:
+   * cashIn = پرداخت مشتری + درآمد دستی، cashOut = پرداخت دستمزد + هزینه‌ی دستی، net = cashIn − cashOut.
+   */
+  function monthlySeries(data, jy) {
+    const months = [];
+    for (let m = 1; m <= 12; m++) {
+      const r = monthRange(jy, m);
+      if (r.error) { months.push({ month: m, cashIn: 0, cashOut: 0, net: 0 }); continue; }
+      const b = build(data, r);
+      months.push({ month: m, cashIn: b.cashIn, cashOut: b.cashOut, net: b.netCash });
+    }
+    return months;
+  }
+
+  /*
+   * بدهکاران تا امروز، گروه‌بندی‌شده به مشتری. جمع owed دقیقاً برابر owedNow در build است.
+   * سفارش لغوشده هم در این جمع است (همان قاعده‌ی build)، و cancelledOrders برای نمایش جداست.
+   */
+  function debtors(data) {
+    const map = new Map();
+    for (const o of (data.orders || []).filter((x) => !x.deletedAt)) {
+      const left = OP.balance(o);
+      if (left <= 0) continue;
+      const key = o.customerId ?? `name:${o.customer}`;
+      const entry = map.get(key) || { name: o.customer || "بدون نام", owed: 0, orders: 0, cancelledOrders: 0 };
+      entry.owed += left;
+      entry.orders += 1;
+      if (o.status === "cancelled") entry.cancelledOrders += 1;
+      map.set(key, entry);
+    }
+    return [...map.values()].sort((a, b) => b.owed - a.owed);
+  }
+
+  // مانده‌ی دستمزد هر همکار تا امروز (همان منطق صفحه‌ی همکاران). مانده‌ی منفی یعنی بیش از توافق پرداخت شده.
+  function staffBalances(data) {
+    return (data.staff || [])
+      .filter((s) => !s.deletedAt)
+      .map((s) => {
+        const t = SW.totals(s, data.orders || []);
+        return { name: s.name || "بدون نام", agreed: t.agreed, paid: t.paid, remaining: t.remaining };
+      });
+  }
+
+  const api = { MONTHS, isoOf, monthRange, customRange, inRange, build, monthlySeries, debtors, staffBalances };
   root.FinanceReport = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
