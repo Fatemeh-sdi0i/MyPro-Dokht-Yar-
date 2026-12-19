@@ -534,3 +534,53 @@ tr.urg-today td:first-child,tr.urg-near td:first-child{box-shadow:inset 3px 0 0 
   .cal-row{padding:9px 10px 9px 8px;grid-template-columns:3px minmax(0,1fr) auto}
   .cal-row-side .urg{display:none}
 }
+
+/* ---------- سیستم فیلتر یکپارچه (الگو: فیلترهای تقویم) ---------- */
+/* نوار فیلتر: هر گروه برچسب کوتاه + کنترل بخش‌بندی‌شده؛ جستجو کنار گروه‌ها */
+.fx-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-bottom:14px}
+.fx-group{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%}
+.fx-label{font-size:11px;font-weight:700;color:#8a7767;white-space:nowrap}
+.fx-track{display:inline-flex;align-items:center;gap:2px;max-width:100%;min-width:0;padding:3px;background:#fff8f3;border:1px solid #eadbd2;border-radius:24px;overflow-x:auto;scrollbar-width:none}
+.fx-track::-webkit-scrollbar{display:none}
+.fx-track .chip{border:0;background:transparent;box-shadow:none;color:#5a4d57;font:600 12px Vazirmatn;padding:7px 13px;border-radius:20px;white-space:nowrap;flex:0 0 auto;cursor:pointer}
+.fx-track .chip:hover:not(.selected){background:#f3e6dc}
+.fx-track .chip.selected{background:#c7a47d;color:#101b38;box-shadow:0 2px 6px #c7a47d55}
+.fx-track .chip:focus-visible{outline:2px solid #c7a47d;outline-offset:2px}
+.fx-sep{width:1px;align-self:stretch;margin:6px 4px;background:#e0cbbd;flex:0 0 auto}
+.fx-bar .search-box.fx-search{flex:1 1 220px;max-width:340px;height:40px;border-radius:24px;background:#fff8f3;border:1px solid #eadbd2;padding:0 14px;min-width:0}
+.fx-bar .search-box.fx-search input{height:100%;font:500 12px Vazirmatn;color:#202238}
+.fx-bar .search-box.fx-search:focus-within{border-color:#c7a47d;box-shadow:0 0 0 3px #c7a47d26}
+
+/* پنل فیلترهای کناری: گروه‌ها به‌صورت قرص‌های قابل‌انتخاب و فشرده */
+.filters{padding:18px 16px}
+.filters h3{display:flex;align-items:center;justify-content:space-between;margin:0 0 4px}
+.filter-group{border-top:1px solid #eadbd2;padding:14px 0 12px;display:flex;flex-wrap:wrap;gap:8px}
+.filter-group>b{width:100%;font-size:12px;color:#5a4d57;margin-bottom:2px}
+.filter-group label{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border:1px solid #eadbd2;border-radius:20px;background:#fff;font-size:11.5px;color:#4d4650;cursor:pointer;user-select:none;transition:background .15s,border-color .15s}
+.filter-group label:hover{border-color:#c7a47d}
+.filter-group label:has(input:checked){background:#c7a47d;border-color:#c7a47d;color:#101b38;font-weight:700}
+.filter-group label:focus-within{outline:2px solid #c7a47d;outline-offset:2px}
+.filter-group input{accent-color:#101b38;margin:0;width:13px;height:13px}
+.filters .secondary-btn{margin-top:6px;border-radius:24px}
+
+/* فیلترهای گزارش مالی: برچسب بالای هر کنترل، کنترل‌ها هم‌اندازه */
+.fin-controls{gap:10px 12px;align-items:end;margin:6px 0 14px}
+.fin-controls label{font-size:11px;font-weight:700;color:#8a7767}
+.fin-controls input,.fin-controls select{height:38px;border:1px solid #eadbd2;border-radius:24px;background:#fff8f3;padding:0 14px;font:600 12px Vazirmatn;color:#202238;outline:0}
+.fin-controls select{appearance:none;-webkit-appearance:none;padding-left:32px;background:#fff8f3 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23101b38' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat left 13px center}
+.fin-controls input:focus,.fin-controls select:focus{border-color:#c7a47d;box-shadow:0 0 0 3px #c7a47d26}
+.fin-controls .secondary-btn{width:auto;margin-top:0;height:38px;padding:0 18px;border-radius:24px}
+
+@media(max-width:760px){
+  .fx-bar{flex-direction:column;align-items:stretch;gap:8px;margin-bottom:12px}
+  .fx-group{width:100%}
+  .fx-track{display:flex;flex-wrap:wrap;width:100%;border-radius:18px;overflow:visible;gap:3px}
+  .fx-track .chip{flex:1 1 auto;padding:7px 9px;font-size:11.5px;text-align:center}
+  .fx-track .fx-sep{display:none}
+  .fx-bar .search-box.fx-search{max-width:none;width:100%;flex:none}
+  .filters{padding:14px 12px}
+  .filter-group{padding:12px 0 10px;gap:6px}
+  .filter-group label{padding:5px 9px;font-size:11px}
+  .fin-controls label{flex:1 1 140px}
+  .fin-controls .secondary-btn{width:100%}
+}

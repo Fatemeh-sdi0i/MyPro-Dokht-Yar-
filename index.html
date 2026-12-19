@@ -84,7 +84,7 @@
       <div class="page-heading"><div><p class="eyebrow">مدیریت و پیگیری</p><h1>سفارش‌ها <span>▤</span></h1></div><button class="primary-btn" id="addOrderBtn">＋ ثبت سفارش جدید</button></div>
       <div class="orders-layout">
         <section class="panel table-panel">
-          <div class="toolbar"><div class="chips"><button class="chip selected" data-filter="all">همه</button><button class="chip" data-filter="sewing">♟ دوخت لباس</button><button class="chip" data-filter="repair">✂ تعمیرات</button><button class="chip" data-filter="progress">◷ در حال انجام</button><button class="chip" data-filter="delivered">✓ تحویل شده</button></div><label class="search-box"><input id="orderSearch" placeholder="جستجو در سفارش‌ها...">⌕</label></div>
+          <div class="toolbar fx-bar"><div class="fx-group"><span class="fx-label">نمایش</span><div class="fx-track" role="group" aria-label="نمایش سریع سفارش‌ها"><button class="chip selected" data-filter="all">همه</button><button class="chip" data-filter="sewing">♟ دوخت لباس</button><button class="chip" data-filter="repair">✂ تعمیرات</button><span class="fx-sep" aria-hidden="true"></span><button class="chip" data-filter="progress">◷ در حال انجام</button><button class="chip" data-filter="delivered">✓ تحویل شده</button></div></div><label class="search-box fx-search"><input id="orderSearch" placeholder="جستجو در سفارش‌ها...">⌕</label></div>
           <div class="table-wrap"><table><thead><tr><th>سفارش</th><th>شماره سفارش</th><th>نوع سفارش</th><th>مشتری</th><th>تاریخ ثبت</th><th>تاریخ تحویل</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody id="ordersBody"></tbody></table></div>
         </section>
         <aside class="panel filters">
@@ -129,7 +129,7 @@
       <div class="customer-stats"><article class="stat-card navy" data-static-figure><label>مشتریان فعال</label><strong>۲۸</strong><small>↑ ۱۳٪</small></article><article class="stat-card cream"><label>مشتریان کل</label><strong id="customerCount">۴۵</strong><small data-static-figure>↑ ۸٪</small></article><article class="stat-card cream" data-static-figure><label>مشتریان جدید</label><strong>۷</strong><small>↑ ۲۵٪</small></article><article class="stat-card navy customer-banner"><strong>مشتریان</strong><span>♧</span></article></div>
       <div class="customers-layout">
         <section class="panel table-panel">
-          <div class="toolbar"><label class="search-box wide"><input id="customerSearch" placeholder="جستجو بر اساس نام یا شماره تماس...">⌕</label></div>
+          <div class="toolbar fx-bar"><label class="search-box wide fx-search"><input id="customerSearch" placeholder="جستجو بر اساس نام یا شماره تماس...">⌕</label></div>
           <div class="table-wrap"><table><thead><tr><th>مشتری</th><th>نام مشتری</th><th>شماره تماس</th><th>تعداد سفارش‌ها</th><th>آخرین سفارش</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody id="customersBody"></tbody></table></div>
         </section>
         <aside class="panel customer-detail" id="customerDetail"><h3>مشخصات مشتری</h3><div class="detail-empty">برای مشاهده اطلاعات، یک مشتری را انتخاب کنید.</div></aside>
@@ -164,7 +164,7 @@
         <article class="stat-card navy"><label>مانده</label><strong class="small-num" id="finBalance">۰</strong></article>
       </div>
       <section class="panel table-panel">
-        <div class="toolbar"><div class="chips"><button class="chip selected" data-tx-filter="all">همه</button><button class="chip" data-tx-filter="income">درآمد</button><button class="chip" data-tx-filter="expense">هزینه</button></div></div>
+        <div class="toolbar fx-bar"><div class="fx-group"><span class="fx-label">نوع تراکنش</span><div class="fx-track" role="group" aria-label="نوع تراکنش"><button class="chip selected" data-tx-filter="all">همه</button><button class="chip" data-tx-filter="income">درآمد</button><button class="chip" data-tx-filter="expense">هزینه</button></div></div></div>
         <div class="table-wrap"><table><thead><tr><th>تاریخ</th><th>نوع</th><th>دسته</th><th>شرح</th><th>مبلغ (تومان)</th><th>عملیات</th></tr></thead><tbody id="txBody"></tbody></table></div>
       </section>
       <details class="panel table-panel tx-deleted" id="txDeletedWrap" hidden>
