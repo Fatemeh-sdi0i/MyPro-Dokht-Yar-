@@ -141,3 +141,44 @@ test("در تلفن (viewport کوچک) پنل باز می‌شود، ورودی
   assert.equal(overflow, false, "بدون سرریز افقی");
   assert.equal(pageErrors.length, 0);
 });
+
+// مسیر کامل کاربر با کلیک واقعی: مشتری دارای پروفایل، باز کردن کارت، ورود اندازه، ثبت، باز کردن سفارش و ویرایش دوباره
+test("مسیر کامل با کلیک واقعی: انتخاب مشتری، ورود و ثبت اندازه، و دیدن مجدد آن در ویرایش سفارش", async () => {
+  const page = await openApp({ width: 1366, height: 768 });
+  await seedMeasuredCustomer(page, "مسیر-کامل تست");
+  await page.click("nav [data-page='orders'], [data-go='orders']").catch(() => page.evaluate(() => go("orders")));
+  await page.click("#addOrderBtn");
+  await page.waitForSelector("#orderForm.show");
+  await page.click("#orderForm [name=customer]");
+  await page.keyboard.type("مسیر-کامل تست");
+  await page.waitForFunction(() => !document.getElementById("orderCustomerInfo").hidden);
+  await page.click("#orderForm [name=description]");
+  await page.keyboard.type("دوخت مانتو");
+  await page.click("#orderForm [name=price]");
+  await page.keyboard.type("1500000");
+
+  await page.click("#orderMeasureOpen");
+  assert.equal((await panelState(page)).visible, true, "پنل با کلیک واقعی دیده می‌شود");
+  await page.click("#orderMeasureInputs [name=m_hip]");
+  await page.keyboard.type("۹۹");
+  assert.equal(await page.inputValue("#orderMeasureInputs [name=m_bust]"), "۹۰", "اندازه‌ی پروفایل سر جایش است");
+  await page.click("#orderForm button[type=submit]");
+  await page.waitForFunction(() => !document.getElementById("orderForm").classList.contains("show"), null, { timeout: 15000 });
+
+  const saved = await page.evaluate(() => {
+    const o = state.orders.filter((x) => x.customer === "مسیر-کامل تست" && !x.deletedAt).at(-1);
+    return o ? o.measures : null;
+  });
+  assert.ok(saved, "سفارش ذخیره شد");
+  assert.equal(String(saved.hip), "99", "اندازه‌ی واردشده در سفارش ذخیره شد");
+  assert.equal(String(saved.bust), "90", "اندازه‌ی پروفایل در سفارش ذخیره شد");
+
+  await page.evaluate(() => { const o = state.orders.filter((x) => x.customer === "مسیر-کامل تست" && !x.deletedAt).at(-1); openOrderDetail(orderKey(o)); });
+  await page.waitForFunction(() => document.querySelector(".page.active")?.id === "orderDetail", null, { timeout: 15000 });
+  await page.click("[data-od-edit]");
+  await page.waitForSelector("#orderForm.show");
+  await page.click("#orderMeasureOpen");
+  assert.equal((await panelState(page)).visible, true, "در ویرایش هم پنل باز می‌شود");
+  assert.equal(await page.inputValue("#orderMeasureInputs [name=m_hip]"), "۹۹", "اندازه‌ی ذخیره‌شده دوباره دیده می‌شود");
+  assert.equal(pageErrors.length, 0, "خطای صفحه‌ای نباشد");
+});
