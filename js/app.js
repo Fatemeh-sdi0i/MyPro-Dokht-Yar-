@@ -4248,11 +4248,13 @@ function bindEvents() {
   $("#wagePayForm").addEventListener("submit", submitWagePayment);
   $("#assignForm").addEventListener("submit", submitAssignment);
   $("#addTxBtn").addEventListener("click", () => openModal("tx"));
+  // کارت‌های «ثبت سفارش جدید» داشبورد باید مثل دکمه‌ی «سفارش جدید» فرم را از صفر بسازند:
+  // بدون این بازنشانی ویرایشگر اندازه‌ها خالی می‌ماند یا اندازه‌های سفارش قبلی را نشان می‌دهد
   $$("[data-new-order]").forEach((b) =>
     b.addEventListener("click", () => {
-      openModal("order");
+      resetOrderFormForNew();
       $("#orderForm [name=type]").value = b.dataset.newOrder;
-      syncOrderTypeHint();
+      openModal("order");
     })
   );
 
