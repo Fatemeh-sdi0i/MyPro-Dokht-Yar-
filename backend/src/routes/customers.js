@@ -1,4 +1,5 @@
 const { normalizePhone, HttpError, existingOwned, isIdRace } = require('../util');
+const { withTx } = require('../db');
 
 const CUSTOMER_TIERS = ['regular', 'active', 'vip'];
 const idParam = { type: 'object', properties: { id: { type: 'string', format: 'uuid' } } };
@@ -137,15 +138,26 @@ module.exports = async function customersRoutes(app, { db }) {
     const shopId = req.user.shop_id;
     const id = req.params.id;
     const expected = req.query.version;
-    const current = await loadCustomer(db, shopId, id);
-    if (expected !== undefined && expected !== current.version) throw versionConflict();
-    // شرط نسخه داخل خود UPDATE هم هست تا تغییر هم‌زمان بین بررسی و نوشتن گم نشود
-    const { rowCount } = await db.query(
-      `UPDATE customers SET deleted_at = now()
-        WHERE id = $1 AND shop_id = $2 AND deleted_at IS NULL AND ($3::int IS NULL OR version = $3)`,
-      [id, shopId, expected ?? null]
-    );
-    if (rowCount === 0) throw versionConflict();
+    await withTx(db, async (tx) => {
+      // قفل مزون: ثبت سفارش تازه همین قفل را می‌گیرد، پس بین شمارش و حذف سفارش جدیدی اضافه نمی‌شود
+      await tx.query('SELECT id FROM shops WHERE id = $1 FOR UPDATE', [shopId]);
+      // قفل مشتری: بازگردانی سفارش روی همین ردیف قفل اشتراکی می‌گیرد، پس با حذف هم‌زمان تداخل پیدا می‌کند
+      const { rows } = await tx.query(
+        'SELECT id, version FROM customers WHERE id = $1 AND shop_id = $2 AND deleted_at IS NULL FOR UPDATE',
+        [id, shopId]
+      );
+      if (!rows[0]) throw new HttpError(404, 'not_found', 'مشتری پیدا نشد');
+      if (expected !== undefined && expected !== rows[0].version) throw versionConflict();
+      // سفارش فعال (حذف‌نشده) مانع حذف مشتری است تا تاریخچه‌ی مالی و سفارش‌ها بی‌صاحب نشوند
+      const { rows: active } = await tx.query(
+        'SELECT count(*)::int AS n FROM orders WHERE customer_id = $1 AND shop_id = $2 AND deleted_at IS NULL',
+        [id, shopId]
+      );
+      if (active[0].n > 0) {
+        throw new HttpError(409, 'customer_has_orders', 'این مشتری سفارش ثبت‌شده دارد و حذف نمی‌شود؛ ابتدا سفارش‌های او را حذف کنید');
+      }
+      await tx.query('UPDATE customers SET deleted_at = now() WHERE id = $1 AND shop_id = $2', [id, shopId]);
+    });
     return { ok: true };
   });
 

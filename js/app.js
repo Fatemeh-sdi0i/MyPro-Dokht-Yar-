@@ -4331,7 +4331,7 @@ async function importLegacy() {
       phone: toEnDigits(st.phone || "") || undefined,
     }));
     if (created) staffIdByLocal[String(st.id)] = created.id;
-    if (created && st.active === false) deactivate.push({ id: created.id, name: st.name });
+    if (created && st.active === false) deactivate.push({ id: created.id, name: st.name, version: created.version });
   }
 
   // تخصیص‌ها و پرداخت دستمزد پیش از غیرفعال‌کردن همکاران (تخصیص به همکار غیرفعال رد می‌شود)
@@ -4356,7 +4356,7 @@ async function importLegacy() {
     }
   }
   for (const st of deactivate) {
-    await attempt(`غیرفعال‌سازی «${st.name}»`, () => Api.patchStaff(st.id, { active: false }));
+    await attempt(`غیرفعال‌سازی «${st.name}»`, () => Api.patchStaff(st.id, { active: false, version: st.version }));
   }
 
   for (const t of d.transactions || []) {

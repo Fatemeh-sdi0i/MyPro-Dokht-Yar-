@@ -4,7 +4,8 @@ name: Backend CI
 on:
   push:
     # feat/** هم: اگر رویداد pull_request برای یک head ساخته نشود، هر push روی زنجیره‌ی R1..R4 اجرا می‌شود
-    branches: [phase-4-backend, api-connection, "feat/**"]
+    # main: CI روی هر commit اصلی اجرا می‌شود؛ استقرار Pages به نتیجه‌ی همین اجرا وابسته است
+    branches: [main, phase-4-backend, api-connection, "feat/**"]
   pull_request:
     # feat/** برای زنجیره‌ی PRهایی است که پایه‌ی آن‌ها شاخه‌ی feat است (R2 به بعد)؛ با main هم کار می‌کند
     branches: [main, "feat/**"]
@@ -55,7 +56,7 @@ jobs:
           node-version: 20
 
       - name: Run unit tests
-        run: node --test --test-concurrency=1 tests/sync.test.js tests/jalali.test.js tests/local-store.test.js tests/backup-crypto.test.js tests/backup-validate.test.js tests/persistence.test.js tests/backup-reminder.test.js tests/customer-link.test.js tests/due-status.test.js tests/restore-state.test.js tests/photo-store.test.js tests/image-prep.test.js tests/order-photos.test.js tests/write-gate.test.js tests/photo-read-model.test.js tests/order-photo-view.test.js tests/photo-check.test.js tests/order-measures.test.js tests/order-payments.test.js tests/staff-wages.test.js tests/finance-report.test.js tests/order-history.test.js tests/customer-match.test.js tests/receipt.test.js tests/calendar.test.js
+        run: node --test --test-concurrency=1 tests/deploy-config.test.js tests/sync.test.js tests/jalali.test.js tests/local-store.test.js tests/backup-crypto.test.js tests/backup-validate.test.js tests/persistence.test.js tests/backup-reminder.test.js tests/customer-link.test.js tests/due-status.test.js tests/restore-state.test.js tests/photo-store.test.js tests/image-prep.test.js tests/order-photos.test.js tests/write-gate.test.js tests/photo-read-model.test.js tests/order-photo-view.test.js tests/photo-check.test.js tests/order-measures.test.js tests/order-payments.test.js tests/staff-wages.test.js tests/finance-report.test.js tests/order-history.test.js tests/customer-match.test.js tests/receipt.test.js tests/calendar.test.js
 
   api:
     name: API tests (Fastify + PostgreSQL)

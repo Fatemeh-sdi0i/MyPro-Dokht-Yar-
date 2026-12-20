@@ -2,13 +2,18 @@
 # پیش‌نیاز یک‌باره: Settings → Pages → Build and deployment → Source = "GitHub Actions"
 name: Deploy to GitHub Pages
 
+# استقرار فقط بعد از CI بک‌اند سبز روی همان commit اصلی (main).
+# اگر CI شکست بخورد یا هنوز تمام نشده باشد، نسخه‌ی جدید منتشر نمی‌شود.
 on:
-  push:
+  workflow_run:
+    workflows: ["Backend CI"]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -18,9 +23,23 @@ concurrency:
 
 jobs:
   build:
+    # رویداد workflow_run فقط وقتی CI موفق باشد و روی main اجرا شده باشد؛ اجرای دستی هم گیت CI را بررسی می‌کند
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: "گیت — CI بک‌اند موفق روی همین commit"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          ok=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/backend-ci.yml/runs?branch=main&status=completed&per_page=50" \
+            --jq '[.workflow_runs[] | select(.head_sha == env.SHA and .conclusion == "success")] | length')
+          echo "اجراهای موفق Backend CI روی $SHA: $ok"
+          if [ "${ok:-0}" -lt 1 ]; then echo "CI موفق برای این commit پیدا نشد؛ استقرار متوقف شد."; exit 1; fi
 
       - name: Assemble static site
         run: |
