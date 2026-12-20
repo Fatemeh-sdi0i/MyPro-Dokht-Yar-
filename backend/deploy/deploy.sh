@@ -29,17 +29,13 @@ else
   npm install --omit=dev --no-audit --no-fund
 fi
 
-# پشتیبان پیش از مهاجرت: اگر پشتیبان ساخته نشود، مهاجرت اجرا نمی‌شود.
-# بدون BACKUP_KEY_FILE استقرار متوقف می‌شود؛ عبور از این گام فقط با ALLOW_NO_BACKUP=1 و آگاهانه ممکن است.
-log "پشتیبان پیش از مهاجرت"
-if [ -n "${BACKUP_KEY_FILE:-}" ]; then
-  "$DIR/backend/deploy/backup.sh"
-elif [ "${ALLOW_NO_BACKUP:-}" = "1" ]; then
-  echo "هشدار: ALLOW_NO_BACKUP=1 است؛ مهاجرت بدون پشتیبان اجرا می‌شود."
-else
-  echo "BACKUP_KEY_FILE تنظیم نشده است؛ استقرار متوقف شد. برای استقرار آزمایشی بدون پشتیبان، ALLOW_NO_BACKUP=1 بدهید."
+# پشتیبان پیش از مهاجرت، الزامی و بدون راه عبور: اگر پشتیبان ساخته یا اعتبارسنجی نشود، مهاجرت اجرا نمی‌شود.
+log "پشتیبان پیش از مهاجرت (الزامی)"
+if [ -z "${BACKUP_KEY_FILE:-}" ]; then
+  echo "BACKUP_KEY_FILE تنظیم نشده است؛ استقرار متوقف شد (مهاجرت بدون پشتیبان اجرا نمی‌شود)."
   exit 1
 fi
+"$DIR/backend/deploy/backup.sh" || { echo "پشتیبان ناموفق بود؛ مهاجرت اجرا نشد."; exit 1; }
 
 log "اعمال مهاجرت‌های پایگاه داده"
 "$DIR/backend/db/migrate.sh"
