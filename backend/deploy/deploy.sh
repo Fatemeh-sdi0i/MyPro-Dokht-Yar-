@@ -29,6 +29,14 @@ else
   npm install --omit=dev --no-audit --no-fund
 fi
 
+# پشتیبان پیش از مهاجرت، الزامی و بدون راه عبور: اگر پشتیبان ساخته یا اعتبارسنجی نشود، مهاجرت اجرا نمی‌شود.
+log "پشتیبان پیش از مهاجرت (الزامی)"
+if [ -z "${BACKUP_KEY_FILE:-}" ]; then
+  echo "BACKUP_KEY_FILE تنظیم نشده است؛ استقرار متوقف شد (مهاجرت بدون پشتیبان اجرا نمی‌شود)."
+  exit 1
+fi
+"$DIR/backend/deploy/backup.sh" || { echo "پشتیبان ناموفق بود؛ مهاجرت اجرا نشد."; exit 1; }
+
 log "اعمال مهاجرت‌های پایگاه داده"
 "$DIR/backend/db/migrate.sh"
 

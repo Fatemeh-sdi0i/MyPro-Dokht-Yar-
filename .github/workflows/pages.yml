@@ -2,13 +2,20 @@
 # پیش‌نیاز یک‌باره: Settings → Pages → Build and deployment → Source = "GitHub Actions"
 name: Deploy to GitHub Pages
 
+# استقرار فقط وقتی همه‌ی شرایط زیر برقرار باشد:
+#   ۱. CI بک‌اند روی Push مستقیم به همین مخزن، روی main، موفق شده باشد (نه فورک، نه PR)
+#   ۲. SHA آن اجرا همان نوک فعلی main باشد (اجرای مجدد CI قدیمی یا commit عقب‌مانده منتشر نمی‌شود)
+#   ۳. برای اجرای دستی: فقط از ref=main و با همان بررسی‌های ۲ و ۱ روی SHA نوک main
 on:
-  push:
+  workflow_run:
+    workflows: ["Backend CI"]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -18,9 +25,41 @@ concurrency:
 
 jobs:
   build:
+    if: ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository) || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: "گیت — CI موفق روی Push به main و SHA برابر نوک main"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "workflow_dispatch" ] && [ "$REF" != "refs/heads/main" ]; then
+            echo "اجرای دستی فقط روی main مجاز است (ref فعلی: $REF)."
+            exit 1
+          fi
+          if ! [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "SHA نامعتبر: $SHA"
+            exit 1
+          fi
+          HEAD_SHA="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
+          if [ "$HEAD_SHA" != "$SHA" ]; then
+            echo "commit ($SHA) با نوک فعلی main ($HEAD_SHA) برابر نیست؛ استقرار متوقف شد."
+            exit 1
+          fi
+          OK="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/backend-ci.yml/runs?branch=main&event=push&status=completed&per_page=50" \
+            | jq --arg sha "$SHA" '[.workflow_runs[] | select(.head_sha == $sha and .conclusion == "success")] | length')"
+          echo "اجراهای موفق Backend CI (push، main) روی $SHA: $OK"
+          if [ "${OK:-0}" -lt 1 ]; then
+            echo "CI موفق برای این commit پیدا نشد؛ استقرار متوقف شد."
+            exit 1
+          fi
 
       - name: Assemble static site
         run: |
