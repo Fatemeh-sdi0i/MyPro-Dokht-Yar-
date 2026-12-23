@@ -8,6 +8,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { chromium } = require("playwright");
+const { goPage } = require("./home-nav-helpers");
 
 const ROOT = process.env.DOKHTYAR_ROOT || path.resolve(__dirname, "../..");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".json": "application/json" };
@@ -75,13 +76,13 @@ async function openApp(dialogs = []) {
 }
 
 async function addCustomer(page, name) {
-  await page.click('.nav-item[data-page="customers"]');
+  await goPage(page, "customers");
   await page.click("#addCustomerBtn");
   await page.fill("#customerForm input[name=name]", name);
   await page.fill("#customerForm input[name=phone]", PHONE);
   await page.click("#customerForm button[type=submit]");
   await waitFor(() => page.evaluate((n) => (document.querySelector("#customersBody")?.textContent || "").includes(n), name), "نمایش " + name);
-  await page.click('.nav-item[data-page="settings"]');
+  await goPage(page, "settings");
 }
 
 async function download(page, selector) {
@@ -134,7 +135,7 @@ test("بازگردانی از فایل ساده: داده‌ی فعلی در پ�
   assert.equal(await backupHolds(page, LATER), true, "داده‌ی قبلی در پشتیبان محافظت‌شده است");
 
   // بازگردانی دوم: پشتیبان هست، پس دکمه غیرفعال و دلیل نشان داده می‌شود
-  await page.click('.nav-item[data-page="settings"]');
+  await goPage(page, "settings");
   await check(page, file);
   await waitFor(async () => (await restoreVisible(page)) && (await restoreDisabled(page)), "غیرفعال شدن بازگردانی دوم");
   assert.match(await page.textContent("#backupRestoreNote"), /پشتیبان محافظت‌شده از قبل/);
@@ -157,7 +158,7 @@ test("فایل رمزشده: گذرواژه‌ی نادرست بازگردانی
   assert.equal(await restoreVisible(page), false, "بدون بررسی موفق بازگردانی نیست");
   assert.equal(await raw(page, V3), snap, "گذرواژه‌ی نادرست داده را تغییر نداد");
 
-  await page.click('.nav-item[data-page="settings"]');
+  await goPage(page, "settings");
   await check(page, file, PASS);
   await waitFor(async () => /فایل رمزشده معتبر است/.test((await msg(page)).text), "بررسی رمزشده");
   await openSettingsDetails(page);
@@ -179,7 +180,7 @@ test("فایل حالت سرور در حالت محلی بازگردانی نم�
     customers: [{ id: "c1", name: "مشتری-سرور", phone: "", note: "" }],
     orders: [], staff: [], transactions: [],
   }));
-  await page.click('.nav-item[data-page="settings"]');
+  await goPage(page, "settings");
   const snap = await raw(page, V3);
   await check(page, serverFile);
   await waitFor(async () => /حالت سرور/.test((await msg(page)).text), "پیام حالت سرور");

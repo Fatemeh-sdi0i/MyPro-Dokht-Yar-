@@ -6,6 +6,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
+const { goPage } = require("./home-nav-helpers");
 
 const ROOT = process.env.DOKHTYAR_ROOT || path.resolve(__dirname, "../..");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
@@ -136,7 +137,7 @@ async function login() {
 }
 
 async function addCustomer(name) {
-  await page.click('.nav-item[data-page="customers"]');
+  await goPage(page, "customers");
   await page.click("#addCustomerBtn");
   await page.fill('#customerForm input[name="name"]', name);
   await page.fill('#customerForm input[name="phone"]', "09120000000");
@@ -167,7 +168,7 @@ test("رمزنگاری: صف آفلاین در IndexedDB متن ساده ندا�
 
   await t.test("بارگذاری مجدد آفلاین: صف و نام مشتری از رمز بازشده خوانده می‌شوند", async () => {
     await page.reload({ waitUntil: "domcontentloaded" });
-    await page.waitForSelector("#loginGate:not([hidden]), .nav-item", { timeout: 10000 });
+    await page.waitForSelector("#loginGate:not([hidden]), .nav-item", { timeout: 10000, state: "attached" });
     await sleep(500);
     assert.equal(await pending(), 1, "تغییر صف با بارگذاری مجدد از بین نرفته");
     const [op] = await page.evaluate(() => Sync.pendingOps());
@@ -237,7 +238,7 @@ test("از دست رفتن کلید: داده حذف نمی‌شود، کلید 
     assert.equal(state.posts.length, before, "هیچ ارسالی نباید انجام شود");
     assert.equal((await rawRecords("queue")).length, 1, "رکورد همچنان هست");
     assert.equal((await rawDeviceKey()).exists, false, "کلید تازه نباید ساخته شود");
-    await page.click('.nav-item[data-page="settings"]');
+    await goPage(page, "settings");
     await page.waitForSelector("#syncLocked:not([hidden])", { timeout: 5000 });
     const text = await page.textContent("#syncLocked");
     assert.ok(text.includes("قابل خواندن نیستند"), "پیام قفل دیده شود");

@@ -8,6 +8,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { chromium } = require("playwright");
+const { goPage } = require("./home-nav-helpers");
 
 const ROOT = process.env.DOKHTYAR_ROOT || path.resolve(__dirname, "../..");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".json": "application/json" };
@@ -173,13 +174,13 @@ async function openServerApp(dialogs = []) {
 }
 
 async function addCustomer(page, name, phone) {
-  await page.click('.nav-item[data-page="customers"]');
+  await goPage(page, "customers");
   await page.click("#addCustomerBtn");
   await page.fill('#customerForm input[name="name"]', name);
   await page.fill('#customerForm input[name="phone"]', phone);
   await page.click('#customerForm button[type="submit"]');
   await waitFor(() => page.evaluate((n) => (document.querySelector("#customersBody")?.textContent || "").includes(n), name), "نمایش " + name);
-  await page.click('.nav-item[data-page="settings"]');
+  await goPage(page, "settings");
 }
 
 async function download(page, selector) {
@@ -233,7 +234,7 @@ test("سرور: فایل که سرور رد می‌کند، هیچ تغییری 
     ],
     orders: [], staff: [], transactions: [],
   }));
-  await page.click('.nav-item[data-page="settings"]');
+  await goPage(page, "settings");
   await page.setInputFiles("#backupCheckFile", bad);
   await openSettingsDetails(page);
   await page.click("#backupCheckBtn");
@@ -251,7 +252,7 @@ test("سرور: فایل حالت محلی در حالت سرور بازگردا
   const { page } = await openServerApp();
   const local = path.join(tmp, "local.json");
   fs.writeFileSync(local, JSON.stringify({ settings: {}, customers: [], orders: [], staff: [], transactions: [] }));
-  await page.click('.nav-item[data-page="settings"]');
+  await goPage(page, "settings");
   await page.setInputFiles("#backupCheckFile", local);
   await openSettingsDetails(page);
   await page.click("#backupCheckBtn");
@@ -261,7 +262,7 @@ test("سرور: فایل حالت محلی در حالت سرور بازگردا
 
 test("سرور: حذف نرم تراکنش، فهرست حذف‌شده‌ها و بازگردانی", async () => {
   const { page, errors } = await openServerApp([{ ok: true }, { ok: true }]);
-  await page.click('.nav-item[data-page="finance"]');
+  await goPage(page, "finance");
   await page.click("#addTxBtn");
   await page.fill('#txForm input[name="amount"]', "777000");
   await page.click('#txForm button[type="submit"]');

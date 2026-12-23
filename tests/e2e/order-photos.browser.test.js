@@ -8,6 +8,7 @@ const os = require("os");
 const path = require("path");
 const playwright = require("playwright");
 const { probeCapabilities, runGated } = require("./engine-capabilities.js");
+const { goPage } = require("./home-nav-helpers");
 const ENGINE = process.env.BROWSER || "chromium"; // chromium | firefox | webkit (CI: browser-compat)
 
 const ROOT = process.env.DOKHTYAR_ROOT || path.resolve(__dirname, "../..");
@@ -73,7 +74,7 @@ async function openLocal(init) {
 }
 
 async function openOrderForm(page) {
-  await page.click('.nav-item[data-page="orders"]');
+  await goPage(page, "orders");
   await page.click("#addOrderBtn");
   await page.waitForSelector("#orderForm.show");
 }

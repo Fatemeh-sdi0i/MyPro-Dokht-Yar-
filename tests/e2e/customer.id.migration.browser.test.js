@@ -7,6 +7,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
+const { goPage } = require("./home-nav-helpers");
 
 const ROOT = process.env.DOKHTYAR_ROOT || path.resolve(__dirname, "../..");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
@@ -135,7 +136,7 @@ test("نام تکراری مهاجرت را متوقف می‌کند؛ داده 
   assert.equal(await page.evaluate(() => state.customers.some((c) => c.id)), false, "شناسه‌ای ساخته نشده");
   assert.deepEqual(await snapshotKeys(page), [], "نسخه‌ی پیش از مهاجرت ساخته نشده");
 
-  await page.click('.nav-item[data-page="customers"]');
+  await goPage(page, "customers");
   await page.locator("#customersBody tr").first().locator("[data-delete-customer]").click();
   await page.waitForTimeout(300);
   assert.equal(await page.evaluate(() => state.customers.filter((c) => c.deletedAt).length), 0, "حذف انجام نشد");

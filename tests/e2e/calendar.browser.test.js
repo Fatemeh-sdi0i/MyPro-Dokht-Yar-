@@ -8,6 +8,7 @@ const fs = require("fs");
 const path = require("path");
 const playwright = require("playwright");
 const { installSimulation } = require("./engine-capabilities.js");
+const { goPage } = require("./home-nav-helpers");
 
 const ROOT = path.resolve(__dirname, "../..");
 const ENGINE = process.env.BROWSER || "chromium";
@@ -74,7 +75,7 @@ async function seedOrders(page) {
 test("تقویم از منوی اصلی باز می‌شود و امروز را نشان می‌دهد", async () => {
   const page = await openApp();
   await seedOrders(page);
-  await page.click('.nav-item[data-page="calendar"]');
+  await goPage(page, "calendar");
   assert.equal(await page.evaluate(() => document.getElementById("calendar").classList.contains("active")), true);
   const range = await page.textContent("#calRange");
   assert.ok(range.length > 0, "عنوان بازه نمایش داده شود");
@@ -84,7 +85,7 @@ test("تقویم از منوی اصلی باز می‌شود و امروز را 
 test("سفارش روی روز تحویلش قرار می‌گیرد؛ دیرکرد در بالا نمایش داده می‌شود", async () => {
   const page = await openApp();
   await seedOrders(page);
-  await page.click('.nav-item[data-page="calendar"]');
+  await goPage(page, "calendar");
   // امروز: سه سفارش فعال + یکی تحویل‌شده = ۴؛ لغوشده و بدون‌تاریخ نباید شمرده شوند
   assert.equal(await page.locator(".cal-cell.today .cal-count").textContent(), "۴");
   assert.equal(await page.locator("#calLate").isVisible(), true);
@@ -99,7 +100,7 @@ test("سفارش روی روز تحویلش قرار می‌گیرد؛ دیرک�
 test("تحویل‌شده با کلاس جدا و بدون وضعیت فعال نمایش داده می‌شود", async () => {
   const page = await openApp();
   await seedOrders(page);
-  await page.click('.nav-item[data-page="calendar"]');
+  await goPage(page, "calendar");
   await page.click('.cal-cell.today');
   const done = page.locator('#calDay [data-cal-order="T-DONE"]');
   assert.equal(await done.count(), 1);
@@ -109,7 +110,7 @@ test("تحویل‌شده با کلاس جدا و بدون وضعیت فعال �
 test("فیلتر تعمیر فقط سفارش‌های تعمیر را نشان می‌دهد", async () => {
   const page = await openApp();
   await seedOrders(page);
-  await page.click('.nav-item[data-page="calendar"]');
+  await goPage(page, "calendar");
   await page.click('[data-cal-kind="repair"]');
   assert.equal(await page.getAttribute('[data-cal-kind="repair"]', "aria-pressed"), "true");
   // امروز فقط یک سفارش تعمیر دارد (T-TODAY-2)؛ شمارش روز و فهرست روز باید همین را نشان دهند
@@ -122,7 +123,7 @@ test("فیلتر تعمیر فقط سفارش‌های تعمیر را نشان 
 test("فیلتر باز/تحویل‌شده کار می‌کند", async () => {
   const page = await openApp();
   await seedOrders(page);
-  await page.click('.nav-item[data-page="calendar"]');
+  await goPage(page, "calendar");
   await page.click('[data-cal-state="delivered"]');
   await page.click(".cal-cell.today");
   const keys = await page.$$eval("#calDay [data-cal-order]", (els) => els.map((e) => e.dataset.calOrder));
@@ -132,7 +133,7 @@ test("فیلتر باز/تحویل‌شده کار می‌کند", async () => {
 test("ناوبری ماه: قبل/بعد و امروز", async () => {
   const page = await openApp();
   await seedOrders(page);
-  await page.click('.nav-item[data-page="calendar"]');
+  await goPage(page, "calendar");
   const initial = await page.textContent("#calRange");
   await page.click('[data-cal="next"]');
   const next = await page.textContent("#calRange");
@@ -148,7 +149,7 @@ test("ناوبری ماه: قبل/بعد و امروز", async () => {
 test("نمای هفته ۷ روز را نشان می‌دهد و امروز همچنان شمارش درست دارد", async () => {
   const page = await openApp();
   await seedOrders(page);
-  await page.click('.nav-item[data-page="calendar"]');
+  await goPage(page, "calendar");
   await page.click('[data-cal-view="week"]');
   assert.equal(await page.locator(".cal-wday").count(), 7);
   assert.equal(await page.locator(".cal-wday.today .cal-count").textContent(), "۴");
@@ -159,7 +160,7 @@ test("نمای هفته ۷ روز را نشان می‌دهد و امروز هم
 test("کلیک روی سفارش، جزئیات همان سفارش را باز می‌کند", async () => {
   const page = await openApp();
   await seedOrders(page);
-  await page.click('.nav-item[data-page="calendar"]');
+  await goPage(page, "calendar");
   await page.click('#calDay [data-cal-order="T-TODAY-1"]');
   assert.equal(await page.evaluate(() => document.getElementById("orderDetail").classList.contains("active")), true);
   assert.equal(await page.evaluate(() => state.detailKey), "T-TODAY-1");
@@ -169,7 +170,7 @@ test("موبایل: بدون سرریز افقی و با فهرست روز ان�
   const page = await openApp({ width: 390, height: 844 });
   await seedOrders(page);
   // در موبایل دکمه‌ی تقویم در نوار پایین نیست؛ از دکمه‌ی بالای صفحه باز می‌شود
-  await page.click('.round-btn[data-page="calendar"]');
+  await goPage(page, "calendar");
   assert.equal(await page.evaluate(() => document.getElementById("calendar").classList.contains("active")), true);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   assert.ok(overflow <= 0, `سرریز افقی: ${overflow}px`);

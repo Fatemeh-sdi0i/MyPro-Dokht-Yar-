@@ -7,6 +7,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
+const { goPage } = require("./home-nav-helpers");
 
 const ROOT = path.resolve(__dirname, "../..");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
@@ -52,7 +53,7 @@ const shownCount = (page, sel) => page.$$eval(sel, (els) => els.filter((e) => e.
 const overflowPx = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 async function openPage(page, id) {
   // تقویم در موبایل در نوار پایین نیست؛ همان گزینه‌ی قابل‌مشاهده (نوار یا دکمه‌ی بالا) را می‌زنیم
-  await page.locator(`.nav-item[data-page="${id}"]:visible, .round-btn[data-page="${id}"]:visible`).first().click();
+  await goPage(page, id);
   await page.waitForFunction((want) => document.querySelector(".page.active")?.id === want, id);
 }
 

@@ -7,6 +7,7 @@ const fs = require("fs");
 const path = require("path");
 const playwright = require("playwright");
 const { probeCapabilities, assertFallbackAllowed, installSimulation } = require("./engine-capabilities.js");
+const { goPage } = require("./home-nav-helpers");
 const ENGINE = process.env.BROWSER || "chromium"; // chromium | firefox | webkit (CI: browser-compat)
 
 const ROOT = process.env.DOKHTYAR_ROOT || path.resolve(__dirname, "../..");
@@ -125,7 +126,7 @@ async function addCustomer(page, name) {
 }
 
 async function showCustomers(page) {
-  await page.click('.nav-item[data-page="customers"]');
+  await goPage(page, "customers");
   await page.waitForSelector("#addCustomerBtn", { state: "visible", timeout: 8000 });
 }
 
@@ -342,7 +343,7 @@ keyGated('داده‌ی قابل‌خواندن هرگز حذف نمی‌شود'
 test('پشتیبان JSON همچنان دانلود می‌شود و مشتری‌ها را دارد', async () => {
   const { page } = await openApp();
   await addCustomer(page, 'پشتیبان-آزمون');
-  await page.click('.nav-item[data-page="settings"]');
+  await goPage(page, "settings");
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     page.click("#exportBtn"),
@@ -440,7 +441,7 @@ async function staleTab(page) {
   await waitFor(async () => (await raw(page, V3)) !== null, "پاکت v3");
   await page.evaluate((json) => localStorage.setItem("dokhtyar.v2", json), legacy(['قدیمی-از-زبانه']));
   await page.reload();
-  await page.click('.nav-item[data-page="settings"]');
+  await goPage(page, "settings");
   await waitFor(() => page.evaluate(() => !document.querySelector("#recoveryPanel").hidden), "نمایش پنل بازیابی");
 }
 
@@ -459,7 +460,7 @@ keyGated('بازیابی: نسخه‌ی قدیمی پس از تأیید وارد
   await waitFor(() => page.evaluate(() => document.querySelector("#customersBody").textContent.includes("قدیمی-از-زبانه")), "نمایش داده‌ی قدیمی بعد از بازیابی");
 
   plan.push({ ok: true });
-  await page.click('.nav-item[data-page="settings"]');
+  await goPage(page, "settings");
   await page.click("#recoveryUndo");
   await waitFor(() => page.evaluate(() => document.querySelector("#customersBody").textContent.includes("جدید-رمزشده")), "برگشت به داده‌ی جدید");
   assert.equal(await raw(page, "dokhtyar.backup.v3") !== null, true, 'هیچ پشتیبانی حذف نشد');

@@ -6,6 +6,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
+const { goPage } = require("./home-nav-helpers");
 
 const ROOT = path.resolve(__dirname, "../..");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
@@ -46,6 +47,8 @@ async function openApp(viewport, mobile) {
   page.on("pageerror", (e) => pageErrors.push(String(e)));
   await page.goto(base + "/index.html");
   await page.waitForSelector("body[data-ready]", { timeout: 15000 });
+  // نوار پایین و منوی «بیشتر» در صفحه‌ی خانه نیستند (خانه منوی بالای خودش را دارد)
+  await page.evaluate(() => go("orders"));
   return page;
 }
 
@@ -136,7 +139,7 @@ test("موبایل ۳۹۰: هیچ سرریز افقی در صفحه‌ها و د
   await page.click("#navMore");
   assert.equal(await overflowPx(page), 0, "با پنل باز سرریز افقی نیست");
   await page.keyboard.press("Escape");
-  await page.click('.nav-item[data-page="orders"]');
+  await goPage(page, "orders");
   await page.waitForFunction(() => document.querySelector(".page.active")?.id === "orders");
   assert.equal(await overflowPx(page), 0, "صفحه‌ی سفارش‌ها بدون سرریز افقی است");
   assert.deepEqual(pageErrors, []);
@@ -152,7 +155,7 @@ test("دسکتاپ ۱۲۸۰: دکمه‌ی «بیشتر» نمایش داده ن
 
 test("دسکتاپ ۱۲۸۰: کلیک مستقیم روی گزینه‌های ناوبری همچنان کار می‌کند", async () => {
   const page = await openApp({ width: 1280, height: 900 }, false);
-  await page.click('.nav-item[data-page="finance"]');
+  await goPage(page, "finance");
   await page.waitForFunction(() => document.querySelector(".page.active")?.id === "finance");
   assert.equal(await activePage(page), "finance");
   assert.equal(await overflowPx(page), 0);

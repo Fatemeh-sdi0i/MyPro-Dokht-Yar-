@@ -7,6 +7,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
+const { goPage } = require("./home-nav-helpers");
 
 const ROOT = path.resolve(__dirname, "../..");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
@@ -89,7 +90,7 @@ async function openRemote(data) {
 test("سرور: تقویم سفارش‌ها را از due_on واقعی می‌خواند و قانون‌های نمایش را رعایت می‌کند", async () => {
   const data = freshData();
   const page = await openRemote(data);
-  await page.click('.nav-item[data-page="calendar"]');
+  await goPage(page, "calendar");
   await page.waitForFunction(() => document.getElementById("calendar").classList.contains("active"));
   // امروز: سفارش امروز + تحویل‌شده (لغوشده و بی‌تاریخ نه)
   assert.equal(await page.locator(".cal-cell.today .cal-count").textContent(), "۲");
@@ -107,7 +108,7 @@ test("سرور: تقویم سفارش‌ها را از due_on واقعی می‌
 test("سرور: کلیک روی سفارش تقویم، جزئیات همان سفارش (uuid) را باز می‌کند", async () => {
   const data = freshData();
   const page = await openRemote(data);
-  await page.click('.nav-item[data-page="calendar"]');
+  await goPage(page, "calendar");
   await page.click(".cal-cell.today");
   await page.click(`#calDay [data-cal-order="${K.today}"]`);
   await page.waitForFunction(() => document.querySelector(".page.active")?.id === "orderDetail");

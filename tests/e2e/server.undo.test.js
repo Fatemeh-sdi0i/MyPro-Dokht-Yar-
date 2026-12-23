@@ -7,6 +7,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { chromium } = require("playwright");
+const { goPage } = require("./home-nav-helpers");
 
 const ROOT = process.env.DOKHTYAR_ROOT || path.resolve(__dirname, "../..");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".json": "application/json" };
@@ -187,7 +188,7 @@ const expand = (page, bodySel) => page.evaluate((s) => { const d = document.quer
 
 test("سرور: حذف مشتری با تأیید؛ سفارش‌هایش بمانند و مشتری از بخش حذف‌شده‌ها برگردد", async () => {
   const { page, errors, unexpected } = await openServerApp([{ ok: true }, { ok: true }]);
-  await page.click('.nav-item[data-page="customers"]');
+  await goPage(page, "customers");
   await waitFor(() => bodyText(page, "#customersBody").then((t) => t.includes("مشتری-یک")), "نمایش مشتری");
   await page.click('#customersBody [data-delete-customer="' + UUID(1) + '"]');
   await waitFor(async () => !(await isHidden(page, "#custDeletedWrap")), "بخش مشتریان حذف‌شده");
@@ -206,7 +207,7 @@ test("سرور: حذف مشتری با تأیید؛ سفارش‌هایش بما
 
 test("سرور: سفارش مشتری حذف‌شده فقط نمایش داده می‌شود و کنترل تغییر وضعیت و حذف ندارد", async () => {
   const { page, errors } = await openServerApp([], (d) => { d.customers[0].deleted_at = NOW; d.customers[0].version += 1; });
-  await page.click('.nav-item[data-page="orders"]');
+  await goPage(page, "orders");
   await waitFor(async () => (await bodyText(page, "#ordersBody")).includes("مشتری حذف شده"), "برچسب مشتری حذف‌شده");
   const row = await page.evaluate((id) => {
     const cell = [...document.querySelectorAll("#ordersBody tr")].find((tr) => tr.textContent.includes("مشتری-یک"));
@@ -218,7 +219,7 @@ test("سرور: سفارش مشتری حذف‌شده فقط نمایش داده
 
 test("سرور: حذف سفارش و بازگردانی آن از بخش سفارش‌های حذف‌شده", async () => {
   const { page, errors, unexpected } = await openServerApp([{ ok: true }, { ok: true }]);
-  await page.click('.nav-item[data-page="orders"]');
+  await goPage(page, "orders");
   await waitFor(async () => (await bodyText(page, "#ordersBody")).includes("مشتری-دو"), "نمایش سفارش");
   await page.click('#ordersBody [data-delete-order="' + UUID(6) + '"]');
   await waitFor(async () => !(await isHidden(page, "#orderDeletedWrap")), "بخش سفارش‌های حذف‌شده");
@@ -235,7 +236,7 @@ test("سرور: حذف سفارش و بازگردانی آن از بخش سفا�
 
 test("سرور: حذف و بازگردانی همکار", async () => {
   const { page, errors, unexpected } = await openServerApp([{ ok: true }, { ok: true }]);
-  await page.click('.nav-item[data-page="coworkers"]');
+  await goPage(page, "coworkers");
   await waitFor(async () => (await bodyText(page, "#staffBody")).includes("همکار-یک"), "نمایش همکار");
   await page.click('#staffBody [data-delete-staff="' + UUID(7) + '"]');
   await waitFor(async () => !(await isHidden(page, "#staffDeletedWrap")), "بخش همکاران حذف‌شده");

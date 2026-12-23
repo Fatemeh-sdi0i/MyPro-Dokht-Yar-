@@ -5,6 +5,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
+const { goPage } = require("./home-nav-helpers");
 
 const ROOT = process.env.DOKHTYAR_ROOT || path.resolve(__dirname, "../..");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
@@ -60,7 +61,7 @@ async function openApp(dialogs = []) {
 }
 
 async function addIncome(page, amount) {
-  await page.click('.nav-item[data-page="finance"]');
+  await goPage(page, "finance");
   await page.click("#addTxBtn");
   await page.fill('#txForm input[name="amount"]', String(amount));
   await page.click('#txForm button[type="submit"]');
@@ -89,7 +90,7 @@ test("حذف نرم: از جمع‌ها کم می‌شود، در فهرست ح�
   await waitFor(async () => (await deletedCount(page)) === 1, "ماندگاری حذف");
   assert.equal(await liveTotal(page), base);
 
-  await page.click('.nav-item[data-page="finance"]');
+  await goPage(page, "finance");
   await page.click("#txDeletedWrap summary"); // بخش حذف‌شده‌ها بسته است؛ کاربر آن را باز می‌کند
   await page.click(`[data-restore-tx="${row}"]`);
   await waitFor(async () => (await liveTotal(page)) === base + 125000, "بازگردانی");

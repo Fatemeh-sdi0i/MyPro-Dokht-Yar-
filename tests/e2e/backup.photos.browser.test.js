@@ -11,6 +11,7 @@ const path = require("path");
 const playwright = require("playwright");
 const { probeCapabilities, runGated } = require("./engine-capabilities.js");
 const { openSettingsDetails } = require("./settings-helpers");
+const { goPage } = require("./home-nav-helpers");
 
 const ROOT = process.env.DOKHTYAR_ROOT || path.resolve(__dirname, "../..");
 const ENGINE = process.env.BROWSER || "chromium"; // chromium | firefox | webkit (CI: browser-compat)
@@ -113,7 +114,7 @@ const snapshot = (page) => page.evaluate(async () => {
 });
 
 async function exportBackup(page) {
-  await page.click('.nav-item[data-page="settings"]');
+  await goPage(page, "settings");
   const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#exportBtn")]);
   const file = path.join(tmp, `backup-${Date.now()}-${Math.random().toString(36).slice(2)}.json`);
   await dl.saveAs(file);
@@ -121,7 +122,7 @@ async function exportBackup(page) {
 }
 
 async function restoreFrom(page, file) {
-  await page.click('.nav-item[data-page="settings"]');
+  await goPage(page, "settings");
   await page.setInputFiles("#backupCheckFile", file);
   await openSettingsDetails(page);
   await page.click("#backupCheckBtn");
@@ -167,7 +168,7 @@ photoGated("همان دستگاه: بازگردانی سفارش‌های حذف
   assert.deepEqual(errors, []);
 
   // بررسی: حذف فقط با تأیید دو مرحله‌ای و فقط همان عکس
-  await page.click('.nav-item[data-page="settings"]');
+  await goPage(page, "settings");
   await page.waitForSelector('#photoCheckList [data-act="delete"]', { timeout: 10000 });
   await page.click('#photoCheckList [data-act="delete"]');
   await page.waitForSelector('#photoCheckList [data-act="confirm-delete"]', { timeout: 10000 });
@@ -204,7 +205,7 @@ photoGated("سفارش قدیمی بدون uid: وصل صریح عکس قدیم�
   await page.evaluate(async (leg) => {
     const legacy = await PhotoStore.testing.putLegacy(leg, new Uint8Array([5, 5, 5]));
   }, LEG);
-  await page.click('.nav-item[data-page="settings"]');
+  await goPage(page, "settings");
   await waitFor(() => page.evaluate(() => !document.querySelector("#photoCheckCard").hidden), "نمایش پنل");
   await page.click('#photoCheckList [data-act="attach"]');
   await page.waitForSelector("#photoCheckList select[data-target]", { timeout: 10000 });
@@ -300,7 +301,7 @@ photoGated("ارجاع یتیم و ردیف یتیم: بازگردانی هیچ�
   assert.equal(after.counts.F, 1);
 
   // حذف ارجاع بی‌ردیف (با شناسه‌ی همان عکس): فقط همان ارجاع برداشته می‌شود
-  await page.click('.nav-item[data-page="settings"]');
+  await goPage(page, "settings");
   for (const id of [gone, orphan]) {
     await page.waitForSelector(`#photoCheckList [data-act="delete"][data-id="${id}"]`, { timeout: 10000 });
     await page.click(`#photoCheckList [data-act="delete"][data-id="${id}"]`);

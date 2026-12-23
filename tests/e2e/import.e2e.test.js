@@ -3,6 +3,7 @@
 const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
+const { goPage } = require("./home-nav-helpers");
 
 const BASE = process.env.E2E_BASE || "http://127.0.0.1:3000";
 const EMAIL = process.env.E2E_EMAIL;
@@ -56,7 +57,7 @@ test("انتقال داده‌ی مرورگر به سرور خالی، با حف
   await page.click('#loginForm button[type="submit"]');
   await page.waitForSelector("#loginGate[hidden]", { state: "attached" });
 
-  await page.click('.nav-item[data-page="settings"]');
+  await goPage(page, "settings");
   await page.waitForSelector("#importBtn:not([hidden])");
   await page.click("#importBtn");
   await page.waitForFunction(() => document.querySelector("#toast").textContent.includes("منتقل شدند"), null, { timeout: 20000 });
@@ -81,7 +82,7 @@ test("انتقال داده‌ی مرورگر به سرور خالی، با حف
 test("بار دوم انتقال انجام نمی‌شود", async () => {
   await page.reload();
   await page.waitForSelector("#loginGate[hidden]", { state: "attached" });
-  await page.click('.nav-item[data-page="settings"]');
+  await goPage(page, "settings");
   assert.equal(await page.isVisible("#importBtn"), false);
 });
 

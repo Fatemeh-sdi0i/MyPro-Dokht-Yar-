@@ -6,6 +6,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
+const { goPage } = require("./home-nav-helpers");
 
 const ROOT = process.env.DOKHTYAR_ROOT || path.resolve(__dirname, "../..");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
@@ -149,12 +150,12 @@ async function login(email, pw) {
   await page.waitForSelector("#loginGate[hidden]", { state: "attached" });
 }
 async function logoutViaUi() {
-  await page.click('.nav-item[data-page="settings"]');
+  await goPage(page, "settings");
   await page.click("#logoutBtn");
   await page.waitForSelector("#loginGate:not([hidden])");
 }
 async function addCustomer(name) {
-  await page.click('.nav-item[data-page="customers"]');
+  await goPage(page, "customers");
   await page.click("#addCustomerBtn");
   await page.fill('#customerForm input[name="name"]', name);
   await page.fill('#customerForm input[name="phone"]', "09121234567");
@@ -197,7 +198,7 @@ test("جداسازی، خروج آفلاین و همگام‌سازی بین م�
     await sleep(800);
     assert.equal(await pending(), 0);
     assert.deepEqual(names("B"), []);
-    await page.click('.nav-item[data-page="customers"]');
+    await goPage(page, "customers");
     assert.equal((await page.textContent("body")).includes("مشتری آفلاین الف"), false);
     await logoutViaUi();
   });
@@ -236,7 +237,7 @@ test("تغییر پذیرفته‌نشده در فهرست دیده می‌شو�
     await page.evaluate(() => syncNow());
     await waitFor(async () => (await rejectedCount()) === 1, "ثبت در فهرست ردشده");
     assert.equal(await pending(), 0);
-    await page.click('.nav-item[data-page="settings"]');
+    await goPage(page, "settings");
     await page.waitForSelector("#rejectedBox:not([hidden])");
     const text = await page.textContent("#rejectedList");
     assert.ok(text.includes("مشتری"), "عنوان تغییر دیده شود");

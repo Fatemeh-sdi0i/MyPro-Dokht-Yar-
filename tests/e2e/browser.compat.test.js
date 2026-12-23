@@ -8,6 +8,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const playwright = require("playwright");
+const { goPage } = require("./home-nav-helpers");
 
 const ROOT = process.env.DOKHTYAR_ROOT || path.resolve(__dirname, "../..");
 const ENGINE = process.env.BROWSER || "chromium";
@@ -66,7 +67,7 @@ test(`[${ENGINE}] ذخیره‌ی رمزشده پس از بارگذاری مجد
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: "allow" });
   contexts.push(ctx);
   const { page, errors } = await open(ctx);
-  await page.click('.nav-item[data-page="customers"]');
+  await goPage(page, "customers");
   await page.click("#addCustomerBtn");
   await page.fill("#customerForm input[name=name]", CUSTOMER);
   await page.fill("#customerForm input[name=phone]", PHONE);
@@ -93,7 +94,7 @@ test(`[${ENGINE}] ذخیره‌ی رمزشده پس از بارگذاری مجد
     // بارگذاری مجدد: کلید از IndexedDB خوانده و داده رمزگشایی می‌شود
     await page.reload();
     await waitFor(() => page.evaluate(() => document.body.dataset.ready === "true"), "بارگذاری مجدد");
-    await page.click('.nav-item[data-page="customers"]');
+    await goPage(page, "customers");
     await waitFor(() => page.evaluate((n) => (document.querySelector("#customersBody")?.textContent || "").includes(n), CUSTOMER), "ماندگاری مشتری پس از بارگذاری مجدد");
   }
   assert.deepEqual(errors, []);
@@ -103,7 +104,7 @@ test(`[${ENGINE}] پشتیبان رمزشده با گذرواژه‌ی درست 
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: "allow" });
   contexts.push(ctx);
   const { page, errors } = await open(ctx);
-  await page.click('.nav-item[data-page="settings"]');
+  await goPage(page, "settings");
   await page.fill("#backupPassword", PASS);
   await page.fill("#backupPassword2", PASS);
   const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#exportEncryptedBtn")]);
@@ -135,7 +136,7 @@ test(`[${ENGINE}] اگر کلید در IndexedDB ذخیره نشود، حالت 
   });
   const { page, errors } = await open(ctx);
   await waitFor(() => page.evaluate(() => LocalStore.getStatus().sessionOnly === true), "حالت فقط‌نشست");
-  await page.click('.nav-item[data-page="customers"]');
+  await goPage(page, "customers");
   await page.click("#addCustomerBtn");
   await page.fill("#customerForm input[name=name]", CUSTOMER);
   await page.fill("#customerForm input[name=phone]", PHONE);

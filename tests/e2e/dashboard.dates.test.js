@@ -5,6 +5,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
+const { goPage } = require("./home-nav-helpers");
 
 const ROOT = process.env.DOKHTYAR_ROOT || path.resolve(__dirname, "../..");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
@@ -62,7 +63,7 @@ const txCount = (page) => page.evaluate(() => state.transactions.length);
 async function addOrder(page, { due, price, status = "delivered", customer = "مشتری-تاریخ" }) {
   // پس از تاریخ نامعتبر، فرم باز می‌ماند (رفتار مورد انتظار)؛ پیش از تلاش بعدی با Escape می‌بندیم
   await page.keyboard.press("Escape");
-  await page.click('.nav-item[data-page="orders"]');
+  await goPage(page, "orders");
   await page.click("#addOrderBtn");
   await page.fill('#orderForm input[name="customer"]', customer);
   await page.fill('#orderForm input[name="description"]', "دوخت-آزمون");
@@ -89,7 +90,7 @@ test("فرم سفارش: تاریخ تحویل نامعتبر پذیرفته ن�
 
 test("فرم تراکنش: تاریخ نامعتبر رد می‌شود", async () => {
   const { page, errors } = await openApp();
-  await page.click('.nav-item[data-page="finance"]');
+  await goPage(page, "finance");
   await page.click("#addTxBtn");
   await page.fill('#txForm input[name="amount"]', "50000");
   await page.fill('#txForm input[name="date"]', "۱۴۰۵/۱۳/۰۱");
@@ -104,7 +105,7 @@ test("فرم تراکنش: تاریخ نامعتبر رد می‌شود", async 
 test("نمودار عملکرد ماهانه از سفارش‌های تحویل‌شده ساخته می‌شود", async () => {
   const { page, errors } = await openApp();
   await addOrder(page, { due: "۱۴۰۵/۰۸/۱۰", price: 500000 }); // آبان، تحویل‌شده
-  await page.click('.nav-item[data-page="dashboard"]').catch(() => {});
+  await goPage(page, "dashboard").catch(() => {});
   await waitFor(() => page.evaluate(() => document.querySelectorAll("#monthlyChart circle").length === 12), "نقاط نمودار");
   const labels = await page.textContent("#monthlyLabels");
   assert.match(labels, /آبان/);
@@ -114,7 +115,7 @@ test("نمودار عملکرد ماهانه از سفارش‌های تحویل
   assert.equal(Math.min(...cys), cys[7], "آبان (ماه هشتم) بالاترین نقطه است");
   // سفارش بدون تاریخ تحویل در مجموع هست و یادداشت توضیح می‌دهد
   await addOrder(page, { due: "", price: 200000, customer: "بدون-تاریخ" });
-  await page.click('.nav-item[data-page="dashboard"]').catch(() => {});
+  await goPage(page, "dashboard").catch(() => {});
   await waitFor(() => page.evaluate(() => !document.querySelector("#monthlyNote").hidden), "یادداشت نمودار");
   assert.match(await page.textContent("#monthlyNote"), /در نمودار نمی‌آیند/);
   assert.deepEqual(errors, []);
@@ -136,7 +137,7 @@ test("اعتبارسنجی مبلغ و نام در حالت محلی: ورودی
   const submit = async (formSel) => { await page.click(`${formSel} button[type="submit"]`); await sleep(250); };
 
   const orders = await orderCount(page);
-  await page.click('.nav-item[data-page="orders"]');
+  await goPage(page, "orders");
   await page.click("#addOrderBtn");
   await noValidate("#orderForm");
   await page.fill('#orderForm input[name="customer"]', "مشتری-قیمت");
@@ -151,7 +152,7 @@ test("اعتبارسنجی مبلغ و نام در حالت محلی: ورودی
   await page.keyboard.press("Escape");
 
   const customers = await page.evaluate(() => state.customers.length);
-  await page.click('.nav-item[data-page="customers"]');
+  await goPage(page, "customers");
   await page.click("#addCustomerBtn");
   await noValidate("#customerForm");
   await page.fill("#customerForm input[name=name]", "   ");
@@ -161,7 +162,7 @@ test("اعتبارسنجی مبلغ و نام در حالت محلی: ورودی
   await page.keyboard.press("Escape");
 
   const txs = await txCount(page);
-  await page.click('.nav-item[data-page="finance"]');
+  await goPage(page, "finance");
   await page.click("#addTxBtn");
   await noValidate("#txForm");
   await page.fill('#txForm input[name="amount"]', "1.5");

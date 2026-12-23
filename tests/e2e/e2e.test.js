@@ -4,6 +4,7 @@
 const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
+const { goPage } = require("./home-nav-helpers");
 
 const BASE = process.env.E2E_BASE || "http://127.0.0.1:3000";
 const EMAIL = process.env.E2E_EMAIL;
@@ -49,14 +50,14 @@ test("ورود درست، مشتری و سفارش ثبت می‌شود و وض�
   await page.waitForSelector("#loginGate[hidden]", { state: "attached" });
 
   customerName = "مشتری تستی " + Date.now();
-  await page.click('.nav-item[data-page="customers"]');
+  await goPage(page, "customers");
   await page.click("#addCustomerBtn");
   await page.fill('#customerForm input[name="name"]', customerName);
   await page.fill('#customerForm input[name="phone"]', "09121234567");
   await page.click('#customerForm button[type="submit"]');
   await page.waitForFunction((n) => document.querySelector("#customersBody").textContent.includes(n), customerName);
 
-  await page.click('.nav-item[data-page="orders"]');
+  await goPage(page, "orders");
   await page.click("#addOrderBtn");
   await page.fill('#orderForm input[name="customer"]', customerName);
   await page.fill('#orderForm input[name="description"]', "کت و شلوار تستی");
@@ -74,12 +75,12 @@ test("ورود درست، مشتری و سفارش ثبت می‌شود و وض�
 test("داده‌ها بعد از بارگذاری مجدد صفحه از سرور برمی‌گردند", async () => {
   await page.reload();
   await page.waitForSelector("#loginGate[hidden]", { state: "attached" });
-  await page.click('.nav-item[data-page="orders"]');
+  await goPage(page, "orders");
   await page.waitForFunction((n) => document.querySelector("#ordersBody").textContent.includes(n), customerName);
 });
 
 test("خروج از حساب، صفحه ورود را برمی‌گرداند", async () => {
-  await page.click('.nav-item[data-page="settings"]');
+  await goPage(page, "settings");
   await page.click("#logoutBtn");
   await page.waitForSelector("#loginGate:not([hidden])");
 });
