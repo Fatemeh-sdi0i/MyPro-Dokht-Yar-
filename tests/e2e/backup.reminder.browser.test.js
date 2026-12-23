@@ -5,6 +5,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
+const { goPage } = require("./home-nav-helpers");
 
 const ROOT = process.env.DOKHTYAR_ROOT || path.resolve(__dirname, "../..");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
@@ -40,7 +41,7 @@ after(async () => {
 async function openSettings(page) {
   await page.goto(base + "/index.html");
   await page.waitForSelector("body[data-ready]", { timeout: 10000 });
-  await page.click('.nav-item[data-page="settings"]');
+  await goPage(page, "settings");
   await page.waitForSelector("#backupReminder", { state: "attached" });
 }
 
@@ -75,7 +76,7 @@ test("پشتیبان ۸ روز پیش: هشدار «بیش از ۷ روز» نم
   await page.evaluate(([k, at]) => localStorage.setItem(k, JSON.stringify({ lastBackupAt: at })), [META, Date.now() - 8 * DAY]);
   await page.reload();
   await page.waitForSelector("body[data-ready]", { timeout: 10000 });
-  await page.click('.nav-item[data-page="settings"]');
+  await goPage(page, "settings");
   await page.waitForFunction(() => document.querySelector("#backupReminder").textContent.includes("بیش از ۷ روز"), null, { timeout: 5000 });
   const text = await reminderText(page);
   assert.match(text, /\(۸ روز پیش\)/);
@@ -88,7 +89,7 @@ test("پشتیبان رمزشده هم زمان را ثبت می‌کند و ه�
   await page.evaluate(([k, at]) => localStorage.setItem(k, JSON.stringify({ lastBackupAt: at })), [META, Date.now() - 9 * DAY]);
   await page.reload();
   await page.waitForSelector("body[data-ready]", { timeout: 10000 });
-  await page.click('.nav-item[data-page="settings"]');
+  await goPage(page, "settings");
   await page.waitForFunction(() => document.querySelector("#backupReminder").textContent.includes("بیش از ۷ روز"), null, { timeout: 5000 });
   await page.fill("#backupPassword", "گذرواژه-آزمایشی-۱۲۳");
   await page.fill("#backupPassword2", "گذرواژه-آزمایشی-۱۲۳");

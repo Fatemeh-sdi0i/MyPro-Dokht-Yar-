@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 // فقط این مسیرها از ریشه‌ی پروژه سرو می‌شوند؛ کد بک‌اند و تست‌ها هرگز سرو نمی‌شوند
-const ALLOWED = ['index.html', 'manifest.webmanifest', 'sw.js', 'css/', 'js/', 'icons/'];
+const ALLOWED = ['index.html', 'manifest.webmanifest', 'sw.js', 'css/', 'js/', 'icons/', 'assets/'];
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -12,6 +12,7 @@ const TYPES = {
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
 };

@@ -7,6 +7,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { chromium } = require("playwright");
+const { goPage } = require("./home-nav-helpers");
 
 const BASE = process.env.E2E_BASE || "http://127.0.0.1:3000";
 const EMAIL = process.env.E2E_EMAIL;
@@ -50,7 +51,7 @@ async function openAsAdmin() {
 }
 
 async function exportJson(page) {
-  await page.click('.nav-item[data-page="settings"]');
+  await goPage(page, "settings");
   const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 10000 }), page.click("#exportBtn")]);
   const file = path.join(tmp, "export-" + Date.now() + ".json");
   await dl.saveAs(file);
@@ -60,7 +61,7 @@ async function exportJson(page) {
 async function restoreFromText(page, text, name) {
   const file = path.join(tmp, name);
   fs.writeFileSync(file, text, "utf8");
-  await page.click('.nav-item[data-page="settings"]');
+  await goPage(page, "settings");
   await page.setInputFiles("#backupCheckFile", file);
   await openSettingsDetails(page);
   await page.click("#backupCheckBtn");
@@ -75,7 +76,7 @@ test("سرور واقعی: بازگردانی فایل سالم و نسخه‌ی
   const before1 = await exportJson(page);
   const marker = "بازگردانی-واقعی-" + Date.now().toString(36);
   // تغییر: یک مشتری تازه که پس از بازگردانی نباید بماند
-  await page.click('.nav-item[data-page="customers"]');
+  await goPage(page, "customers");
   await page.click("#addCustomerBtn");
   await page.fill('#customerForm input[name="name"]', marker);
   await page.fill('#customerForm input[name="phone"]', "0913" + String(Math.floor(1000000 + Math.random() * 8999999)));
@@ -109,7 +110,7 @@ test("سرور واقعی: فایل دست‌کاری‌شده رد می‌شو�
 
 test("سرور واقعی: نسخه‌ی پیش از بازگردانی دانلود می‌شود", { skip: SKIP }, async () => {
   const { page, errors } = await session();
-  await page.click('.nav-item[data-page="settings"]');
+  await goPage(page, "settings");
   await openSettingsDetails(page);
   await page.waitForSelector("#downloadSnapshotBtn:not([hidden])", { timeout: 8000 });
   await openSettingsDetails(page);
@@ -124,7 +125,7 @@ test("سرور واقعی: نسخه‌ی پیش از بازگردانی دانل
 test("سرور واقعی: حذف تراکنش و بازگردانی آن", { skip: SKIP }, async () => {
   const { page, errors } = await session();
   const amount = 123000 + Math.floor(Math.random() * 1000);
-  await page.click('.nav-item[data-page="finance"]');
+  await goPage(page, "finance");
   await page.click("#addTxBtn");
   await page.selectOption('#txForm select[name="kind"]', "expense");
   await page.selectOption('#txForm select[name="category"]', "سایر");

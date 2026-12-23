@@ -9,6 +9,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { chromium } = require("playwright");
+const { goPage } = require("./home-nav-helpers");
 
 const ROOT = process.env.DOKHTYAR_ROOT || path.resolve(__dirname, "../..");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".json": "application/json" };
@@ -140,7 +141,7 @@ async function download(page, selector) {
 test("مدیر: پشتیبان ساده‌ی حالت سرور همان داده را دارد و در حالت محلی نمی‌نویسد", async () => {
   state.customers = [{ id: "c-1", name: CUSTOMER, phone: PHONE, note: "", tier: "regular" }];
   const { page, errors, dialogs } = await openServerApp("admin");
-  await page.click('.nav-item[data-page="settings"]');
+  await goPage(page, "settings");
   const dl = await download(page, "#exportBtn");
   assert.equal(dl.name, "dokhtyar-backup.json");
   const data = JSON.parse(dl.text);
@@ -162,7 +163,7 @@ test("مدیر: پشتیبان ساده‌ی حالت سرور همان داده
 test("مدیر: پشتیبان رمزشده‌ی حالت سرور بدون متن ساده است و با گذرواژه‌ی درست برمی‌گردد", async () => {
   state.customers = [{ id: "c-2", name: CUSTOMER, phone: PHONE, note: "", tier: "regular" }];
   const { page, errors } = await openServerApp("admin");
-  await page.click('.nav-item[data-page="settings"]');
+  await goPage(page, "settings");
   await page.fill("#backupPassword", PASS);
   await page.fill("#backupPassword2", PASS);
   const dl = await download(page, "#exportEncryptedBtn");
@@ -189,7 +190,7 @@ test("مدیر: پشتیبان رمزشده‌ی حالت سرور بدون مت
 test("غیرمدیر: /export با 403 رد می‌شود، فایلی دانلود نمی‌شود و داده تغییر نمی‌کند", async () => {
   state.customers = [{ id: "c-3", name: CUSTOMER, phone: PHONE, note: "", tier: "regular" }];
   const { page, errors } = await openServerApp("staff");
-  await page.click('.nav-item[data-page="settings"]');
+  await goPage(page, "settings");
   let downloaded = false;
   page.on("download", () => { downloaded = true; });
   await page.click("#exportBtn");

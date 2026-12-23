@@ -8,6 +8,7 @@ const os = require("os");
 const path = require("path");
 const { chromium } = require("playwright");
 const { openSettingsDetails } = require("./settings-helpers");
+const { goPage } = require("./home-nav-helpers");
 
 const ROOT = process.env.DOKHTYAR_ROOT || path.resolve(__dirname, "../..");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".json": "application/json" };
@@ -72,13 +73,13 @@ async function openApp(storageSeed = null) {
 }
 
 async function addCustomer(page, name) {
-  await page.click('.nav-item[data-page="customers"]');
+  await goPage(page, "customers");
   await page.click("#addCustomerBtn");
   await page.fill("#customerForm input[name=name]", name);
   await page.fill("#customerForm input[name=phone]", PHONE);
   await page.click("#customerForm button[type=submit]");
   await waitFor(() => page.evaluate((n) => (document.querySelector("#customersBody")?.textContent || "").includes(n), name), "نمایش " + name);
-  await page.click('.nav-item[data-page="settings"]');
+  await goPage(page, "settings");
 }
 
 async function downloadPlainBackup(page) {
@@ -201,7 +202,7 @@ test("لغو و بارگذاری مجدد: رکورد آماده‌سازی بع
   // بارگذاری مجدد صفحه: رکورد هنوز معتبر است و همان وضعیت «ساخته شده» را نشان می‌دهد
   await page.reload();
   await waitFor(() => page.evaluate(() => document.readyState === "complete"), "بارگذاری مجدد");
-  await page.click('.nav-item[data-page="settings"]'); // بعد از بارگذاری، صفحه روی داشبورد است
+  await goPage(page, "settings"); // بعد از بارگذاری، صفحه روی داشبورد است
   await openSettingsDetails(page);
   await page.click("#internalCheckBtn");
   await waitFor(() => page.evaluate(() => /ساخته شده/.test(document.querySelector("#releasePendingText").textContent)), "نمایش رکورد بعد از بارگذاری مجدد");
@@ -257,7 +258,7 @@ test("تغییر فایل بعد از تأیید، تأیید را باطل می
 
   await page.reload();
   await waitFor(() => page.evaluate(() => document.readyState === "complete"), "بارگذاری مجدد");
-  await page.click('.nav-item[data-page="settings"]');
+  await goPage(page, "settings");
   await openSettingsDetails(page);
   await page.click("#internalCheckBtn");
   await waitFor(() => page.evaluate(() => /ساخته شده و هنوز بررسی نشده/.test(document.querySelector("#releasePendingText").textContent)), "رکورد بعد از بارگذاری مجدد بررسی‌نشده است");

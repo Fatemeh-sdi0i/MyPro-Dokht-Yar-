@@ -49,7 +49,7 @@
         <section class="page active" id="dashboard">
 
     <!-- Top Navigation Shell -->
-    <header class="sticky top-0 z-30 bg-light-surface-container-lowest border-b border-light-outline-variant/60">
+    <header class="dash-header sticky top-0 z-30 bg-light-surface-container-lowest border-b border-light-outline-variant/60">
       <div class="max-w-[1200px] mx-auto px-gutter-md md:px-page-margin h-[72px] flex items-center justify-between gap-gutter-md">
 
         <div class="flex items-center gap-gutter-lg min-w-0">
@@ -148,7 +148,7 @@
     <main class="max-w-[1200px] mx-auto px-gutter-md md:px-page-margin py-gutter-lg flex flex-col gap-gutter-lg">
 
       <!-- 1. Hero Banner -->
-      <section aria-label="معرفی داشبورد" class="relative rounded-xl overflow-hidden border border-light-outline-variant bg-light-surface-container atelier-shadow min-h-[260px] md:min-h-[320px] flex items-center">
+      <section aria-label="معرفی داشبورد" class="dash-hero relative rounded-xl overflow-hidden border border-light-outline-variant bg-light-surface-container atelier-shadow min-h-[260px] md:min-h-[320px] flex items-center">
         <img src="assets/home/hero.jpg" alt="" class="absolute inset-0 w-full h-full object-cover object-top">
         <div class="absolute inset-0 bg-light-surface-container/90 md:bg-transparent md:bg-gradient-to-l md:from-light-surface-container md:via-light-surface-container/85 md:to-transparent"></div>
 
@@ -246,8 +246,8 @@
               <h2 class="font-headline text-headline-sm text-light-on-surface">عملکرد ماهانه</h2>
             </div>
             <select id="monthlyRange" aria-label="بازه‌ی نمودار" class="rounded-full bg-light-surface-container-low border border-light-outline-variant text-light-on-surface font-label text-label-sm py-1.5 pr-4 pl-8 focus:border-light-primary-container focus:ring-0">
-              <option value="half">۶ ماه اخیر</option>
               <option value="year">امسال</option>
+              <option value="half">۶ ماه اخیر</option>
             </select>
           </header>
 
@@ -272,6 +272,7 @@
             </button>
           </header>
           <div id="attentionStrip" class="flex flex-col gap-3" aria-label="نیاز به توجه"></div>
+          <p id="outstandingLine" class="text-body-sm text-light-on-primary-container/90 pt-2 border-t border-light-on-primary-container/15" hidden></p>
         </article>
       </section>
 
@@ -370,7 +371,7 @@
       </section>
 
       <!-- 6. Bottom CTA -->
-      <section aria-label="ثبت سریع سفارش" class="relative rounded-xl bg-light-primary-container text-light-on-primary-container p-gutter-lg md:px-10 md:py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-gutter-md overflow-hidden atelier-shadow border border-light-primary/80">
+      <section aria-label="ثبت سریع سفارش" class="dash-cta relative rounded-xl bg-light-primary-container text-light-on-primary-container p-gutter-lg md:px-10 md:py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-gutter-md overflow-hidden atelier-shadow border border-light-primary/80">
         <svg class="absolute left-1/3 top-0 h-full w-56 text-light-on-primary-container/15 pointer-events-none" viewBox="0 0 220 120" fill="none" aria-hidden="true">
           <path d="M10 110 C 60 10, 140 110, 210 10" stroke="currentColor" stroke-width="2"></path>
           <path d="M30 115 C 85 25, 155 100, 215 28" stroke="currentColor" stroke-width="1" stroke-dasharray="4 4"></path>

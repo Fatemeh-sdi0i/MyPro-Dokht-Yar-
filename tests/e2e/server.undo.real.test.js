@@ -5,6 +5,7 @@ const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const crypto = require("crypto");
 const { chromium } = require("playwright");
+const { goPage } = require("./home-nav-helpers");
 
 const BASE = process.env.E2E_BASE || "http://127.0.0.1:3000";
 const EMAIL = process.env.E2E_EMAIL;
@@ -100,7 +101,7 @@ test("سرور واقعی: حذف مشتری؛ سفارش‌ها باقی می�
   const { cust, o1 } = await seed(page, "الف");
   await reloadApp(page);
 
-  await page.click('.nav-item[data-page="customers"]');
+  await goPage(page, "customers");
   await waitText(page, "#customersBody", cust.name, "نمایش مشتری آزمایشی");
   await page.click(`#customersBody [data-delete-customer="${cust.id}"]`);
   await waitText(page, "#custDeletedBody", cust.name, "مشتری در بخش حذف‌شده‌ها");
@@ -126,7 +127,7 @@ test("سرور واقعی: حذف مشتری؛ سفارش‌ها باقی می�
   assert.equal(same.description, after.description, "شرح تغییر نکرد");
 
   // سفارش‌ها در فهرست سفارش‌ها با برچسب «مشتری حذف شده» و بدون کنترل
-  await page.click('.nav-item[data-page="orders"]');
+  await goPage(page, "orders");
   await waitText(page, "#ordersBody", "مشتری حذف شده", "برچسب مشتری حذف‌شده");
   const controls = await page.evaluate((name) => {
     const rows = [...document.querySelectorAll("#ordersBody tr")].filter((tr) => tr.textContent.includes(name));
@@ -143,14 +144,14 @@ test("سرور واقعی: بازگردانی مشتری سفارش‌ها را 
   await reloadApp(page);
 
   // سفارش دوم جداگانه حذف می‌شود
-  await page.click('.nav-item[data-page="orders"]');
+  await goPage(page, "orders");
   await orderBtn(page, "data-delete-order", o2.id).waitFor({ timeout: 8000 });
   await orderBtn(page, "data-delete-order", o2.id).click();
   // بخش حذف‌شده‌ها بسته است؛ دکمه‌ی بازگردانی پیش از باز شدن پنهان است
   await orderBtn(page, "data-restore-order", o2.id).waitFor({ state: "attached", timeout: 8000 });
 
   // مشتری حذف و بازگردانی می‌شود
-  await page.click('.nav-item[data-page="customers"]');
+  await goPage(page, "customers");
   await waitText(page, "#customersBody", cust.name, "نمایش مشتری");
   await page.click(`#customersBody [data-delete-customer="${cust.id}"]`);
   await waitText(page, "#custDeletedBody", cust.name, "مشتری حذف‌شده");
@@ -168,7 +169,7 @@ test("سرور واقعی: بازگردانی مشتری سفارش‌ها را 
   assert.equal(st.status, 200, "پس از بازگردانی مشتری تغییر وضعیت مجاز است");
 
   // بازگردانی جداگانه‌ی سفارش از رابط
-  await page.click('.nav-item[data-page="orders"]');
+  await goPage(page, "orders");
   await expand(page, "#orderDeletedBody");
   await orderBtn(page, "data-restore-order", o2.id).click();
   await orderBtn(page, "data-delete-order", o2.id).waitFor({ timeout: 8000 });
@@ -185,7 +186,7 @@ test("سرور واقعی: حذف و بازگردانی همکار", { skip: SKI
   const id = created.body.id;
   await reloadApp(page);
 
-  await page.click('.nav-item[data-page="coworkers"]');
+  await goPage(page, "coworkers");
   await waitText(page, "#staffBody", name, "نمایش همکار");
   await page.click(`#staffBody [data-delete-staff="${id}"]`);
   await waitText(page, "#staffDeletedBody", name, "همکار حذف‌شده");

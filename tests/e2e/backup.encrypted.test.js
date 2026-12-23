@@ -7,6 +7,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { chromium } = require("playwright");
+const { goPage } = require("./home-nav-helpers");
 
 const ROOT = process.env.DOKHTYAR_ROOT || path.resolve(__dirname, "../..");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".json": "application/json" };
@@ -61,13 +62,13 @@ async function openApp() {
   page.on("dialog", (d) => { unexpectedDialogs.push(d.message()); d.dismiss(); });
   await page.goto(base + "/index.html");
   await waitFor(() => page.evaluate(() => document.readyState === "complete"), "بارگذاری صفحه");
-  await page.click('.nav-item[data-page="customers"]');
+  await goPage(page, "customers");
   await page.click("#addCustomerBtn");
   await page.fill("#customerForm input[name=name]", CUSTOMER);
   await page.fill("#customerForm input[name=phone]", PHONE);
   await page.click("#customerForm button[type=submit]");
   await waitFor(() => page.evaluate((n) => (document.querySelector("#customersBody")?.textContent || "").includes(n), CUSTOMER), "نمایش مشتری");
-  await page.click('.nav-item[data-page="settings"]');
+  await goPage(page, "settings");
   return { page, errors, unexpectedDialogs };
 }
 

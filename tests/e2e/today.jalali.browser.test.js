@@ -6,6 +6,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
+const { goPage } = require("./home-nav-helpers");
 
 const ROOT = path.resolve(__dirname, "../..");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
@@ -91,7 +92,7 @@ test("نمودار ماهانه ماه و سال واقعی ساعت دستگا�
 test("سفارش و تراکنش جدید تاریخ امروز ساعت دستگاه را می‌گیرند و داده‌ی قبلی تغییر نمی‌کند", async () => {
   const page = await openAt(new Date(2026, 10, 17, 10, 0));
   // سفارش جدید
-  await page.click('.nav-item[data-page="orders"]');
+  await goPage(page, "orders");
   await page.click("#addOrderBtn");
   await page.fill('#orderForm input[name="customer"]', "مشتری امروز");
   await page.fill('#orderForm input[name="description"]', "دوخت آزمون");
@@ -102,7 +103,7 @@ test("سفارش و تراکنش جدید تاریخ امروز ساعت دست�
   assert.equal(created, "۱۴۰۵/۰۸/۲۶", "تاریخ ثبت سفارش جدید امروز شمسی دستگاه است");
 
   // تراکنش جدید با تاریخ خالی
-  await page.click('.nav-item[data-page="finance"]');
+  await goPage(page, "finance");
   await page.click("#addTxBtn");
   await page.fill('#txForm input[name="amount"]', "5000");
   await page.click('#txForm button[type="submit"]');

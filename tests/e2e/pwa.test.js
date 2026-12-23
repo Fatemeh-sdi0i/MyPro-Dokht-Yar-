@@ -6,6 +6,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
+const { goPage } = require("./home-nav-helpers");
 
 const ROOT = process.env.DOKHTYAR_ROOT || path.resolve(__dirname, "../..");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
@@ -91,7 +92,7 @@ test("بارگذاری مجدد آفلاین: برنامه بدون خطا با�
   await ctx.setOffline(true);
   try {
     await page.reload({ waitUntil: "domcontentloaded" });
-    await page.waitForSelector(".nav-item", { timeout: 10000 });
+    await page.waitForSelector(".nav-item", { timeout: 10000, state: "attached" });
     const navCount = await page.locator(".nav-item").count();
     assert.ok(navCount > 0, "منوی برنامه باید نمایش داده شود");
   } finally {
@@ -103,10 +104,10 @@ test("ناوبری بین صفحه‌ها در حالت آفلاین کار می
   await ctx.setOffline(true);
   try {
     await page.reload({ waitUntil: "domcontentloaded" });
-    await page.waitForSelector(".nav-item", { timeout: 10000 });
-    await page.click('.nav-item[data-page="orders"]');
+    await page.waitForSelector(".nav-item", { timeout: 10000, state: "attached" });
+    await goPage(page, "orders");
     await page.waitForSelector("#orders.page.active", { timeout: 5000 });
-    await page.click('.nav-item[data-page="settings"]');
+    await goPage(page, "settings");
     await page.waitForSelector("#settings.page.active", { timeout: 5000 });
   } finally {
     await ctx.setOffline(false);

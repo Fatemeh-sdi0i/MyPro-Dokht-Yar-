@@ -4,6 +4,7 @@
 const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
+const { goPage } = require("./home-nav-helpers");
 
 const BASE = process.env.E2E_BASE || "http://127.0.0.1:3000";
 const EMAIL = process.env.E2E_EMAIL;
@@ -73,13 +74,13 @@ after(async () => {
 test("ثبت آفلاین مشتری و سفارش، خروج آفلاین، و تکمیل روی PostgreSQL", async (t) => {
   await t.test("ثبت آفلاین مشتری و سفارش", async () => {
     await ctx.setOffline(true);
-    await page.click('.nav-item[data-page="customers"]');
+    await goPage(page, "customers");
     await page.click("#addCustomerBtn");
     await page.fill('#customerForm input[name="name"]', CUSTOMER);
     await page.fill('#customerForm input[name="phone"]', PHONE);
     await page.click('#customerForm button[type="submit"]');
     await sleep(300);
-    await page.click('.nav-item[data-page="orders"]');
+    await goPage(page, "orders");
     await page.click("#addOrderBtn");
     await page.fill('#orderForm input[name="customer"]', CUSTOMER);
     await page.fill('#orderForm input[name="description"]', ORDER_DESC);
@@ -196,7 +197,7 @@ test("تعارض وضعیت سفارش: بدون بازنویسی، و تلاش 
   });
 
   await t.test("تلاش مجدد A با تأیید: وضعیت فعلی خوانده و نسخه‌ی تازه فرستاده می‌شود", async () => {
-    await page.click('.nav-item[data-page="settings"]');
+    await goPage(page, "settings");
     await page.waitForSelector("#rejectedBox:not([hidden])");
     const recA = await page.evaluate((id) => Sync.rejectedOps().then((l) => l.find((r) => r.path.includes(id)).opId), orderA);
     await page.click(`#rejectedList button[data-action="retry"][data-op-id="${recA}"]`);

@@ -7,6 +7,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { chromium } = require("playwright");
+const { goPage } = require("./home-nav-helpers");
 
 const BASE = process.env.E2E_BASE || "http://127.0.0.1:3000";
 const EMAIL = process.env.E2E_EMAIL;
@@ -47,13 +48,13 @@ async function openAsAdmin() {
   await page.waitForSelector("#loginGate[hidden]", { state: "attached" });
   await sleep(400);
   // یک مشتری می‌سازیم تا در خروجی دیده شود
-  await page.click('.nav-item[data-page="customers"]');
+  await goPage(page, "customers");
   await page.click("#addCustomerBtn");
   await page.fill('#customerForm input[name="name"]', CUSTOMER);
   await page.fill('#customerForm input[name="phone"]', PHONE);
   await page.click('#customerForm button[type="submit"]');
   await page.waitForFunction((n) => (document.querySelector("#customersBody")?.textContent || "").includes(n), CUSTOMER, { timeout: 8000 });
-  await page.click('.nav-item[data-page="settings"]');
+  await goPage(page, "settings");
   return { page, errors };
 }
 

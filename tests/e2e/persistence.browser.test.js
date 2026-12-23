@@ -7,6 +7,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const playwright = require("playwright");
+const { goPage } = require("./home-nav-helpers");
 const ENGINE = process.env.BROWSER || "chromium"; // chromium | firefox | webkit (CI: browser-compat)
 
 const ROOT = process.env.DOKHTYAR_ROOT || path.resolve(__dirname, "../..");
@@ -99,7 +100,7 @@ test("خطای persist برنامه را نمی‌شکند و پیام «اجا�
   const page = await openApp("throws");
   assert.equal(await text(page), MSG.denied);
   // برنامه کار کند: ورود به تنظیمات بدون خطا
-  await page.click('.nav-item[data-page="settings"]');
+  await goPage(page, "settings");
   assert.equal(await page.evaluate(() => document.querySelector("#settingsForm") !== null), true);
 });
 
