@@ -657,6 +657,19 @@ function renderOutstanding() {
   line.textContent = `مانده‌ی حساب مشتریان: ${formatMoney(total)} تومان در ${toFaDigits(owing.length)} سفارش`;
 }
 
+// خلاصه‌ی وضعیت بالای صفحه‌ی سفارش‌ها (روی کل سفارش‌های زنده، نه فقط فیلترشده)
+function renderOrderKpis(todayIsoStr) {
+  const all = liveOrders();
+  const set = (id, n) => {
+    const el = $(id);
+    if (el) el.textContent = toFaDigits(String(n));
+  };
+  set("#kpiTotal", all.length);
+  set("#kpiProgress", all.filter((o) => o.status === "progress").length);
+  set("#kpiReady", all.filter((o) => o.status === "ready").length);
+  set("#kpiDue", DueStatus.attentionItems(all.filter((o) => !isOrderLocked(o)), todayIsoStr).length);
+}
+
 function renderOrders() {
   refreshCustomerDetail();
   const todayIsoStr = DueStatus.todayIso();
@@ -676,6 +689,8 @@ function renderOrders() {
   const list = $("#dueOnly")?.checked
     ? DueStatus.attentionItems(filtered, todayIsoStr).map((x) => x.order)
     : filtered;
+  renderOrderKpis(todayIsoStr);
+  $("#ordersTotalBadge").textContent = `${toFaDigits(String(list.length))} سفارش`;
   $("#ordersBody").innerHTML =
     list
       .map((o) => {
