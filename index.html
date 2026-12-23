@@ -13,6 +13,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="دوخت‌یار">
   <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/home-stitch.css">
 </head>
 <body>
 <div class="app-shell">
@@ -45,40 +46,378 @@
       <div class="top-user"><span class="avatar" data-bind="ownerInitial">ف</span><span data-bind="ownerName">فاطمه سعیدی</span><span>⌄</span></div>
     </header>
 
-    <section class="page active" id="dashboard">
-      <section class="attention" id="attentionStrip" aria-label="نیاز به توجه" hidden></section>
-      <div class="stats-grid">
-        <article class="stat-card navy"><span class="stat-icon">✓</span><label>تحویل داده شده</label><strong id="statDelivered">۰</strong><small data-static-figure>↑ ۱۳٪ نسبت به ماه قبل</small></article>
-        <article class="stat-card cream"><span class="stat-icon">◇</span><label>آماده تحویل</label><strong id="statReady">۰</strong><small data-static-figure>↑ ۸٪ نسبت به ماه قبل</small></article>
-        <article class="stat-card navy"><span class="stat-icon">✂</span><label>در حال دوخت</label><strong id="statProgress">۰</strong><small data-static-figure>↑ ۳٪ نسبت به ماه قبل</small></article>
-        <article class="stat-card cream"><span class="stat-icon">⌛</span><label>در انتظار شروع</label><strong id="statWaiting">۰</strong><small data-static-figure>↑ ۶٪ نسبت به ماه قبل</small></article>
+        <section class="page active" id="dashboard">
+
+    <!-- Top Navigation Shell -->
+    <header class="sticky top-0 z-30 bg-light-surface-container-lowest border-b border-light-outline-variant/60">
+      <div class="max-w-[1200px] mx-auto px-gutter-md md:px-page-margin h-[72px] flex items-center justify-between gap-gutter-md">
+
+        <div class="flex items-center gap-gutter-lg min-w-0">
+          <button type="button" data-goto="dashboard" class="flex items-center gap-2.5 shrink-0 group">
+            <svg class="w-11 h-8 text-light-primary-container transition-transform duration-state-change group-hover:scale-105" viewBox="0 0 44 32" fill="none" aria-hidden="true">
+              <rect x="4" y="25" width="36" height="4" rx="1.5" fill="currentColor"></rect>
+              <path d="M9 25V13.5C9 9.5 12 7 16 7H32.5C35 7 37 9 37 11.5V25H29V15.5C29 14.1 27.9 13 26.5 13H17V25H9Z" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="2" stroke-linejoin="round"></path>
+              <rect x="14.5" y="3" width="4" height="4" rx="0.8" fill="currentColor"></rect>
+              <circle cx="37.5" cy="14" r="3.2" fill="#FFFFFF" stroke="currentColor" stroke-width="2"></circle>
+              <path d="M13 15V22" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+              <path d="M11 22.5H15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+            </svg>
+            <span class="font-headline text-headline-sm text-light-primary-container leading-tight" data-design-text-token="headline-sm">دوخت‌یار</span>
+          </button>
+
+          <nav aria-label="منوی اصلی" class="hidden lg:flex items-center gap-1">
+            <button type="button" data-goto="dashboard" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-light-primary-container text-light-on-primary-container font-label text-label-md transition-colors duration-state-change">
+              <svg class="ms-ico text-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>
+              <span>خانه</span>
+            </button>
+            <button type="button" data-goto="orders" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-primary-container font-label text-label-md transition-colors duration-state-change">
+              <svg class="ms-ico text-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
+              <span>سفارش‌ها</span>
+            </button>
+            <button type="button" data-goto="calendar" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-primary-container font-label text-label-md transition-colors duration-state-change">
+              <svg class="ms-ico text-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 13h2M11 13h2M15 13h2M7 17h2M11 17h2"/></svg>
+              <span>تقویم</span>
+            </button>
+            <button type="button" data-goto="customers" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-primary-container font-label text-label-md transition-colors duration-state-change">
+              <svg class="ms-ico text-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5c2.5 0 5 1.5 5 4.5"/></svg>
+              <span>مشتریان</span>
+            </button>
+            <button type="button" data-goto="coworkers" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-primary-container font-label text-label-md transition-colors duration-state-change">
+              <svg class="ms-ico text-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><circle cx="12" cy="11" r="2.5"/><path d="M8.5 18c.8-1.6 2-2.5 3.5-2.5s2.7.9 3.5 2.5"/></svg>
+              <span>همکاران</span>
+            </button>
+            <button type="button" data-goto="finance" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-primary-container font-label text-label-md transition-colors duration-state-change">
+              <svg class="ms-ico text-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18"/><circle cx="17" cy="14" r="1.2"/></svg>
+              <span>امور مالی</span>
+            </button>
+            <button type="button" data-goto="reports" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-primary-container font-label text-label-md transition-colors duration-state-change">
+              <svg class="ms-ico text-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+              <span>گزارش‌ها</span>
+            </button>
+            <button type="button" data-goto="settings" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-primary-container font-label text-label-md transition-colors duration-state-change">
+              <svg class="ms-ico text-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>
+              <span>تنظیمات</span>
+            </button>
+          </nav>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm shrink-0">
+          <button type="button" data-goto="settings" class="inline-flex items-center gap-2 pl-2 pr-1.5 py-1 rounded-full hover:bg-light-surface-container-low transition-colors duration-state-change">
+            <span class="home-avatar" data-bind="ownerInitial">ف</span>
+            <span class="font-label text-label-md text-light-on-surface hidden sm:inline" data-bind="ownerName">فاطمه سعیدی</span>
+            <svg class="ms-ico text-[18px] text-light-on-surface-variant" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+
+          <button id="mobileMenuBtn" type="button" aria-label="باز کردن منو" aria-expanded="false" class="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-low text-light-primary-container border border-light-outline-variant">
+            <svg class="ms-ico " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+          </button>
+        </div>
       </div>
-      <p class="outstanding-line" id="outstandingLine" hidden></p>
-      <div class="dashboard-grid">
-        <section class="panel performance">
-          <div class="panel-heading"><h2>↗ عملکرد ماهانه</h2><select id="monthlyRange" aria-label="بازه‌ی نمودار"><option value="year">امسال</option><option value="half">شش ماه اخیر</option></select></div>
-          <div class="revenue-pill"><b>▥ <span id="revenueTotal">۰</span></b><small>درآمد تحویل‌شده (تومان)</small></div>
-          <div class="chart">
-            <div class="chart-lines"><i></i><i></i><i></i><i></i></div>
-            <svg id="monthlyChart" viewBox="0 0 700 190" preserveAspectRatio="none" role="img" aria-label="نمودار درآمد تحویل‌شده در ماه‌های شمسی"></svg>
-            <div class="chart-labels" id="monthlyLabels"></div>
-          </div>
-          <p class="muted" id="monthlyNote" hidden></p>
-        </section>
+
+      <div id="mobileNav" hidden class="lg:hidden border-t border-light-outline-variant/60 bg-light-surface-container-lowest px-gutter-md py-gutter-md">
+        <nav aria-label="منوی موبایل" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <button type="button" data-goto="dashboard" class="flex items-center gap-2 px-3 py-2.5 rounded-DEFAULT bg-light-primary-container text-light-on-primary-container font-label text-label-md">
+            <svg class="ms-ico text-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg><span>خانه</span>
+          </button>
+          <button type="button" data-goto="orders" class="flex items-center gap-2 px-3 py-2.5 rounded-DEFAULT bg-light-surface-container-low text-light-on-surface font-label text-label-md">
+            <svg class="ms-ico text-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg><span>سفارش‌ها</span>
+          </button>
+          <button type="button" data-goto="calendar" class="flex items-center gap-2 px-3 py-2.5 rounded-DEFAULT bg-light-surface-container-low text-light-on-surface font-label text-label-md">
+            <svg class="ms-ico text-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 13h2M11 13h2M15 13h2M7 17h2M11 17h2"/></svg><span>تقویم</span>
+          </button>
+          <button type="button" data-goto="customers" class="flex items-center gap-2 px-3 py-2.5 rounded-DEFAULT bg-light-surface-container-low text-light-on-surface font-label text-label-md">
+            <svg class="ms-ico text-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5c2.5 0 5 1.5 5 4.5"/></svg><span>مشتریان</span>
+          </button>
+          <button type="button" data-goto="coworkers" class="flex items-center gap-2 px-3 py-2.5 rounded-DEFAULT bg-light-surface-container-low text-light-on-surface font-label text-label-md">
+            <svg class="ms-ico text-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><circle cx="12" cy="11" r="2.5"/><path d="M8.5 18c.8-1.6 2-2.5 3.5-2.5s2.7.9 3.5 2.5"/></svg><span>همکاران</span>
+          </button>
+          <button type="button" data-goto="finance" class="flex items-center gap-2 px-3 py-2.5 rounded-DEFAULT bg-light-surface-container-low text-light-on-surface font-label text-label-md">
+            <svg class="ms-ico text-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18"/><circle cx="17" cy="14" r="1.2"/></svg><span>امور مالی</span>
+          </button>
+          <button type="button" data-goto="reports" class="flex items-center gap-2 px-3 py-2.5 rounded-DEFAULT bg-light-surface-container-low text-light-on-surface font-label text-label-md">
+            <svg class="ms-ico text-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>گزارش‌ها</span>
+          </button>
+          <button type="button" data-goto="settings" class="flex items-center gap-2 px-3 py-2.5 rounded-DEFAULT bg-light-surface-container-low text-light-on-surface font-label text-label-md">
+            <svg class="ms-ico text-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg><span>تنظیمات</span>
+          </button>
+        </nav>
       </div>
-        <section class="panel new-order-panel">
-          <div class="section-title"><span>✧</span><h2>ثبت سفارش جدید</h2><span>✧</span></div>
-          <div class="order-types">
-            <button class="type-card" data-new-order="sewing"><div class="fabric-photo sewing-photo">✂</div><b>دوخت لباس</b><small>طراحی و دوخت انواع لباس</small><span class="go">‹</span></button>
-            <button class="type-card" data-new-order="repair"><div class="fabric-photo repair-photo">♧</div><b>تعمیرات لباس</b><small>اصلاح، بازسازی و تعمیر حرفه‌ای</small><span class="go">‹</span></button>
+    </header>
+
+    <!-- Main Dashboard Content -->
+    <main class="max-w-[1200px] mx-auto px-gutter-md md:px-page-margin py-gutter-lg flex flex-col gap-gutter-lg">
+
+      <!-- 1. Hero Banner -->
+      <section aria-label="معرفی داشبورد" class="relative rounded-xl overflow-hidden border border-light-outline-variant bg-light-surface-container atelier-shadow min-h-[260px] md:min-h-[320px] flex items-center">
+        <img src="assets/home/hero.jpg" alt="" class="absolute inset-0 w-full h-full object-cover object-top">
+        <div class="absolute inset-0 bg-light-surface-container/90 md:bg-transparent md:bg-gradient-to-l md:from-light-surface-container md:via-light-surface-container/85 md:to-transparent"></div>
+
+        <div class="relative z-10 w-full px-gutter-lg md:px-8 py-gutter-xl flex flex-col items-center text-center md:w-[58%] lg:w-[56%] gap-gutter-sm">
+          <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-light-surface-container-lowest/90 border border-light-outline-variant/80 font-label text-label-sm text-light-primary-container shadow-sm">
+            <span class="w-1.5 h-1.5 rounded-full bg-light-primary-container" aria-hidden="true"></span>
+            <span id="homeDate">امروز</span>
+          </span>
+          <h1 class="font-headline text-headline-lg text-light-primary-container md:whitespace-nowrap">
+            دوخت‌یار، <span class="text-light-on-surface">همراه مطمئن خیاطی شما</span>
+          </h1>
+          <p class="font-body text-body-md text-light-on-surface/90 text-pretty">
+            مدیریت سفارش‌ها، مشتریان، همکاران و امور مالی در یک نگاه
+          </p>
+        </div>
+      </section>
+
+      <!-- 2. Top 4 KPI Stat Cards -->
+      <section aria-label="آمار کلی مزون" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-gutter-md items-stretch">
+        <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-3 sm:p-gutter-md flex items-center justify-between gap-2 sm:gap-gutter-sm h-full atelier-shadow hover:border-light-primary-container/45 transition-all duration-state-change">
+          <div class="flex-1 flex flex-col items-center text-center gap-0.5 sm:gap-1 min-w-0">
+            <strong id="mTotal" class="font-headline text-label-lg sm:text-headline-lg text-light-on-surface tabular-nums">۰</strong>
+            <span class="font-body text-label-sm sm:text-body-sm text-light-on-surface-variant">سفارش کل</span>
           </div>
-        </section>
-        <section class="panel upcoming">
-          <div class="panel-heading"><h2>◷ تحویل‌های نزدیک</h2><button class="text-button" data-goto="orders">مشاهده همه ‹</button></div>
-          <div id="upcomingList" class="upcoming-list"></div>
-        </section>
-        <section class="promo-panel"><div><h2>دوخت‌یار</h2><p>همراه مطمئن خیاطان حرفه‌ای</p></div><span class="promo-sewing">✂</span></section>
-    </section>
+          <div class="w-10 h-10 p-2 sm:w-13 sm:h-13 sm:p-2.5 rounded-lg bg-light-surface-container-low border border-light-outline-variant/80 text-light-primary-container flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5 sm:w-7 sm:h-7" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+              <rect x="6" y="8" width="16" height="16" rx="2.5" fill="#FFD9DC" stroke="#5A1725" stroke-width="1.8" stroke-linejoin="round"></rect>
+              <path d="M10 8V6.8C10 4.6 11.8 3 14 3C16.2 3 18 4.6 18 6.8V8" stroke="#5A1725" stroke-width="1.8" stroke-linecap="round"></path>
+              <path d="M6.5 13H21.5" stroke="#5A1725" stroke-width="1.6" stroke-linecap="round"></path>
+              <rect x="11.5" y="15.5" width="5" height="4" rx="1" fill="#FFF8F7" stroke="#5A1725" stroke-width="1.5"></rect>
+            </svg>
+          </div>
+        </article>
+
+        <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-3 sm:p-gutter-md flex items-center justify-between gap-2 sm:gap-gutter-sm h-full atelier-shadow hover:border-light-primary-container/45 transition-all duration-state-change">
+          <div class="flex-1 flex flex-col items-center text-center gap-0.5 sm:gap-1 min-w-0">
+            <strong id="mMeasures" class="font-headline text-label-lg sm:text-headline-lg text-light-on-surface tabular-nums">۰</strong>
+            <span class="font-body text-label-sm sm:text-body-sm text-light-on-surface-variant">سفارش با اندازه ثبت‌شده</span>
+          </div>
+          <div class="w-10 h-10 p-2 sm:w-13 sm:h-13 sm:p-2.5 rounded-lg bg-light-surface-container-low border border-light-outline-variant/80 text-light-primary-container flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5 sm:w-7 sm:h-7" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+              <path d="M12 19.5H23.5C24.3 19.5 25 20.2 25 21V22.5C25 23.3 24.3 24 23.5 24H12C7.8 24 4.5 20.7 4.5 16.5V12" fill="#FFD9DC" stroke="#5A1725" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
+              <circle cx="12" cy="12" r="7.5" fill="#FFD9DC" stroke="#5A1725" stroke-width="1.8"></circle>
+              <circle cx="12" cy="12" r="3" fill="#FFF8F7" stroke="#5A1725" stroke-width="1.6"></circle>
+              <path d="M15.5 19.5V21.5M18.5 19.5V21.5M21.5 19.5V21.5" stroke="#5A1725" stroke-width="1.5" stroke-linecap="round"></path>
+            </svg>
+          </div>
+        </article>
+
+        <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-3 sm:p-gutter-md flex items-center justify-between gap-2 sm:gap-gutter-sm h-full atelier-shadow hover:border-light-primary-container/45 transition-all duration-state-change">
+          <div class="flex-1 flex flex-col items-center text-center gap-0.5 sm:gap-1 min-w-0">
+            <strong id="mReminders" class="font-headline text-label-lg sm:text-headline-lg text-light-on-surface tabular-nums">۰</strong>
+            <span class="font-body text-label-sm sm:text-body-sm text-light-on-surface-variant">یادآوری تحویل</span>
+          </div>
+          <div class="w-10 h-10 p-2 sm:w-13 sm:h-13 sm:p-2.5 rounded-lg bg-light-surface-container-low border border-light-outline-variant/80 text-light-primary-container flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5 sm:w-7 sm:h-7" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+              <rect x="4" y="6" width="20" height="18" rx="3" fill="#FFD9DC" stroke="#5A1725" stroke-width="1.8"></rect>
+              <path d="M4 11H24" stroke="#5A1725" stroke-width="1.8"></path>
+              <path d="M9.5 4V7.5M18.5 4V7.5" stroke="#5A1725" stroke-width="1.8" stroke-linecap="round"></path>
+              <rect x="8.5" y="14.5" width="3" height="2.5" rx="0.6" fill="#5A1725"></rect>
+              <rect x="13" y="14.5" width="3" height="2.5" rx="0.6" fill="#5A1725"></rect>
+              <rect x="17.5" y="14.5" width="3" height="2.5" rx="0.6" fill="#5A1725"></rect>
+            </svg>
+          </div>
+        </article>
+
+        <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-3 sm:p-gutter-md flex items-center justify-between gap-2 sm:gap-gutter-sm h-full atelier-shadow hover:border-light-primary-container/45 transition-all duration-state-change">
+          <div class="flex-1 flex flex-col items-center text-center gap-0.5 sm:gap-1 min-w-0">
+            <strong id="revenueTotal" class="font-headline text-label-lg sm:text-headline-lg text-light-on-surface tabular-nums">۰</strong>
+            <span class="font-body text-label-sm sm:text-body-sm text-light-on-surface-variant">درآمد کل (تومان)</span>
+          </div>
+          <div class="w-10 h-10 p-2 sm:w-13 sm:h-13 sm:p-2.5 rounded-lg bg-light-surface-container-low border border-light-outline-variant/80 text-light-primary-container flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5 sm:w-7 sm:h-7" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+              <rect x="5" y="15" width="4.5" height="8" rx="1.2" fill="#FFD9DC" stroke="#5A1725" stroke-width="1.7"></rect>
+              <rect x="11.75" y="10" width="4.5" height="13" rx="1.2" fill="#FFD9DC" stroke="#5A1725" stroke-width="1.7"></rect>
+              <rect x="18.5" y="5" width="4.5" height="18" rx="1.2" fill="#5A1725" stroke="#5A1725" stroke-width="1.7"></rect>
+            </svg>
+          </div>
+        </article>
+      </section>
+
+      <!-- 3. Chart + Upcoming reminders (wine card) -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-stretch">
+
+        <article class="lg:col-span-7 bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-md h-full atelier-shadow">
+          <header class="flex flex-wrap items-center justify-between gap-gutter-md">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="w-10 h-10 rounded-DEFAULT bg-light-surface-container-low border border-light-outline-variant/80 text-light-primary-container flex items-center justify-center">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <rect x="4" y="13" width="4" height="7" rx="1" fill="#FFD9DC" stroke="#5A1725" stroke-width="1.6"></rect>
+                  <rect x="10" y="9" width="4" height="11" rx="1" fill="#FFD9DC" stroke="#5A1725" stroke-width="1.6"></rect>
+                  <rect x="16" y="4" width="4" height="16" rx="1" fill="#5A1725" stroke="#5A1725" stroke-width="1.6"></rect>
+                </svg>
+              </span>
+              <h2 class="font-headline text-headline-sm text-light-on-surface">عملکرد ماهانه</h2>
+            </div>
+            <select id="monthlyRange" aria-label="بازه‌ی نمودار" class="rounded-full bg-light-surface-container-low border border-light-outline-variant text-light-on-surface font-label text-label-sm py-1.5 pr-4 pl-8 focus:border-light-primary-container focus:ring-0">
+              <option value="half">۶ ماه اخیر</option>
+              <option value="year">امسال</option>
+            </select>
+          </header>
+
+          <div class="relative w-full pt-4" dir="ltr">
+            <svg id="monthlyChart" viewBox="0 0 700 190" preserveAspectRatio="none" class="w-full h-44 overflow-visible" role="img" aria-label="نمودار درآمد تحویل‌شده در ماه‌های شمسی"></svg>
+            <div id="monthlyLabels" class="chart-labels grid pt-2 font-label text-label-sm text-light-on-surface"></div>
+          </div>
+          <p class="text-body-sm text-light-on-surface-variant" id="monthlyNote" hidden></p>
+        </article>
+
+        <article class="lg:col-span-5 bg-light-primary-container text-light-on-primary-container rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-md h-full atelier-shadow border border-light-primary/80">
+          <header class="flex items-center justify-between gap-gutter-sm pb-2 border-b border-light-on-primary-container/15">
+            <div class="flex items-center gap-2.5">
+              <span class="w-8 h-8 rounded-full bg-light-primary/70 border border-light-on-primary-container/25 flex items-center justify-center">
+                <svg class="ms-ico text-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+              </span>
+              <h2 class="font-headline text-headline-sm text-light-on-primary-container">یادآوری‌های تحویل</h2>
+            </div>
+            <button type="button" data-goto="orders" class="inline-flex items-center gap-1 font-label text-label-md text-light-secondary-container hover:text-light-on-primary-container transition-colors">
+              <span>مشاهده همه</span>
+              <svg class="ms-ico text-[16px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+            </button>
+          </header>
+          <div id="attentionStrip" class="flex flex-col gap-3" aria-label="نیاز به توجه"></div>
+        </article>
+      </section>
+
+      <!-- 4. Banner + active orders -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-stretch">
+
+        <article class="lg:col-span-5 relative rounded-lg overflow-hidden min-h-[250px] h-full flex items-center justify-center text-center p-gutter-lg atelier-shadow border border-light-primary/30">
+          <img src="assets/home/banner.jpg" alt="" class="absolute inset-0 w-full h-full object-cover">
+          <div class="absolute inset-0 bg-gradient-to-t from-light-primary/85 via-light-primary/65 to-light-primary/45"></div>
+          <div class="relative z-10 w-full h-full flex flex-col items-center justify-center gap-2.5 p-gutter-md border border-light-on-primary/25 rounded-md">
+            <h3 class="font-headline text-headline-md text-light-on-primary leading-relaxed text-balance drop-shadow-sm">
+              کیفیت در دوخت،<br>اعتماد در همکاری
+            </h3>
+            <div class="w-20 h-0.5 bg-light-secondary-container/80 rounded-full mt-0.5" aria-hidden="true"></div>
+          </div>
+        </article>
+
+        <article class="lg:col-span-7 bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md h-full atelier-shadow">
+          <header class="flex items-center justify-between gap-2.5 pb-2.5 border-b border-light-outline-variant/70">
+            <div class="flex items-center gap-2.5">
+              <span class="w-10 h-10 rounded-DEFAULT bg-light-surface-container-low border border-light-outline-variant/80 text-light-primary-container flex items-center justify-center">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" fill="#FFD9DC" stroke="#5A1725" stroke-width="1.6"></rect>
+                  <path d="M3.5 9.5H20.5" stroke="#5A1725" stroke-width="1.6"></path>
+                  <path d="M8 3.5V6.5M16 3.5V6.5" stroke="#5A1725" stroke-width="1.6" stroke-linecap="round"></path>
+                </svg>
+              </span>
+              <h2 class="font-headline text-headline-sm text-light-on-surface">سفارش‌های فعال</h2>
+            </div>
+            <button type="button" data-goto="orders" class="font-label text-label-md text-light-primary-container hover:underline">مشاهده همه ‹</button>
+          </header>
+          <div id="upcomingList" class="flex flex-col divide-y divide-light-outline-variant/50"></div>
+        </article>
+      </section>
+
+      <!-- 5. Three-Step Quick Actions -->
+      <section aria-label="ثبت سفارش جدید و پیگیری" class="flex flex-col gap-gutter-md">
+        <h2 class="font-headline text-headline-sm text-light-on-surface">از ثبت تا تحویل در سه قدم</h2>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md items-stretch">
+          <button type="button" data-new-order="sewing" class="text-right relative bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex items-center justify-between gap-gutter-md hover:bg-light-surface-container-low hover:border-light-primary-container/50 transition-all duration-state-change atelier-shadow h-full group">
+            <span class="absolute -top-3 right-3 w-7 h-7 rounded-full bg-light-primary-container text-light-on-primary-container font-label text-label-md flex items-center justify-center tabular-nums shadow-sm ring-2 ring-light-surface">۱</span>
+            <div class="flex flex-col gap-1 pt-1">
+              <strong class="font-title text-title-md text-light-on-surface">ثبت سفارش دوخت</strong>
+              <span class="font-body text-body-sm text-light-on-surface-variant">مشخصات، اندازه‌ها و جزئیات را وارد کنید</span>
+            </div>
+            <div class="w-14 h-14 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <svg class="w-12 h-12" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                <path d="M24 34V43" stroke="#5A1725" stroke-width="2.2" stroke-linecap="round"></path>
+                <path d="M17 43H31" stroke="#5A1725" stroke-width="2.2" stroke-linecap="round"></path>
+                <rect x="21.5" y="5" width="5" height="3.5" rx="1.2" fill="#5A1725"></rect>
+                <path d="M21 8.5L15 12C14 13.5 14.5 17 16.5 21C17.8 23.5 17.5 26 16.2 29.5C15.5 31.5 17 34 20 34H28C31 34 32.5 31.5 31.8 29.5C30.5 26 30.2 23.5 31.5 21C33.5 17 34 13.5 33 12L27 8.5H21Z" fill="#D9B39B" stroke="#5A1725" stroke-width="1.8" stroke-linejoin="round"></path>
+                <path d="M24 9V34" stroke="#5A1725" stroke-width="1.2" stroke-dasharray="2 2"></path>
+                <path d="M17.2 22.5C21 23.8 27 23.8 30.8 22.5" stroke="#5A1725" stroke-width="1.8" stroke-linecap="round"></path>
+              </svg>
+            </div>
+          </button>
+
+          <button type="button" data-new-order="repair" class="text-right relative bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex items-center justify-between gap-gutter-md hover:bg-light-surface-container-low hover:border-light-primary-container/50 transition-all duration-state-change atelier-shadow h-full group">
+            <span class="absolute -top-3 right-3 w-7 h-7 rounded-full bg-light-primary-container text-light-on-primary-container font-label text-label-md flex items-center justify-center tabular-nums shadow-sm ring-2 ring-light-surface">۲</span>
+            <div class="flex flex-col gap-1 pt-1">
+              <strong class="font-title text-title-md text-light-on-surface">تعمیرات و پیگیری</strong>
+              <span class="font-body text-body-sm text-light-on-surface-variant">اصلاح لباس و وضعیت مراحل دوخت را ثبت کنید</span>
+            </div>
+            <div class="w-14 h-14 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <svg class="w-12 h-12" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                <rect x="7" y="34" width="34" height="6" rx="2" fill="#5A1725" stroke="#3E0211" stroke-width="1.6"></rect>
+                <path d="M12 34V22C12 16.5 16 13 21.5 13H35C37.8 13 40 15.2 40 18V34H32V23C32 21.3 30.7 20 29 20H21V34H12Z" fill="#FFD9DC" stroke="#5A1725" stroke-width="1.8" stroke-linejoin="round"></path>
+                <rect x="17" y="8" width="4.5" height="5" rx="1" fill="#8C1D35" stroke="#5A1725" stroke-width="1.4"></rect>
+                <circle cx="38" cy="21" r="4" fill="#FFF8F7" stroke="#5A1725" stroke-width="1.8"></circle>
+                <circle cx="38" cy="21" r="1.4" fill="#5A1725"></circle>
+                <path d="M16.5 23V30" stroke="#3E0211" stroke-width="1.6" stroke-linecap="round"></path>
+                <path d="M14.5 31H18.5" stroke="#3E0211" stroke-width="1.8" stroke-linecap="round"></path>
+                <circle cx="29" cy="26" r="2.2" fill="#5A1725"></circle>
+              </svg>
+            </div>
+          </button>
+
+          <button type="button" data-goto="finance" class="text-right relative bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex items-center justify-between gap-gutter-md hover:bg-light-surface-container-low hover:border-light-primary-container/50 transition-all duration-state-change atelier-shadow h-full group">
+            <span class="absolute -top-3 right-3 w-7 h-7 rounded-full bg-light-primary-container text-light-on-primary-container font-label text-label-md flex items-center justify-center tabular-nums shadow-sm ring-2 ring-light-surface">۳</span>
+            <div class="flex flex-col gap-1 pt-1">
+              <strong class="font-title text-title-md text-light-on-surface">تحویل و تسویه</strong>
+              <span class="font-body text-body-sm text-light-on-surface-variant">پرداخت‌ها، رسید مشتری و تحویل نهایی را ببندید</span>
+            </div>
+            <div class="w-14 h-14 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <svg class="w-12 h-12" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                <path d="M24 8L40 15.5L24 23L8 15.5L24 8Z" fill="#E8C6AE" stroke="#5A1725" stroke-width="1.8" stroke-linejoin="round"></path>
+                <path d="M8 15.5V32.5L24 40V23L8 15.5Z" fill="#D9B39B" stroke="#5A1725" stroke-width="1.8" stroke-linejoin="round"></path>
+                <path d="M40 15.5V32.5L24 40V23L40 15.5Z" fill="#C99E84" stroke="#5A1725" stroke-width="1.8" stroke-linejoin="round"></path>
+                <path d="M16 11.7L32 19.2V25.5L28 24V20.8L12 13.5" fill="#5A1725" fill-opacity="0.85"></path>
+                <path d="M11 26.5L19 30.2V34.2L11 30.5V26.5Z" fill="#FFF8F7" stroke="#5A1725" stroke-width="1.2" stroke-linejoin="round"></path>
+              </svg>
+            </div>
+          </button>
+        </div>
+      </section>
+
+      <!-- 6. Bottom CTA -->
+      <section aria-label="ثبت سریع سفارش" class="relative rounded-xl bg-light-primary-container text-light-on-primary-container p-gutter-lg md:px-10 md:py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-gutter-md overflow-hidden atelier-shadow border border-light-primary/80">
+        <svg class="absolute left-1/3 top-0 h-full w-56 text-light-on-primary-container/15 pointer-events-none" viewBox="0 0 220 120" fill="none" aria-hidden="true">
+          <path d="M10 110 C 60 10, 140 110, 210 10" stroke="currentColor" stroke-width="2"></path>
+          <path d="M30 115 C 85 25, 155 100, 215 28" stroke="currentColor" stroke-width="1" stroke-dasharray="4 4"></path>
+        </svg>
+        <div class="relative z-10 flex flex-col gap-1">
+          <h2 class="font-headline text-headline-md text-light-on-primary-container">سفارش، سریع و مطمئن، با دوخت‌یار</h2>
+          <p class="font-body text-body-md text-light-on-primary-container/90 text-balance">با ما، تجربه‌ای متفاوت از مدیریت حرفه‌ای مزون و خیاطی را تجربه کنید</p>
+        </div>
+        <button type="button" data-new-order="sewing" class="relative z-10 shrink-0 inline-flex items-center gap-2 px-6 py-3 rounded-full bg-light-surface-container-lowest text-light-primary-container font-label text-label-lg font-semibold hover:bg-light-secondary-container transition-colors duration-state-change shadow-md">
+          <svg class="ms-ico text-[20px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          <span>ثبت سفارش جدید</span>
+        </button>
+      </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-light-primary text-light-on-primary mt-gutter-lg">
+      <div class="max-w-[1200px] mx-auto px-gutter-md md:px-page-margin pt-gutter-xl pb-gutter-lg flex flex-col gap-gutter-md">
+        <div class="flex flex-col md:flex-row items-center justify-between gap-gutter-lg pb-gutter-lg border-b border-light-on-primary/15">
+          <div class="flex flex-col items-center md:items-start gap-1">
+            <strong class="font-headline text-headline-sm text-light-on-primary">دوخت‌یار</strong>
+            <span class="font-body text-body-sm text-light-on-primary/75">مدیریت هوشمند سفارشات خیاطی</span>
+          </div>
+          <nav aria-label="لینک‌های فوتر" class="flex flex-wrap items-center justify-center gap-8 md:gap-14 font-label text-label-md text-light-on-primary/90">
+            <button type="button" data-goto="reports" class="hover:text-light-on-primary transition-colors">گزارش‌ها</button>
+            <button type="button" data-goto="customers" class="hover:text-light-on-primary transition-colors">مشتریان</button>
+            <button type="button" data-goto="settings" class="hover:text-light-on-primary transition-colors">تنظیمات</button>
+          </nav>
+        </div>
+        <p class="text-center font-body text-body-sm text-light-on-primary/70 pt-gutter-xs">© ۱۴۰۵ - تمامی حقوق محفوظ است.</p>
+      </div>
+    </footer>
+
+    <script>
+      (function () {
+        var btn = document.getElementById('mobileMenuBtn');
+        var nav = document.getElementById('mobileNav');
+        if (!btn || !nav) return;
+        btn.addEventListener('click', function () {
+          var open = nav.hasAttribute('hidden');
+          if (open) nav.removeAttribute('hidden'); else nav.setAttribute('hidden', '');
+          btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+      })();
+    </script>
+  </section>
 
     <section class="page" id="orders">
       <div class="page-heading"><div><p class="eyebrow">مدیریت و پیگیری</p><h1>سفارش‌ها <span>▤</span></h1></div><button class="primary-btn" id="addOrderBtn">＋ ثبت سفارش جدید</button></div>

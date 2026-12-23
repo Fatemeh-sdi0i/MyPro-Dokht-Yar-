@@ -549,9 +549,9 @@ function renderMonthlyChart() {
   });
   const line = pts.map((p) => `${p.x},${p.y}`).join(" ");
   const area = `M0 ${H} L${pts.map((p) => `${p.x} ${p.y}`).join(" L")} L${W} ${H}Z`;
-  $("#monthlyChart").innerHTML = `<defs><linearGradient id="area" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#f1d6bd" stop-opacity=".3"/><stop offset="1" stop-color="#f1d6bd" stop-opacity="0"/></linearGradient></defs>`
-    + `<path d="${area}" fill="url(#area)"/><polyline points="${line}" fill="none" stroke="#f4dfcc" stroke-width="3"/>`
-    + `<g fill="#fff0df" stroke="#fff" stroke-width="2">${pts.map((p) => `<circle cx="${p.x}" cy="${p.y}" r="4"/>`).join("")}</g>`;
+  $("#monthlyChart").innerHTML = `<defs><linearGradient id="area" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#5E1924" stop-opacity=".28"/><stop offset="1" stop-color="#5E1924" stop-opacity="0"/></linearGradient></defs>`
+    + `<path d="${area}" fill="url(#area)"/><polyline points="${line}" fill="none" stroke="#5E1924" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`
+    + `<g fill="#5E1924" stroke="#fff" stroke-width="2">${pts.map((p) => `<circle cx="${p.x}" cy="${p.y}" r="4"/>`).join("")}</g>`;
   $("#monthlyLabels").innerHTML = range.map((m) => `<span>${esc(PERSIAN_MONTHS[m - 1])}</span>`).join("");
   const total = values.reduce((a, b) => a + b, 0);
   const undated = liveOrders().some((o) => o.status === "delivered" && !(parseInt(toEnDigits(o.due || "").split("/")[0], 10) === year));
@@ -575,24 +575,27 @@ function renderAttention() {
   // سفارش‌های مشتری حذف‌شده (قفل) فقط از نوار کنار می‌روند؛ در جدول و گزارش‌ها می‌مانند
   const items = DueStatus.attentionItems(liveOrders().filter((o) => !isOrderLocked(o)), DueStatus.todayIso()).slice(0, 4);
   if (!items.length) {
-    box.hidden = true;
-    box.innerHTML = "";
+    box.innerHTML = '<p class="upc-empty">یادآوری فعالی وجود ندارد.</p>';
     return;
   }
-  box.hidden = false;
-  box.innerHTML = `<h2>نیاز به توجه</h2><div class="attention-items">${items
-    .map(({ order, status }) => `<button class="attention-item ${status.kind}" type="button" data-order-key="${esc(REMOTE ? order.uuid : order.id)}"><b>${esc(order.customer)}</b><span>${esc(order.desc)}</span><em>${urgencyLabel(status)}</em></button>`)
-    .join("")}</div>`;
+  box.innerHTML = items
+    .map(({ order, status }) => `<button class="attention-item ${status.kind}" type="button" data-order-key="${esc(REMOTE ? order.uuid : order.id)}"><span class="attn-text"><b>${esc(order.customer)}</b><small>${esc(order.desc)}</small></span><em>${urgencyLabel(status)}</em></button>`)
+    .join("");
+}
+
+function hasMeasures(o) {
+  return !!o.measures && Object.values(o.measures).some((v) => v !== null && v !== undefined && v !== "");
 }
 
 function renderDashboard() {
   renderOutstanding();
   renderAttention();
   renderMonthlyChart();
-  $("#statDelivered").textContent = toFaDigits(countByStatus("delivered"));
-  $("#statReady").textContent = toFaDigits(countByStatus("ready"));
-  $("#statProgress").textContent = toFaDigits(countByStatus("progress"));
-  $("#statWaiting").textContent = toFaDigits(countByStatus("waiting"));
+  const orders = liveOrders();
+  $("#homeDate").textContent = "امروز، " + todayJalaliText();
+  $("#mTotal").textContent = toFaDigits(orders.length);
+  $("#mMeasures").textContent = toFaDigits(orders.filter(hasMeasures).length);
+  $("#mReminders").textContent = toFaDigits(DueStatus.attentionItems(orders.filter((o) => !isOrderLocked(o)), DueStatus.todayIso()).length);
   $("#revenueTotal").textContent = formatMoney(deliveredRevenue());
   renderUpcoming();
 }
@@ -608,13 +611,13 @@ function renderUpcoming() {
     .filter((o) => o.status !== "delivered" && o.status !== "cancelled")
     .slice(0, 3)
     .map(
-      (o) => `<div class="upcoming-row">
-        <span class="mini-avatar">${esc(o.customer[0])}</span>
-        <div class="who"><b>${esc(o.customer)} – ${esc(o.desc)}</b><small>${ORDER_STATUS[o.status]}</small></div>
-        <span class="date-pill">${dueLabel(o.due)}</span>
+      (o) => `<div class="upc-row">
+        <span class="upc-thumb">${esc((o.customer || "•")[0])}</span>
+        <div class="upc-text"><b>${esc(o.customer)} – ${esc(o.desc)}</b><small>${ORDER_STATUS[o.status]}</small></div>
+        <span class="upc-pill">${dueLabel(o.due)}</span>
       </div>`
     );
-  $("#upcomingList").innerHTML = rows.join("") || '<div class="detail-empty">سفارش فعالی وجود ندارد.</div>';
+  $("#upcomingList").innerHTML = rows.join("") || '<p class="upc-empty">سفارش فعالی وجود ندارد.</p>';
 }
 
 /* ---------- سفارش‌ها ---------- */
