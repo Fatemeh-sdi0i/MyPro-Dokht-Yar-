@@ -12,7 +12,7 @@ const { goPage } = require("./home-nav-helpers");
 const ROOT = path.resolve(__dirname, "../..");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
 const PAGES = ["dashboard", "orders", "customers", "calendar", "coworkers", "finance", "reports", "settings"];
-const DASHBOARD_BLOCKS = [".new-order-panel", ".upcoming", ".promo-panel"];
+const DASHBOARD_BLOCKS = [".dash-header", ".dash-hero", ".dash-cta"];
 let server, base, browser;
 const contexts = [];
 const pageErrors = [];
