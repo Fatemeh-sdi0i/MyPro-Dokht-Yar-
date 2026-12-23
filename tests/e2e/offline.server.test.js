@@ -93,8 +93,6 @@ test("ثبت آفلاین مشتری و سفارش، خروج آفلاین، و 
   await t.test("خروج آفلاین: صف (تغییرات + خروج) حفظ می‌شود و کش پاک می‌شود", async () => {
     await page.click('.nav-item[data-page="settings"]');
     await page.click("#logoutBtn");
-    await sleep(3000);
-    console.log("DIAG", JSON.stringify(await page.evaluate(() => ({ gate: document.getElementById("loginGate").hidden, active: document.querySelector(".page.active")?.id, dash: document.getElementById("dashboard").className, errs: window.__errs || null }))), "PAGEERRORS", JSON.stringify(pageErrors));
     await page.waitForSelector("#loginGate:not([hidden])");
     assert.equal(await queueRaw(), 3, "مشتری + سفارش + خروج");
   });
