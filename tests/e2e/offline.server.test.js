@@ -91,7 +91,7 @@ test("ثبت آفلاین مشتری و سفارش، خروج آفلاین، و 
   });
 
   await t.test("خروج آفلاین: صف (تغییرات + خروج) حفظ می‌شود و کش پاک می‌شود", async () => {
-    await goPage(page, "settings");
+    await page.click('.nav-item[data-page="settings"]');
     await page.click("#logoutBtn");
     await page.waitForSelector("#loginGate:not([hidden])");
     assert.equal(await queueRaw(), 3, "مشتری + سفارش + خروج");
