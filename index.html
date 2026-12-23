@@ -14,6 +14,7 @@
   <meta name="apple-mobile-web-app-title" content="دوخت‌یار">
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/home-stitch.css">
+  <link rel="stylesheet" href="css/orders-stitch.css">
 </head>
 <body>
 <div class="app-shell">
@@ -421,7 +422,19 @@
   </section>
 
     <section class="page" id="orders">
-      <div class="page-heading"><div><p class="eyebrow">مدیریت و پیگیری</p><h1>سفارش‌ها <span>▤</span></h1></div><button class="primary-btn" id="addOrderBtn">＋ ثبت سفارش جدید</button></div>
+      <header class="orders-hero" aria-label="سربرگ سفارش‌ها">
+        <div class="orders-hero-text">
+          <span class="orders-hero-tag">مدیریت سفارشات و پیگیری دوخت</span>
+          <h1>سفارش‌ها</h1>
+        </div>
+        <div class="orders-hero-actions"><button class="orders-hero-btn" id="addOrderBtn" type="button">＋ ثبت سفارش جدید</button></div>
+      </header>
+      <section class="orders-kpis" aria-label="خلاصه وضعیت سفارش‌ها">
+        <article class="orders-kpi"><strong id="kpiTotal">۰</strong><span>کل سفارش‌ها</span></article>
+        <article class="orders-kpi"><strong id="kpiProgress">۰</strong><span>در حال انجام</span></article>
+        <article class="orders-kpi"><strong id="kpiReady">۰</strong><span>آماده تحویل</span></article>
+        <article class="orders-kpi orders-kpi-alert"><strong id="kpiDue">۰</strong><span>نیازمند توجه</span></article>
+      </section>
       <section class="fbar" aria-label="فیلترهای سفارش‌ها">
         <div class="fbar-top">
           <div class="fbar-title"><span class="fbar-ico" aria-hidden="true">⚲</span><div><b>فیلتر سفارش‌ها</b><small>همه‌ی فیلترها با هم اعمال می‌شوند</small></div></div>
@@ -436,6 +449,7 @@
         </div>
       </section>
       <section class="panel table-panel">
+        <div class="orders-table-head"><h2>فهرست سفارش‌ها</h2><span class="orders-count" id="ordersTotalBadge">۰ سفارش</span></div>
         <div class="table-wrap"><table><thead><tr><th>سفارش</th><th>شماره سفارش</th><th>نوع سفارش</th><th>مشتری</th><th>تاریخ ثبت</th><th>تاریخ تحویل</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody id="ordersBody"></tbody></table></div>
       </section>
       <details class="panel table-panel tx-deleted" id="orderDeletedWrap" hidden>
