@@ -1,0 +1,314 @@
+/* کلاس‌های سربرگ موبایل Stitch: همان ابزارهای css/home-stitch.css با پیشوند .m-header
+   (آن فایل همه‌ی قواعد را زیر #dashboard نگه می‌دارد و سربرگ سراسری بیرون از آن بخش است). */
+/* هم‌ساز با طراحی Stitch — صفحه‌ی خانه. تمام قواعد محدود به .m-header هستند. */
+.m-header{--gf:transparent;--gv:transparent;--gt:transparent;font-family:Vazirmatn,Tahoma,sans-serif;background:#FAF0E8;color:#2B1D14;}
+.m-header [hidden]{display:none!important}
+.m-header .material-symbols-outlined{display:inline-block;width:1em;height:1em;line-height:1;overflow:hidden;white-space:nowrap;direction:ltr;vertical-align:middle;font-family:'Material Symbols Outlined';font-weight:normal;font-style:normal;font-size:24px;-webkit-font-feature-settings:'liga';font-feature-settings:'liga';-webkit-font-smoothing:antialiased}
+.m-header{box-sizing:border-box}.m-header *,.m-header *::before,.m-header *::after{box-sizing:border-box}
+.m-header a{color:inherit;text-decoration:none}.m-header button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:inherit}.m-header img{max-width:100%;display:block}.m-header h1,.m-header h2,.m-header h3,.m-header p{margin:0}.m-header select,.m-header input{font:inherit}
+.m-header .group,.m-header .w-full{}
+.m-header .bg-light-surface{background-color:#FAF0E8}
+.m-header .text-light-on-surface{color:#2B1D14}
+.m-header .font-body{font-family:Vazirmatn, Tahoma, sans-serif}
+.m-header .sticky{position:sticky}
+.m-header .top-0{top:0}
+.m-header .z-30{z-index:30}
+.m-header .bg-light-surface-container-lowest{background-color:#FFFFFF}
+.m-header .border-b{border-width:0 0 1px 0;border-style:solid}
+.m-header .border-light-outline-variant\/60{border-color:rgba(228, 207, 194, 0.6)}
+.m-header .max-w-\[1200px\]{max-width:1200px}
+.m-header .mx-auto{margin-left:auto;margin-right:auto}
+.m-header .px-gutter-md{padding-left:16px;padding-right:16px}
+.m-header .h-\[72px\]{height:72px}
+.m-header .flex{display:flex}
+.m-header .items-center{align-items:center}
+.m-header .justify-between{justify-content:space-between}
+.m-header .gap-gutter-md{gap:16px}
+.m-header .gap-gutter-lg{gap:24px}
+.m-header .min-w-0{min-width:0}
+.m-header .gap-2\.5{gap:0.625rem}
+.m-header .shrink-0{flex-shrink:0}
+.m-header .w-11{width:2.75rem}
+.m-header .h-8{height:2rem}
+.m-header .text-light-primary-container{color:#5E1924}
+.m-header .transition-transform{transition-property:transform;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:150ms}
+.m-header .duration-state-change{transition-duration:150ms}
+.m-header .flex-col{flex-direction:column}
+.m-header .font-headline{font-family:Vazirmatn, Tahoma, sans-serif}
+.m-header .text-headline-sm{font-size:18px;line-height:28px;font-weight:700}
+.m-header .leading-tight{line-height:1.25}
+.m-header .hidden{display:none}
+.m-header .gap-1{gap:0.25rem}
+.m-header .inline-flex{display:inline-flex}
+.m-header .gap-1\.5{gap:0.375rem}
+.m-header .px-4{padding-left:1rem;padding-right:1rem}
+.m-header .py-2{padding-top:0.5rem;padding-bottom:0.5rem}
+.m-header .rounded-full{border-radius:9999px}
+.m-header .bg-light-primary-container{background-color:#5E1924}
+.m-header .text-light-on-primary-container{color:#FFF3EC}
+.m-header .font-label{font-family:Vazirmatn, Tahoma, sans-serif}
+.m-header .text-label-md{font-size:12px;line-height:18px;font-weight:600}
+.m-header .transition-colors{transition-property:color,background-color,border-color;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:150ms}
+.m-header .text-\[18px\]{font-size:18px}
+.m-header .px-3{padding-left:0.75rem;padding-right:0.75rem}
+.m-header .text-light-on-surface-variant{color:#5C473B}
+.m-header .gap-gutter-sm{gap:8px}
+.m-header .gap-2{gap:0.5rem}
+.m-header .pl-2{padding-left:0.5rem}
+.m-header .pr-1\.5{padding-right:0.375rem}
+.m-header .py-1{padding-top:0.25rem;padding-bottom:0.25rem}
+.m-header .w-9{width:2.25rem}
+.m-header .h-9{height:2.25rem}
+.m-header .object-cover{object-fit:cover}
+.m-header .border{border-width:1px;border-style:solid}
+.m-header .border-light-outline-variant{border-color:#E4CFC2}
+.m-header .justify-center{justify-content:center}
+.m-header .w-10{width:2.5rem}
+.m-header .h-10{height:2.5rem}
+.m-header .bg-light-surface-container-low{background-color:#FDF5EE}
+.m-header .border-t{border-width:1px 0 0 0;border-style:solid}
+.m-header .py-gutter-md{padding-top:16px;padding-bottom:16px}
+.m-header .grid{display:grid}
+.m-header .grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.m-header .py-2\.5{padding-top:0.625rem;padding-bottom:0.625rem}
+.m-header .rounded-DEFAULT{border-radius:12px}
+.m-header .py-gutter-lg{padding-top:24px;padding-bottom:24px}
+.m-header .relative{position:relative}
+.m-header .rounded-xl{border-radius:24px}
+.m-header .overflow-hidden{overflow:hidden}
+.m-header .bg-light-surface-container{background-color:#F5E6DA}
+.m-header .atelier-shadow{box-shadow:0 8px 24px -6px rgba(90,23,37,.08)}
+.m-header .min-h-\[260px\]{min-height:260px}
+.m-header .absolute{position:absolute}
+.m-header .inset-0{inset:0}
+.m-header .w-full{width:100%}
+.m-header .h-full{height:100%}
+.m-header .object-top{object-position:top}
+.m-header .bg-light-surface-container\/90{background-color:rgba(245, 230, 218, 0.9)}
+.m-header .z-10{z-index:10}
+.m-header .px-gutter-lg{padding-left:24px;padding-right:24px}
+.m-header .py-gutter-xl{padding-top:32px;padding-bottom:32px}
+.m-header .text-center{text-align:center}
+.m-header .px-3\.5{padding-left:0.875rem;padding-right:0.875rem}
+.m-header .bg-light-surface-container-lowest\/90{background-color:rgba(255, 255, 255, 0.9)}
+.m-header .border-light-outline-variant\/80{border-color:rgba(228, 207, 194, 0.8)}
+.m-header .text-label-sm{font-size:12px;line-height:16px;font-weight:500}
+.m-header .shadow-sm{box-shadow:0 1px 2px 0 rgba(0,0,0,.05)}
+.m-header .w-1\.5{width:0.375rem}
+.m-header .h-1\.5{height:0.375rem}
+.m-header .text-headline-lg{font-size:28px;line-height:38px;font-weight:700}
+.m-header .text-body-md{font-size:14px;line-height:24px;font-weight:400}
+.m-header .text-light-on-surface\/90{color:rgba(43, 29, 20, 0.9)}
+.m-header .text-pretty{text-wrap:pretty}
+.m-header .bottom-4{bottom:1rem}
+.m-header .left-1\/2{left:50%}
+.m-header .-translate-x-1\/2{transform:translateX(-50%)}
+.m-header .px-2\.5{padding-left:0.625rem;padding-right:0.625rem}
+.m-header .bg-light-surface-container-lowest\/70{background-color:rgba(255, 255, 255, 0.7)}
+.m-header .backdrop-blur-sm{backdrop-filter:blur(4px)}
+.m-header .border-light-outline-variant\/50{border-color:rgba(228, 207, 194, 0.5)}
+.m-header .w-5{width:1.25rem}
+.m-header .bg-light-on-surface-variant\/35{background-color:rgba(92, 71, 59, 0.35)}
+.m-header .gap-3{gap:0.75rem}
+.m-header .items-stretch{align-items:stretch}
+.m-header .rounded-md{border-radius:16px}
+.m-header .p-3{padding:0.75rem}
+.m-header .transition-all{transition-property:all;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:150ms}
+.m-header .flex-1{flex:1 1 0%}
+.m-header .gap-0\.5{gap:0.125rem}
+.m-header .text-label-lg{font-size:14px;line-height:20px;font-weight:600}
+.m-header .tabular-nums{font-variant-numeric:tabular-nums}
+.m-header .p-2{padding:0.5rem}
+.m-header .rounded-lg{border-radius:20px}
+.m-header .h-5{height:1.25rem}
+.m-header .grid-cols-1{grid-template-columns:repeat(1,minmax(0,1fr))}
+.m-header .p-gutter-lg{padding:24px}
+.m-header .flex-wrap{flex-wrap:wrap}
+.m-header .py-1\.5{padding-top:0.375rem;padding-bottom:0.375rem}
+.m-header .pr-4{padding-right:1rem}
+.m-header .pl-8{padding-left:2rem}
+.m-header .pt-4{padding-top:1rem}
+.m-header .h-44{height:11rem}
+.m-header .overflow-visible{overflow:visible}
+.m-header .grid-cols-6{grid-template-columns:repeat(6,minmax(0,1fr))}
+.m-header .pt-2{padding-top:0.5rem}
+.m-header .border-light-primary\/80{border-color:rgba(94, 25, 36, 0.8)}
+.m-header .pb-2{padding-bottom:0.5rem}
+.m-header .border-light-on-primary-container\/15{border-color:rgba(255, 243, 236, 0.15)}
+.m-header .w-8{width:2rem}
+.m-header .bg-light-primary\/70{background-color:rgba(94, 25, 36, 0.7)}
+.m-header .border-light-on-primary-container\/25{border-color:rgba(255, 243, 236, 0.25)}
+.m-header .text-light-secondary-container{color:#F9DFD5}
+.m-header .text-\[16px\]{font-size:16px}
+.m-header .bg-light-primary\/65{background-color:rgba(94, 25, 36, 0.65)}
+.m-header .border-light-on-primary-container\/20{border-color:rgba(255, 243, 236, 0.2)}
+.m-header .p-2\.5{padding:0.625rem}
+.m-header .w-12{width:3rem}
+.m-header .h-12{height:3rem}
+.m-header .rounded-sm{border-radius:8px}
+.m-header .font-title{font-family:Vazirmatn, Tahoma, sans-serif}
+.m-header .truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m-header .text-body-sm{font-size:12px;line-height:20px;font-weight:400}
+.m-header .text-light-on-primary-container\/85{color:rgba(255, 243, 236, 0.85)}
+.m-header .font-semibold{font-weight:600}
+.m-header .whitespace-nowrap{white-space:nowrap}
+.m-header .bg-light-secondary-container{background-color:#F9DFD5}
+.m-header .text-light-on-secondary-container{color:#5E1924}
+.m-header .pb-2\.5{padding-bottom:0.625rem}
+.m-header .border-light-outline-variant\/70{border-color:rgba(228, 207, 194, 0.7)}
+.m-header .divide-y > :not([hidden]) ~ :not([hidden]){border-top-width:1px}
+.m-header .divide-light-outline-variant\/50 > :not([hidden]) ~ :not([hidden]){border-color:rgba(228, 207, 194, 0.5)}
+.m-header .py-3{padding-top:0.75rem;padding-bottom:0.75rem}
+.m-header .px-2{padding-left:0.5rem;padding-right:0.5rem}
+.m-header .-mx-2{margin-left:-0.5rem;margin-right:-0.5rem}
+.m-header .h-11{height:2.75rem}
+.m-header .font-medium{font-weight:500}
+.m-header .min-h-\[250px\]{min-height:250px}
+.m-header .border-light-primary\/30{border-color:rgba(94, 25, 36, 0.3)}
+.m-header .bg-gradient-to-t{background-image:linear-gradient(to top,var(--gf,transparent),var(--gv,var(--gf,transparent)),var(--gt,var(--gf,transparent)))}
+.m-header .from-light-primary\/85{--gf:rgba(94, 25, 36, 0.85)}
+.m-header .via-light-primary\/65{--gv:rgba(94, 25, 36, 0.65)}
+.m-header .to-light-primary\/45{--gt:rgba(94, 25, 36, 0.45)}
+.m-header .p-gutter-md{padding:16px}
+.m-header .border-light-on-primary\/25{border-color:rgba(255, 255, 255, 0.25)}
+.m-header .text-headline-md{font-size:22px;line-height:32px;font-weight:700}
+.m-header .text-light-on-primary{color:#FFFFFF}
+.m-header .leading-relaxed{line-height:1.625}
+.m-header .text-balance{text-wrap:balance}
+.m-header .drop-shadow-sm{filter:drop-shadow(0 1px 1px rgba(0,0,0,.05))}
+.m-header .w-20{width:5rem}
+.m-header .h-0\.5{height:0.125rem}
+.m-header .bg-light-secondary-container\/80{background-color:rgba(249, 223, 213, 0.8)}
+.m-header .mt-0\.5{margin-top:0.125rem}
+.m-header .text-right{text-align:right}
+.m-header .-top-3{top:-0.75rem}
+.m-header .right-3{right:0.75rem}
+.m-header .w-7{width:1.75rem}
+.m-header .h-7{height:1.75rem}
+.m-header .ring-2{--tw-ring:0 0 0 2px var(--tw-ring-c,transparent);box-shadow:var(--tw-ring)}
+.m-header .ring-light-surface{--tw-ring-c:#FAF0E8}
+.m-header .pt-1{padding-top:0.25rem}
+.m-header .text-title-md{font-size:16px;line-height:24px;font-weight:600}
+.m-header .w-14{width:3.5rem}
+.m-header .h-14{height:3.5rem}
+.m-header .items-start{align-items:flex-start}
+.m-header .left-1\/3{left:33.333%}
+.m-header .w-56{width:14rem}
+.m-header .text-light-on-primary-container\/15{color:rgba(255, 243, 236, 0.15)}
+.m-header .pointer-events-none{pointer-events:none}
+.m-header .text-light-on-primary-container\/90{color:rgba(255, 243, 236, 0.9)}
+.m-header .px-6{padding-left:1.5rem;padding-right:1.5rem}
+.m-header .shadow-md{box-shadow:0 4px 6px -1px rgba(0,0,0,.1),0 2px 4px -2px rgba(0,0,0,.1)}
+.m-header .text-\[20px\]{font-size:20px}
+.m-header .bg-light-primary{background-color:#5E1924}
+.m-header .mt-gutter-lg{margin-top:24px}
+.m-header .pt-gutter-xl{padding-top:32px}
+.m-header .pb-gutter-lg{padding-bottom:24px}
+.m-header .border-light-on-primary\/15{border-color:rgba(255, 255, 255, 0.15)}
+.m-header .text-light-on-primary\/75{color:rgba(255, 255, 255, 0.75)}
+.m-header .gap-8{gap:2rem}
+.m-header .text-light-on-primary\/90{color:rgba(255, 255, 255, 0.9)}
+.m-header .gap-4{gap:1rem}
+.m-header .text-light-on-primary\/70{color:rgba(255, 255, 255, 0.7)}
+.m-header .pt-gutter-xs{padding-top:4px}
+.m-header .fixed{position:fixed}
+.m-header .z-50{z-index:50}
+.m-header .bg-light-on-surface\/50{background-color:rgba(43, 29, 20, 0.5)}
+.m-header .max-w-lg{max-width:32rem}
+.m-header .text-light-secondary{color:#9E4F40}
+.m-header .bottom-6{bottom:1.5rem}
+.m-header .left-6{left:1.5rem}
+.m-header .hover\:bg-light-surface-container-low:hover{background-color:#FDF5EE}
+.m-header .hover\:text-light-primary-container:hover{color:#5E1924}
+.m-header .hover\:border-light-primary-container\/45:hover{border-color:rgba(94, 25, 36, 0.45)}
+.m-header .focus\:border-light-primary-container:focus{border-color:#5E1924}
+.m-header .focus\:ring-0:focus{--tw-ring:0 0 0 0 transparent;box-shadow:var(--tw-ring)}
+.m-header .hover\:text-light-on-primary-container:hover{color:#FFF3EC}
+.m-header .hover\:bg-light-primary\/80:hover{background-color:rgba(94, 25, 36, 0.8)}
+.m-header .hover\:bg-light-surface-container-low\/60:hover{background-color:rgba(253, 245, 238, 0.6)}
+.m-header .hover\:border-light-primary-container\/50:hover{border-color:rgba(94, 25, 36, 0.5)}
+.m-header .hover\:bg-light-secondary-container:hover{background-color:#F9DFD5}
+.m-header .hover\:text-light-on-primary:hover{color:#FFFFFF}
+.m-header .hover\:bg-light-on-primary\/10:hover{background-color:rgba(255, 255, 255, 0.1)}
+.m-header .hover\:bg-light-surface-container:hover{background-color:#F5E6DA}
+.m-header .hover\:bg-light-primary:hover{background-color:#5E1924}
+.m-header .group:hover .group-hover\:scale-105{transform:scale(1.05)}
+@media (min-width:640px){.m-header .sm\:inline{display:inline}
+.m-header .sm\:grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.m-header .sm\:gap-gutter-md{gap:16px}
+.m-header .sm\:p-gutter-md{padding:16px}
+.m-header .sm\:gap-gutter-sm{gap:8px}
+.m-header .sm\:gap-1{gap:0.25rem}
+.m-header .sm\:text-headline-lg{font-size:28px;line-height:38px;font-weight:700}
+.m-header .sm\:text-body-sm{font-size:12px;line-height:20px;font-weight:400}
+.m-header .sm\:w-13{width:3.25rem}
+.m-header .sm\:h-13{height:3.25rem}
+.m-header .sm\:p-2\.5{padding:0.625rem}
+.m-header .sm\:w-7{width:1.75rem}
+.m-header .sm\:h-7{height:1.75rem}
+.m-header .sm\:flex-row{flex-direction:row}
+.m-header .sm\:items-center{align-items:center}
+.m-header .sm\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.m-header .sm\:col-span-2{grid-column:span 2 / span 2}}
+@media (min-width:768px){.m-header .md\:px-page-margin{padding-left:24px;padding-right:24px}
+.m-header .md\:min-h-\[320px\]{min-height:320px}
+.m-header .md\:bg-transparent{background-color:transparent}
+.m-header .md\:bg-gradient-to-l{background-image:linear-gradient(to left,var(--gf,transparent),var(--gv,var(--gf,transparent)),var(--gt,var(--gf,transparent)))}
+.m-header .md\:from-light-surface-container{--gf:#F5E6DA}
+.m-header .md\:via-light-surface-container\/85{--gv:rgba(245, 230, 218, 0.85)}
+.m-header .md\:to-transparent{--gt:transparent}
+.m-header .md\:px-8{padding-left:2rem;padding-right:2rem}
+.m-header .md\:w-\[58\%\]{width:58%}
+.m-header .md\:whitespace-nowrap{white-space:nowrap}
+.m-header .md\:grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.m-header .md\:px-10{padding-left:2.5rem;padding-right:2.5rem}
+.m-header .md\:py-8{padding-top:2rem;padding-bottom:2rem}
+.m-header .md\:flex-row{flex-direction:row}
+.m-header .md\:items-start{align-items:flex-start}
+.m-header .md\:gap-14{gap:3.5rem}}
+@media (min-width:1024px){.m-header .lg\:flex{display:flex}
+.m-header .lg\:hidden{display:none}
+.m-header .lg\:w-\[56\%\]{width:56%}
+.m-header .lg\:grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.m-header .lg\:grid-cols-12{grid-template-columns:repeat(12,minmax(0,1fr))}
+.m-header .lg\:col-span-7{grid-column:span 7 / span 7}
+.m-header .lg\:col-span-5{grid-column:span 5 / span 5}}
+
+/* ---- تنظیمات ویژه‌ی برنامه (افزوده به خروجی Stitch) ---- */
+/* صفحه‌ی خانه: منوی کناری و نوار بالای برنامه پنهان می‌شوند؛ منوی Stitch جای آن‌ها را می‌گیرد */
+body:has(.m-header.active) .sidebar,
+body:has(.m-header.active) .topbar { display: none !important; }
+body:has(.m-header.active) .main { padding: 0; }
+body:has(.m-header.active) .app-shell { background: #FAF0E8; }
+.m-header { width: 100%; min-height: 100vh; }
+.m-header .home-avatar { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: #5E1924; color: #FFF3EC; font-weight: 800; font-size: 15px; flex: none; }
+.m-header .chart-labels { direction: ltr; display: flex; justify-content: space-between; }
+.m-header .chart-labels span { font-size: 12px; color: #5C473B; }
+.m-header .upc-empty { color: #5C473B; font-size: 14px; padding: 12px 8px; }
+.m-header #monthlyChart { display: block; }
+.m-header #monthlyChart circle { r: 4; }
+
+/* یادآوری‌ها (کارت زرشکی) */
+.m-header .attention-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); color: #FFF3EC; text-align: right; }
+.m-header .attention-item:hover { background: rgba(255,255,255,.14); }
+.m-header .attn-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.m-header .attention-item b { font-weight: 700; font-size: 14px; color: #FFF3EC; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-header .attention-item small { font-size: 12px; color: #E9C9CF; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-header .attention-item em { font-style: normal; background: #F9DFD5; color: #5E1924; border-radius: 999px; padding: 4px 12px; font-size: 12px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.m-header .attention-item.late em { background: #FFDAD5; color: #930009; }
+.m-header .upc-empty { color: #E9C9CF; }
+
+/* سفارش‌های فعال (کارت سفید) */
+.m-header .upc-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 8px; border-radius: 12px; }
+.m-header .upc-row:hover { background: #FDF5EE; }
+.m-header .upc-thumb { width: 48px; height: 48px; border-radius: 8px; display: grid; place-items: center; background: #F5E2D8; color: #5E1924; font-weight: 800; flex: none; border: 1px solid #E4CFC2; }
+.m-header .upc-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.m-header .upc-text b { font-weight: 700; font-size: 14px; color: #2B1D14; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-header .upc-text small { color: #5C473B; font-size: 12px; }
+.m-header .upc-pill { background: #F9DFD5; color: #5E1924; border-radius: 999px; padding: 4px 14px; font-size: 12px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* موبایل: صفحه‌ی خانه تمام عرض */
+@media (max-width: 1023px) {
+  .m-header header .max-w-\[1200px\] { height: auto; min-height: 64px; padding-top: 10px; padding-bottom: 10px; }
+}
+.m-header svg.ms-ico { width: 1em; height: 1em; flex: none; display: inline-block; vertical-align: middle; }

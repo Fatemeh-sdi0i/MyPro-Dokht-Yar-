@@ -6,7 +6,7 @@ async function goPage(page, name) {
   if (await side.isVisible()) return side.click();
   const top = page.locator(`button[data-goto="${name}"]:visible`).first();
   if (await top.count()) return top.click();
-  await page.click("#mobileMenuBtn");
-  return page.locator(`#mobileNav button[data-goto="${name}"]`).first().click();
+  await page.click("#mNavBtn");
+  return page.locator(`#mNavDrawer button[data-goto="${name}"]`).first().click();
 }
 module.exports = { goPage };
