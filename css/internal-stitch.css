@@ -1,0 +1,86 @@
+/* ===== فرم‌ها (مودال‌ها) با ظاهر طراحی Stitch ===== */
+.modal-backdrop{background:rgba(43,29,20,.46);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);padding:18px}
+.modal-backdrop .modal{background:#FFFAF6;border:1px solid #E4CFC2;border-radius:28px;padding:28px 26px 24px;width:min(600px,100%);box-shadow:0 24px 60px rgba(43,29,20,.22);color:#2B1D14;font-family:inherit;max-height:calc(100dvh - 36px);overflow-y:auto;overscroll-behavior:contain}
+.modal-backdrop .modal .eyebrow{margin:0 0 4px;font-size:12px;color:#8a6f60;font-weight:600;letter-spacing:.01em}
+.modal-backdrop .modal h2{margin:0 0 20px;font-size:22px;font-weight:800;color:#2B1D14;line-height:1.5;padding-inline-end:36px;text-wrap:balance}
+.modal-backdrop .modal-close{left:16px;top:16px;width:36px;height:36px;border-radius:999px;background:#FDF5EE;border:1px solid #E4CFC2;color:#5C473B;font-size:20px;line-height:1;display:grid;place-items:center;padding:0;transition:background .15s}
+.modal-backdrop .modal-close:hover{background:#F0E3D9}
+.modal-backdrop .modal-close:focus-visible{outline:2px solid #5E1924;outline-offset:2px}
+
+.modal-backdrop .modal label{display:grid;gap:6px;font-size:13px;font-weight:600;color:#5C473B}
+.modal-backdrop .modal input:not([type="radio"]):not([type="checkbox"]),
+.modal-backdrop .modal select,
+.modal-backdrop .modal textarea{width:100%;min-height:46px;border:1px solid #E4CFC2;background:#FDF5EE;border-radius:14px;padding:10px 14px;font:inherit;font-size:14px;color:#2B1D14;outline-color:#5E1924;box-sizing:border-box}
+.modal-backdrop .modal textarea{min-height:84px;resize:vertical}
+.modal-backdrop .modal input::placeholder,
+.modal-backdrop .modal textarea::placeholder{color:#a8958a}
+.modal-backdrop .modal input:focus,
+.modal-backdrop .modal select:focus,
+.modal-backdrop .modal textarea:focus{border-color:#7d2c38;background:#fff}
+.modal-backdrop .modal .form-grid{gap:14px 16px;margin-bottom:20px}
+.modal-backdrop .modal .form-grid label{font-size:13px}
+.modal-backdrop .modal .form-grid input,
+.modal-backdrop .modal .form-grid select{border:1px solid #E4CFC2;background:#FDF5EE;border-radius:14px;padding:10px 14px;font-size:14px}
+
+.modal-backdrop .modal .primary-btn.full{margin-top:8px}
+.modal-backdrop .modal .secondary-btn{margin-top:10px}
+.modal-backdrop .modal .full{width:100%}
+
+/* بخش‌های داخلی فرم (اندازه‌ها، تصاویر و…) */
+.modal-backdrop .modal [class*="dashed"],
+.modal-backdrop .modal .measure-box,
+.modal-backdrop .modal .photo-box{border:1px dashed #D9BFAF;border-radius:20px;background:#FFF8F2;padding:14px}
+
+@media (max-width:640px){
+  .modal-backdrop{padding:10px;align-items:flex-end}
+  .modal-backdrop .modal{border-radius:24px 24px 18px 18px;padding:24px 18px 20px;max-height:calc(100dvh - 20px)}
+  .modal-backdrop .modal .form-grid{grid-template-columns:1fr}
+}
+
+/* ===== جزئیات همکار: همان ظاهر جزئیات سفارش ===== */
+#staffDetail .od-layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(260px,1fr);gap:18px;align-items:start}
+#staffDetail .od-main,#staffDetail .od-side{display:grid;gap:14px;min-width:0;align-content:start}
+#staffDetail .od-side{position:sticky;top:16px}
+#staffDetail .panel{background:#FFFAF6;border:1px solid #E4CFC2;border-radius:22px;box-shadow:0 1px 2px rgba(43,29,20,.05)}
+#staffDetail .od-card{padding:18px 20px;min-width:0;border-radius:22px}
+#staffDetail .od-h{margin:0 0 14px;font-size:15px;font-weight:800;color:#2B1D14;display:flex;align-items:center;gap:8px}
+#staffDetail .od-h::before{content:"";width:4px;height:14px;border-radius:4px;background:#c7a47d;flex:none}
+#staffDetail .od-muted{margin:0;font-size:13px;color:#5C473B;line-height:1.9}
+#staffDetail .od-empty{text-align:center;padding:28px 20px}
+
+#staffDetail .cf-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:4px}
+#staffDetail .cf-metrics div{min-width:0;background:#FDF5EE;border:1px solid #E4CFC2;border-radius:16px;padding:12px 14px;font-size:12px;color:#5C473B}
+#staffDetail .cf-metrics b{display:block;margin-top:6px;font-size:16px;font-weight:800;color:#2B1D14;overflow-wrap:anywhere}
+
+#staffDetail .od-facts{display:grid;grid-template-columns:1fr;gap:10px;margin:0}
+#staffDetail .od-facts div{min-width:0;background:#FDF5EE;border:1px solid #E4CFC2;border-radius:16px;padding:12px 14px}
+#staffDetail .od-facts dt{font-size:12px;color:#5C473B;margin-bottom:4px}
+#staffDetail .od-facts dd{margin:0;font-size:14px;font-weight:700;color:#2B1D14;overflow-wrap:anywhere}
+
+#staffDetail .as-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+#staffDetail .as-row{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+#staffDetail .as-row>div,#staffDetail .as-row>button{min-width:0;flex:1 1 220px}
+#staffDetail .cf-open{display:grid;gap:4px;width:100%;text-align:start;background:#FDF5EE;border:1px solid #E4CFC2;border-radius:16px;padding:12px 14px;font:inherit;font-size:13px;color:#2B1D14;cursor:pointer}
+#staffDetail .cf-open:hover{border-color:#7d2c38}
+#staffDetail .cf-open b{font-size:14px;overflow-wrap:anywhere}
+#staffDetail .cf-open span{color:#5C473B;overflow-wrap:anywhere}
+#staffDetail .cf-open small{color:#7d2c38;font-weight:600}
+#staffDetail .as-row>div{background:#FDF5EE;border:1px solid #E4CFC2;border-radius:16px;padding:12px 14px;display:grid;gap:4px}
+#staffDetail .as-row>div small{color:#5C473B}
+#staffDetail .as-row .pay-badge{font-size:12px;border-radius:999px;padding:4px 10px;background:#FFDAD5;color:#930009}
+
+#staffDetail .page-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+#staffDetail .page-heading .eyebrow{margin:0 0 4px;font-size:12px;color:#8a6f60}
+#staffDetail .page-heading h1{margin:0;font-size:28px;font-weight:800;color:#2B1D14;text-wrap:balance}
+#staffDetail #staffDetailBack{width:auto;margin-top:0;border-radius:999px;padding:10px 18px;background:#FFFAF6;border:1px solid #E4CFC2;color:#5E1924;font-weight:700;font-size:13px}
+
+@media (max-width:900px){
+  #staffDetail .od-layout{grid-template-columns:1fr}
+  #staffDetail .od-side{position:static}
+  #staffDetail .cf-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:760px){
+  #staffDetail .od-card{padding:16px 14px}
+  #staffDetail .page-heading h1{font-size:24px}
+  #staffDetail #staffDetailBack{width:100%;text-align:center}
+}
