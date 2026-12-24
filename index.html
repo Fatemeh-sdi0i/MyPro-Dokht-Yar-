@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/home-stitch.css">
   <link rel="stylesheet" href="css/orders-stitch.css">
+  <link rel="stylesheet" href="css/calendar-stitch.css">
 </head>
 <body>
 <div class="app-shell">
@@ -481,8 +482,20 @@
       <div id="staffDetailBody"></div>
     </section>
     <section class="page" id="calendar" aria-labelledby="calTitle">
-      <div class="page-heading cal-heading"><div><p class="eyebrow">موعد تحویل</p><h1 id="calTitle">تقویم کاری <span>▦</span></h1></div>
-        <div class="cal-nav"><button class="chip" type="button" data-cal="prev" aria-label="ماه یا هفته‌ی قبل">‹</button><button class="chip" type="button" data-cal="today">امروز</button><button class="chip" type="button" data-cal="next" aria-label="ماه یا هفته‌ی بعد">›</button></div></div>
+      <header class="cal-hero" aria-label="سربرگ تقویم کاری">
+        <div class="cal-hero-text">
+          <span class="cal-hero-tag">برنامه تحویل و زمان‌بندی مزون</span>
+          <h1 id="calTitle">تقویم کاری</h1>
+          <p class="cal-range" id="calRange" aria-live="polite"></p>
+        </div>
+        <div class="cal-nav"><button class="cal-nav-btn" type="button" data-cal="prev" aria-label="ماه یا هفته‌ی قبل">‹</button><button class="cal-nav-btn cal-nav-today" type="button" data-cal="today">امروز</button><button class="cal-nav-btn" type="button" data-cal="next" aria-label="ماه یا هفته‌ی بعد">›</button></div>
+      </header>
+      <section class="cal-kpis" aria-label="خلاصه‌ی موعدهای تقویم">
+        <article class="cal-kpi"><strong id="calKpiTotal">۰</strong><span>کل موعدهای این ماه</span></article>
+        <article class="cal-kpi cal-kpi-alert"><strong id="calKpiLate">۰</strong><span>سفارش دیرکرد</span></article>
+        <article class="cal-kpi"><strong id="calKpiUpcoming">۰</strong><span>پیش‌رو و امروز</span></article>
+        <article class="cal-kpi"><strong id="calKpiDelivered">۰</strong><span>تحویل‌شده این ماه</span></article>
+      </section>
       <div class="cal-toolbar">
         <div class="seg cal-views" role="group" aria-label="نمای تقویم"><button class="seg-btn selected" type="button" data-cal-view="month" aria-pressed="true">ماه</button><button class="seg-btn" type="button" data-cal-view="week" aria-pressed="false">هفته</button></div>
         <div class="cal-filters">
