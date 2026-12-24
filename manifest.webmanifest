@@ -1,5 +1,5 @@
 {
-  "name": "دوخت‌یار؛ مدیریت هوشمند مزون",
+  "name": "دوخت‌یار\nمدیریت هوشمند مزون شما",
   "short_name": "دوخت‌یار",
   "description": "مدیریت سفارش، مشتری، همکاران و امور مالی مزون و خیاطی",
   "lang": "fa",
@@ -11,9 +11,26 @@
   "background_color": "#101a35",
   "theme_color": "#101a35",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
-    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
   ]
 }
