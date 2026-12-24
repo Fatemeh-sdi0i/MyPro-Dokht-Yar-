@@ -1,0 +1,49 @@
+/* صفحه‌ی گزارش‌ها — طراحی Stitch (پالت شراب و کرم). فقط داخل #reports اعمال می‌شود. */
+#reports {
+  --rep-wine: #5e1924;
+  --rep-wine-2: #7d2c38;
+  --rep-cream: #fff5ee;
+  --rep-line: #e4cfc2;
+}
+#reports .rep-hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 22px 26px;
+  margin: 4px 0 16px;
+  border-radius: 24px;
+  background: linear-gradient(135deg, var(--rep-wine) 0%, var(--rep-wine-2) 100%);
+  box-shadow: 0 14px 30px #5e192433;
+  color: var(--rep-cream);
+  overflow: hidden;
+}
+#reports .rep-hero::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: -40px;
+  top: -40px;
+  width: 170px;
+  height: 170px;
+  border-radius: 50%;
+  background: #ffffff14;
+  pointer-events: none;
+}
+#reports .rep-hero-text { display: flex; flex-direction: column; gap: 8px; position: relative; z-index: 1; min-width: 0; }
+#reports .rep-hero-tag {
+  align-self: flex-start;
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: #ffffff22;
+  border: 1px solid #ffffff33;
+  font-size: 11px;
+  font-weight: 600;
+}
+#reports .rep-hero h1 { margin: 0; font-size: 26px; font-weight: 800; color: #fff; }
+@media (max-width: 760px) {
+  #reports .rep-hero { padding: 18px; border-radius: 20px; }
+  #reports .rep-hero h1 { font-size: 22px; }
+}
+
+/* کارت‌های KPI: تیره = شراب، روشن = کرم، همان پالت صفحات دیگر */
+#reports .rpt-kpi.navy { background: var(--rep-wine); border-color: var(--rep-wine); }
+#reports .rpt-kpi.navy strong, #reports .rpt-kpi.navy span, #reports .rpt-kpi.navy small { color: var(--rep-cream); }
