@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="css/customers-stitch.css">
   <link rel="stylesheet" href="css/staff-stitch.css">
   <link rel="stylesheet" href="css/reports-stitch.css">
+  <link rel="stylesheet" href="css/finance-stitch.css">
 </head>
 <body>
 <div class="app-shell">
@@ -569,7 +570,13 @@
     </section>
 
     <section class="page" id="finance">
-      <div class="page-heading"><div><p class="eyebrow">درآمد و هزینه</p><h1>امور مالی</h1></div><button class="primary-btn" id="addTxBtn">＋ ثبت تراکنش</button></div>
+      <header class="fin-hero" aria-label="سربرگ امور مالی">
+        <div class="fin-hero-text">
+          <span class="fin-hero-tag">درآمد و هزینه</span>
+          <h1>امور مالی</h1>
+        </div>
+        <button class="primary-btn" id="addTxBtn">＋ ثبت تراکنش</button>
+      </header>
       <div class="customer-stats">
         <article class="stat-card cream"><label>درآمد سفارش‌ها</label><strong class="small-num" id="finOrderIncome">۰</strong><small>از سفارش‌های تحویل‌شده</small></article>
         <article class="stat-card cream"><label>سایر درآمدها</label><strong class="small-num" id="finOtherIncome">۰</strong></article>
