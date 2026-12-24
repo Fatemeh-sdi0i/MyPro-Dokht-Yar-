@@ -144,12 +144,12 @@ test("دسکتاپ ۱۲۸۰: دو ستون و بدون سرریز افقی", asy
   assert.equal(await overflowPx(page), 0);
 });
 
-test("موبایل ۳۹۰: یک ستون، بدون سرریز افقی، نوار پایین و «بیشتر» سالم‌اند", async () => {
+test("موبایل ۳۹۰: یک ستون، بدون سرریز افقی، نوار پایین پنهان و همبرگر دیده می‌شود", async () => {
   const page = await openSettings({ width: 390, height: 844 }, true);
   assert.equal(await gridTracks(page), 1);
   assert.equal(await overflowPx(page), 0);
-  assert.equal(await page.$$eval(".nav-item", (els) => els.filter((e) => getComputedStyle(e).display !== "none").length), 3, "سه آیتم اصلی در نوار");
-  assert.equal(await shownCount(page, "#navMore"), 1, "دکمه‌ی بیشتر دیده می‌شود");
+  assert.equal(await shownCount(page, ".sidebar"), 0, "نوار پایین در موبایل پنهان است");
+  assert.equal(await shownCount(page, "#mNavBtn"), 1, "همبرگر منوی Stitch دیده می‌شود");
 });
 
 test("متن بخش داده‌ها در حالت محلی: ذخیره در مرورگر فعلی", async () => {

@@ -49,6 +49,14 @@ function go(page) {
   $$(".nav-item").forEach((n) => n.classList.toggle("active", n.dataset.page === navPage));
   $$(".more-item").forEach((n) => n.classList.toggle("active", n.dataset.page === navPage));
   $("#navMore").classList.toggle("active", MORE_PAGES.includes(navPage));
+  // منوی موبایل (Stitch): گزینه‌ی صفحه‌ی فعال رنگ شراب می‌گیرد
+  $$("#mNavDrawer [data-goto]").forEach((n) => {
+    const on = n.dataset.goto === navPage;
+    n.classList.toggle("bg-light-primary-container", on);
+    n.classList.toggle("text-light-on-primary-container", on);
+    n.classList.toggle("bg-light-surface-container-low", !on);
+    n.classList.toggle("text-light-on-surface", !on);
+  });
   window.scrollTo({ top: 0, behavior: "smooth" });
   renderPage(page);
 }
@@ -4461,6 +4469,14 @@ function bindEvents() {
 
   $$(".nav-item").forEach((b) => b.addEventListener("click", () => go(b.dataset.page)));
   $$("[data-goto]").forEach((b) => b.addEventListener("click", () => go(b.dataset.goto)));
+  // منوی موبایل (Stitch): باز/بستن با همبرگر، بستن با Escape و پس از انتخاب صفحه
+  const mNavBtn = $("#mNavBtn"), mNavDrawer = $("#mNavDrawer");
+  if (mNavBtn && mNavDrawer) {
+    const setMNav = (open) => { mNavDrawer.hidden = !open; mNavBtn.setAttribute("aria-expanded", String(open)); };
+    mNavBtn.addEventListener("click", () => setMNav(mNavDrawer.hidden));
+    $$("#mNavDrawer [data-goto]").forEach((b) => b.addEventListener("click", () => setMNav(false)));
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !mNavDrawer.hidden) setMNav(false); });
+  }
   $("#navMore").addEventListener("click", () => setMoreOpen($("#moreSheet").hidden));
   $$(".more-item").forEach((b) => b.addEventListener("click", () => go(b.dataset.page)));
   $$(".round-btn[data-page]").forEach((b) => b.addEventListener("click", () => go(b.dataset.page)));

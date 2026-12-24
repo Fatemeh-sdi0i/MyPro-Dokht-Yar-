@@ -12,7 +12,8 @@ const { goPage } = require("./home-nav-helpers");
 const ROOT = path.resolve(__dirname, "../..");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
 const PAGES = ["dashboard", "orders", "customers", "calendar", "coworkers", "finance", "reports", "settings"];
-const DASHBOARD_BLOCKS = [".dash-header", ".dash-hero", ".dash-cta"];
+// در موبایل سربرگ داشبورد جای خود را به سربرگ سراسری (.m-header) می‌دهد که در همه‌ی صفحه‌ها دیده می‌شود
+const DASHBOARD_BLOCKS = [".dash-hero", ".dash-cta"];
 let server, base, browser;
 const contexts = [];
 const pageErrors = [];
@@ -89,6 +90,7 @@ test("موبایل ۳۹۰: بلوک‌های داشبورد فقط در داشب
       const want = id === "dashboard" ? 1 : 0;
       assert.equal(await shownCount(page, sel), want, `${id}: ${sel} ${want ? "باید" : "نباید"} دیده شود`);
     }
+    assert.equal(await shownCount(page, ".m-header"), 1, `${id}: سربرگ موبایل دیده شود`);
     assert.equal(await overflowPx(page), 0, `${id}: بدون اسکرول افقی`);
   }
 });
