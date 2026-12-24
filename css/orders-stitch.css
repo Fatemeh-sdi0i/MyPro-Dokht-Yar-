@@ -112,3 +112,89 @@
   #orders .orders-hero-actions { width: 100%; }
   #orders .orders-hero-btn { width: 100%; }
 }
+
+/* فیلترها — طراحی Stitch: یک کارت با جستجو، قرص‌های نوع سفارش و ردیف وضعیت */
+#orders .orders-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 18px;
+  margin-bottom: 16px;
+  border-radius: 22px;
+  background: var(--ord-card);
+  border: 1px solid #e4cfc2cc;
+  box-shadow: 0 6px 16px #5e19240d;
+}
+#orders .orders-filter-row { display: flex; flex-direction: column; gap: 12px; }
+#orders .orders-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+#orders .orders-search > span {
+  position: absolute;
+  inset-inline-start: 14px;
+  color: var(--ord-muted);
+  font-size: 18px;
+  pointer-events: none;
+}
+#orders .orders-search input {
+  width: 100%;
+  padding: 10px 14px;
+  padding-inline-start: 40px;
+  border-radius: 999px;
+  border: 1px solid var(--ord-line);
+  background: #fdf5ee;
+  color: var(--ord-ink);
+  font: 14px Vazirmatn, sans-serif;
+  outline: 0;
+}
+#orders .orders-search input:focus { border-color: var(--ord-wine); }
+#orders .orders-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+#orders .orders-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid #e4cfc280;
+}
+#orders .orders-status-label { font-size: 12px; color: var(--ord-muted); margin-inline-end: 2px; }
+#orders .opill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--ord-line);
+  background: #fdf5ee;
+  color: var(--ord-ink);
+  font-size: 12px;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+#orders .opill input { position: absolute; inset-inline-start: 50%; top: 50%; width: 1px; height: 1px; opacity: 0; margin: 0; }
+#orders .opill:focus-within { outline: 2px solid #5e192433; outline-offset: 2px; }
+#orders .opill:has(input:checked) { background: var(--ord-wine); color: #fff3ec; border-color: var(--ord-wine); }
+#orders .opill-attn:has(input:checked) { background: #f9dfd5; color: var(--ord-wine); border-color: var(--ord-wine); }
+#orders .opill-reset { background: transparent; color: var(--ord-wine); font: 600 12px Vazirmatn, sans-serif; cursor: pointer; }
+#orders .opill-reset:hover { background: #f5e6da; }
+@media (min-width: 900px) {
+  #orders .orders-filter-row { flex-direction: row; align-items: center; justify-content: space-between; }
+  #orders .orders-search { max-width: 430px; }
+  #orders .orders-pills { justify-content: flex-end; }
+}
+#orders .orders-quick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid #e4cfc280; }
+#orders .orders-quick .chip {
+  border: 1px solid var(--ord-line);
+  background: #fdf5ee;
+  color: var(--ord-ink);
+  border-radius: 999px;
+  padding: 7px 14px;
+  font: 500 12px Vazirmatn, sans-serif;
+  cursor: pointer;
+}
+#orders .orders-quick .chip.selected { background: var(--ord-wine); color: #fff3ec; border-color: var(--ord-wine); }

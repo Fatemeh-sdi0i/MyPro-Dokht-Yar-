@@ -435,17 +435,35 @@
         <article class="orders-kpi"><strong id="kpiReady">۰</strong><span>آماده تحویل</span></article>
         <article class="orders-kpi orders-kpi-alert"><strong id="kpiDue">۰</strong><span>نیازمند توجه</span></article>
       </section>
-      <section class="fbar" aria-label="فیلترهای سفارش‌ها">
-        <div class="fbar-top">
-          <div class="fbar-title"><span class="fbar-ico" aria-hidden="true">⚲</span><div><b>فیلتر سفارش‌ها</b><small>همه‌ی فیلترها با هم اعمال می‌شوند</small></div></div>
-          <button class="fbar-reset" id="resetFilters" type="button">پاک کردن فیلترها</button>
+      <section class="orders-filter" aria-label="فیلترهای سفارش‌ها">
+        <div class="orders-quick" role="group" aria-label="نمای سریع سفارش‌ها">
+          <span class="orders-status-label">نمای سریع:</span>
+          <button class="chip selected" data-filter="all" type="button">همه</button>
+          <button class="chip" data-filter="sewing" type="button">دوخت لباس</button>
+          <button class="chip" data-filter="repair" type="button">تعمیرات</button>
+          <button class="chip" data-filter="progress" type="button">در حال انجام</button>
+          <button class="chip" data-filter="delivered" type="button">تحویل شده</button>
         </div>
-        <div class="fbar-body">
-          <div class="fbar-field fbar-span-2"><span class="fbar-label">نمای سریع</span><div class="fbar-tabs" role="group" aria-label="نمای سریع سفارش‌ها"><button class="chip selected" data-filter="all">همه</button><button class="chip" data-filter="sewing">دوخت لباس</button><button class="chip" data-filter="repair">تعمیرات</button><button class="chip" data-filter="progress">در حال انجام</button><button class="chip" data-filter="delivered">تحویل شده</button></div></div>
-          <label class="fbar-search"><span aria-hidden="true">⌕</span><input id="orderSearch" placeholder="نام مشتری، شماره یا توضیح سفارش"></label>
-          <div class="fbar-field"><span class="fbar-label">نوع سفارش</span><div class="fbar-tiles"><label class="fbar-tile"><input type="checkbox" name="kind" value="sewing" checked><span>♟ دوخت لباس</span></label><label class="fbar-tile"><input type="checkbox" name="kind" value="repair" checked><span>✂ تعمیرات</span></label></div></div>
-          <div class="fbar-field fbar-span-2"><span class="fbar-label">وضعیت سفارش</span><div class="fbar-status"><label class="fbar-tile" data-st="all"><input type="radio" name="status" value="all" checked><span>همه</span></label><label class="fbar-tile" data-st="waiting"><input type="radio" name="status" value="waiting"><span>در انتظار شروع</span></label><label class="fbar-tile" data-st="progress"><input type="radio" name="status" value="progress"><span>در حال انجام</span></label><label class="fbar-tile" data-st="ready"><input type="radio" name="status" value="ready"><span>آماده تحویل</span></label><label class="fbar-tile" data-st="delivered"><input type="radio" name="status" value="delivered"><span>تحویل شده</span></label><label class="fbar-tile" data-st="cancelled"><input type="radio" name="status" value="cancelled"><span>لغو شده</span></label></div></div>
-          <div class="fbar-field fbar-span-3"><span class="fbar-label">توجه</span><label class="fbar-tile fbar-tile-wide"><input type="checkbox" id="dueOnly"><span>فقط سفارش‌های نیازمند توجه (دیرکرد و نزدیک تحویل)</span></label></div>
+        <div class="orders-filter-row">
+          <label class="orders-search">
+            <span aria-hidden="true">⌕</span>
+            <input id="orderSearch" type="search" aria-label="جستجوی سفارش" placeholder="جستجو بر اساس نام مشتری، شماره یا توضیح سفارش...">
+          </label>
+          <div class="orders-pills">
+            <label class="opill"><input type="checkbox" name="kind" value="sewing" checked><span>دوخت لباس</span></label>
+            <label class="opill"><input type="checkbox" name="kind" value="repair" checked><span>تعمیرات</span></label>
+            <label class="opill opill-attn"><input type="checkbox" id="dueOnly"><span>نزدیک تحویل</span></label>
+            <button id="resetFilters" class="opill opill-reset" type="button" title="پاک کردن فیلترها"><span>بازنشانی</span></button>
+          </div>
+        </div>
+        <div class="orders-status-row">
+          <span class="orders-status-label">وضعیت:</span>
+          <label class="opill"><input type="radio" name="status" value="all" checked><span>همه</span></label>
+          <label class="opill"><input type="radio" name="status" value="waiting"><span>در انتظار شروع</span></label>
+          <label class="opill"><input type="radio" name="status" value="progress"><span>در حال انجام</span></label>
+          <label class="opill"><input type="radio" name="status" value="ready"><span>آماده تحویل</span></label>
+          <label class="opill"><input type="radio" name="status" value="delivered"><span>تحویل شده</span></label>
+          <label class="opill"><input type="radio" name="status" value="cancelled"><span>لغو شده</span></label>
         </div>
       </section>
       <section class="panel table-panel">
