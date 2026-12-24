@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="css/orders-stitch.css">
   <link rel="stylesheet" href="css/calendar-stitch.css">
   <link rel="stylesheet" href="css/customers-stitch.css">
+  <link rel="stylesheet" href="css/staff-stitch.css">
 </head>
 <body>
 <div class="app-shell">
@@ -544,11 +545,19 @@
     </section>
 
     <section class="page" id="coworkers">
-      <div class="page-heading"><div><p class="eyebrow">مدیریت تیم</p><h1>همکاران</h1></div><button class="primary-btn" id="addStaffBtn">＋ افزودن همکار</button></div>
-      <div class="customer-stats">
-        <article class="stat-card navy"><label>کل همکاران</label><strong id="staffCount">۰</strong></article>
-        <article class="stat-card cream"><label>فعال</label><strong id="staffActive">۰</strong></article>
-      </div>
+      <header class="staff-hero" aria-label="سربرگ همکاران">
+        <div class="staff-hero-text">
+          <span class="staff-hero-tag">مدیریت تیم</span>
+          <h1>همکاران</h1>
+        </div>
+        <div class="staff-hero-actions"><button class="staff-hero-btn" id="addStaffBtn" type="button">＋ افزودن همکار</button></div>
+      </header>
+      <section class="staff-kpis" aria-label="خلاصه‌ی همکاران">
+        <article class="staff-kpi"><strong id="staffCount">۰</strong><span>کل همکاران</span></article>
+        <article class="staff-kpi"><strong id="staffActive">۰</strong><span>همکاران فعال</span></article>
+        <article class="staff-kpi"><strong id="staffInactive">۰</strong><span>غیرفعال</span></article>
+        <article class="staff-kpi staff-kpi-alert"><strong id="staffDeletedKpi">۰</strong><span>حذف‌شده</span></article>
+      </section>
       <section class="panel table-panel">
         <div class="table-wrap"><table><thead><tr><th>همکار</th><th>نام</th><th>نقش</th><th>شماره تماس</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody id="staffBody"></tbody></table></div>
       </section>
