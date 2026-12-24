@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="css/home-stitch.css">
   <link rel="stylesheet" href="css/orders-stitch.css">
   <link rel="stylesheet" href="css/calendar-stitch.css">
+  <link rel="stylesheet" href="css/customers-stitch.css">
 </head>
 <body>
 <div class="app-shell">
@@ -516,11 +517,22 @@
     </section>
 
     <section class="page" id="customers">
-      <div class="page-heading"><div><p class="eyebrow">ارتباط بهتر، شناخت دقیق‌تر</p><h1>مشتریان <span>♙</span></h1></div><button class="primary-btn" id="addCustomerBtn">＋ افزودن مشتری جدید</button></div>
-      <div class="customer-stats"><article class="stat-card navy" data-static-figure><label>مشتریان فعال</label><strong>۲۸</strong><small>↑ ۱۳٪</small></article><article class="stat-card cream"><label>مشتریان کل</label><strong id="customerCount">۴۵</strong><small data-static-figure>↑ ۸٪</small></article><article class="stat-card cream" data-static-figure><label>مشتریان جدید</label><strong>۷</strong><small>↑ ۲۵٪</small></article><article class="stat-card navy customer-banner"><strong>مشتریان</strong><span>♧</span></article></div>
+      <header class="cust-hero" aria-label="سربرگ مشتریان">
+        <div class="cust-hero-text">
+          <span class="cust-hero-tag">ارتباط بهتر، شناخت دقیق‌تر</span>
+          <h1>مشتریان</h1>
+        </div>
+        <div class="cust-hero-actions"><button class="cust-hero-btn" id="addCustomerBtn" type="button">＋ افزودن مشتری جدید</button></div>
+      </header>
+      <section class="cust-kpis" aria-label="خلاصه‌ی مشتریان">
+        <article class="cust-kpi"><strong id="customerCount">۰</strong><span>مشتریان کل</span></article>
+        <article class="cust-kpi"><strong id="custKpiWithOrders">۰</strong><span>با سفارش</span></article>
+        <article class="cust-kpi"><strong id="custKpiNoOrders">۰</strong><span>بدون سفارش</span></article>
+        <article class="cust-kpi cust-kpi-alert"><strong id="custKpiDeleted">۰</strong><span>حذف‌شده</span></article>
+      </section>
       <div class="customers-layout">
         <section class="panel table-panel">
-          <section class="fbar fbar-compact" aria-label="جستجوی مشتریان"><div class="fbar-body"><label class="fbar-search fbar-span-3"><span aria-hidden="true">⌕</span><input id="customerSearch" placeholder="جستجو بر اساس نام یا شماره تماس..."></label></div></section>
+          <div class="cust-search"><label><span aria-hidden="true">⌕</span><input id="customerSearch" type="search" aria-label="جستجوی مشتری" placeholder="جستجو بر اساس نام یا شماره تماس..."></label></div>
           <div class="table-wrap"><table><thead><tr><th>مشتری</th><th>نام مشتری</th><th>شماره تماس</th><th>تعداد سفارش‌ها</th><th>آخرین سفارش</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody id="customersBody"></tbody></table></div>
         </section>
         <aside class="panel customer-detail" id="customerDetail"><h3>مشخصات مشتری</h3><div class="detail-empty">برای مشاهده اطلاعات، یک مشتری را انتخاب کنید.</div></aside>

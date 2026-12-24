@@ -1212,6 +1212,19 @@ function renderCustomers() {
       .join("") || '<tr><td colspan="7">مشتری پیدا نشد.</td></tr>';
 
   $("#customerCount").textContent = toFaDigits(liveCustomers().length);
+  renderCustKpis();
+}
+
+// خلاصه‌ی بالای صفحه‌ی مشتریان: چند مشتری سفارش دارند و چند مشتری حذف شده‌اند
+function renderCustKpis() {
+  if (!$("#custKpiWithOrders")) return;
+  const countOf = (c) => Number(REMOTE ? c.count : localCustomerFigures(c).count) || 0;
+  const live = liveCustomers();
+  const withOrders = live.filter((c) => countOf(c) > 0).length;
+  const deleted = (REMOTE ? state.deletedCustomers || [] : localDeletedRecords().customers).length;
+  $("#custKpiWithOrders").textContent = toFaDigits(withOrders);
+  $("#custKpiNoOrders").textContent = toFaDigits(live.length - withOrders);
+  $("#custKpiDeleted").textContent = toFaDigits(deleted);
 }
 
 let detailCustomerId = null; // مشتری‌ای که پنلش باز است؛ برای تازه‌سازی بعد از هر تغییر

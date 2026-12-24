@@ -1,0 +1,120 @@
+/* صفحه‌ی مشتریان — طراحی Stitch (پالت شراب و کرم). فقط داخل #customers اعمال می‌شود. */
+#customers {
+  --cus-wine: #5e1924;
+  --cus-wine-2: #7d2c38;
+  --cus-cream: #fff5ee;
+  --cus-card: #fffaf6;
+  --cus-line: #e4cfc2;
+  --cus-ink: #2b1d14;
+  --cus-muted: #5c473b;
+}
+#customers .cust-hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px 20px;
+  padding: 22px 26px;
+  margin: 4px 0 16px;
+  border-radius: 24px;
+  background: linear-gradient(135deg, var(--cus-wine) 0%, var(--cus-wine-2) 100%);
+  box-shadow: 0 14px 30px #5e192433;
+  color: var(--cus-cream);
+  overflow: hidden;
+}
+#customers .cust-hero::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: -40px;
+  top: -40px;
+  width: 170px;
+  height: 170px;
+  border-radius: 50%;
+  background: #ffffff14;
+  pointer-events: none;
+}
+#customers .cust-hero-text { min-width: 0; display: flex; flex-direction: column; gap: 8px; position: relative; z-index: 1; }
+#customers .cust-hero-tag {
+  align-self: flex-start;
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: #ffffff22;
+  border: 1px solid #ffffff33;
+  font-size: 11px;
+  font-weight: 600;
+}
+#customers .cust-hero h1 { margin: 0; font-size: 26px; font-weight: 800; color: #fff; }
+#customers .cust-hero-actions { position: relative; z-index: 1; }
+#customers .cust-hero-btn {
+  border: 0;
+  border-radius: 999px;
+  padding: 11px 20px;
+  background: var(--cus-cream);
+  color: var(--cus-wine);
+  font: 700 13px Vazirmatn, sans-serif;
+  cursor: pointer;
+  box-shadow: 0 6px 14px #2b0d1433;
+}
+#customers .cust-hero-btn:hover { background: #fff; }
+
+#customers .cust-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+#customers .cust-kpi {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 10px;
+  border-radius: 18px;
+  background: var(--cus-card);
+  border: 1px solid var(--cus-line);
+  box-shadow: 0 6px 16px #5e19240d;
+  text-align: center;
+}
+#customers .cust-kpi strong { font-size: 24px; font-weight: 800; color: var(--cus-ink); font-variant-numeric: tabular-nums; }
+#customers .cust-kpi span { font-size: 12px; color: var(--cus-muted); }
+#customers .cust-kpi-alert { background: var(--cus-wine); border-color: var(--cus-wine); }
+#customers .cust-kpi-alert strong, #customers .cust-kpi-alert span { color: var(--cus-cream); }
+@media (min-width: 760px) {
+  #customers .cust-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  #customers .cust-kpi strong { font-size: 28px; }
+}
+@media (max-width: 760px) {
+  #customers .cust-hero { padding: 18px; border-radius: 20px; }
+  #customers .cust-hero h1 { font-size: 22px; }
+  #customers .cust-hero-actions, #customers .cust-hero-btn { width: 100%; }
+}
+
+#customers .cust-search {
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border-radius: 18px;
+  background: var(--cus-card);
+  border: 1px solid var(--cus-line);
+}
+#customers .cust-search label { position: relative; display: flex; align-items: center; }
+#customers .cust-search > label > span {
+  position: absolute;
+  inset-inline-start: 14px;
+  color: var(--cus-muted);
+  font-size: 18px;
+  pointer-events: none;
+}
+#customers .cust-search input {
+  width: 100%;
+  padding: 10px 14px;
+  padding-inline-start: 40px;
+  border-radius: 999px;
+  border: 1px solid var(--cus-line);
+  background: #fdf5ee;
+  color: var(--cus-ink);
+  font: 14px Vazirmatn, sans-serif;
+  outline: 0;
+}
+#customers .cust-search input:focus { border-color: var(--cus-wine); }
