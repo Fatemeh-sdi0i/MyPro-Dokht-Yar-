@@ -111,11 +111,14 @@ test("موبایل ۳۹۰: هیچ سرریز افقی در صفحه‌ها و د
   assert.deepEqual(pageErrors, []);
 });
 
-test("دسکتاپ ۱۲۸۰: نوار کناری و هر هشت گزینه دیده می‌شوند و همبرگر موبایل پنهان است", async () => {
+test("دسکتاپ ۱۲۸۰: نوار کناری نیست؛ سربرگ Stitch با هشت گزینه‌ی افقی دیده می‌شود", async () => {
   const page = await openApp({ width: 1280, height: 900 }, false);
-  assert.equal(await page.$eval(".m-header", (e) => getComputedStyle(e).display), "none", "سربرگ موبایل در دسکتاپ پنهان است");
-  assert.equal(await page.$eval("#navMore", (e) => getComputedStyle(e).display), "none", "«بیشتر» در دسکتاپ پنهان است");
-  assert.deepEqual(await visiblePages(page), DESKTOP_PAGES);
+  assert.equal(await page.$eval(".sidebar", (e) => getComputedStyle(e).display), "none", "نوار کناری پنهان است");
+  assert.equal(await page.$eval(".m-header", (e) => getComputedStyle(e).display), "block", "سربرگ Stitch دیده می‌شود");
+  assert.equal(await page.$eval("#mNavBtn", (e) => getComputedStyle(e.closest(".m-header")).position), "sticky");
+  const navItems = await page.$$eval(".m-header nav [data-goto]", (els) => els.filter((e) => getComputedStyle(e).display !== "none" && e.getClientRects().length).map((e) => e.dataset.goto));
+  assert.deepEqual(navItems, DESKTOP_PAGES);
+  assert.equal(await overflowPx(page), 0);
   assert.deepEqual(pageErrors, []);
 });
 
