@@ -461,8 +461,7 @@ async function submitRegister(e) {
     const session = await Api.register({
       full_name: String(d.get("full_name")).trim(),
       shop_name: String(d.get("shop_name")).trim(),
-      phone: String(d.get("phone") || "").trim() || null,
-      email: String(d.get("email")).trim(),
+      username: String(d.get("username")).trim().toLowerCase(),
       password: String(d.get("password")),
     });
     currentRole = session.user?.role || null;

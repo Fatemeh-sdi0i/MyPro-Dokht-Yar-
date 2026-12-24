@@ -16,8 +16,8 @@ async function createShopAdmin(db, { shopName, email, password, fullName }) {
     'INSERT INTO shops (name, owner_name, onboarded_at) VALUES ($1, $2, now()) RETURNING id', [shopName, fullName]
   );
   const user = await db.query(
-    `INSERT INTO users (shop_id, email, password_hash, full_name, role)
-     VALUES ($1, $2, $3, $4, 'admin') RETURNING id, email`,
+    `INSERT INTO users (shop_id, email, username, password_hash, full_name, role)
+     VALUES ($1, $2, $2, $3, $4, 'admin') RETURNING id, email`,
     [shop.rows[0].id, normalized, hash, fullName]
   );
   return { shopId: shop.rows[0].id, userId: user.rows[0].id, email: user.rows[0].email };

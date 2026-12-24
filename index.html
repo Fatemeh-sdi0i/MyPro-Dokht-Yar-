@@ -935,7 +935,7 @@
 <div class="login-gate" id="loginGate" hidden>
   <form class="login-card" id="loginForm">
     <p class="eyebrow">دوخت‌یار</p><h2>ورود به مزون</h2>
-    <label>ایمیل<input name="email" type="email" required autocomplete="username"></label>
+    <label>نام کاربری یا ایمیل<input name="email" required autocomplete="username" autocapitalize="off" spellcheck="false"></label>
     <label>گذرواژه<input name="password" type="password" required autocomplete="current-password"></label>
     <p class="login-error" id="loginError" role="alert"></p>
     <button class="primary-btn full" type="submit">ورود</button>
@@ -946,8 +946,8 @@
     <p class="field-note">با چند اطلاعات ساده، یک محیط کاری خالی و مخصوص مزون خودتان ساخته می‌شود.</p>
     <label>نام و نام خانوادگی<input name="full_name" required autocomplete="name"></label>
     <label>نام مزون<input name="shop_name" required autocomplete="organization"></label>
-    <label>شماره تماس (اختیاری)<input name="phone" inputmode="tel" placeholder="09xxxxxxxxx" autocomplete="tel"></label>
-    <label>ایمیل<input name="email" type="email" required autocomplete="email"></label>
+    <label>نام کاربری (برای ورود)<input name="username" required minlength="3" maxlength="32" pattern="[a-zA-Z0-9._\-]+" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="مثلاً narges"></label>
+    <p class="field-note">فقط حروف انگلیسی، ارقام و نقطه، خط تیره یا خط زیر.</p>
     <label>گذرواژه (حداقل ۱۰ نویسه)<input name="password" type="password" required minlength="10" autocomplete="new-password"></label>
     <p class="login-error" id="registerError" role="alert"></p>
     <button class="primary-btn full" type="submit">ساخت مزون</button>
