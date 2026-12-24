@@ -1,0 +1,148 @@
+/* صفحه‌ی تنظیمات — طراحی Stitch (پالت شراب و کرم). فقط داخل #settings اعمال می‌شود. */
+#settings {
+  --set-wine: #5e1924;
+  --set-wine-2: #7d2c38;
+  --set-cream: #fff5ee;
+  --set-card: #fffaf6;
+  --set-field: #fdf5ee;
+  --set-line: #e4cfc2;
+  --set-line-soft: #f0e3d9;
+  --set-ink: #2b1d14;
+  --set-muted: #5c473b;
+  --set-error: #930009;
+}
+
+/* سربرگ */
+#settings .set-hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 22px 26px;
+  margin: 4px 0 16px;
+  border-radius: 24px;
+  background: linear-gradient(135deg, var(--set-wine) 0%, var(--set-wine-2) 100%);
+  box-shadow: 0 14px 30px #5e192433;
+  color: var(--set-cream);
+  overflow: hidden;
+}
+#settings .set-hero::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: -40px;
+  top: -40px;
+  width: 170px;
+  height: 170px;
+  border-radius: 50%;
+  background: #ffffff14;
+  pointer-events: none;
+}
+#settings .set-hero-text { display: flex; flex-direction: column; gap: 8px; position: relative; z-index: 1; min-width: 0; }
+#settings .set-hero-tag {
+  align-self: flex-start;
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: #ffffff22;
+  border: 1px solid #ffffff33;
+  font-size: 11px;
+  font-weight: 600;
+}
+#settings .set-hero h1 { margin: 0; font-size: 26px; font-weight: 800; color: #fff; }
+
+/* کارت‌ها */
+#settings .set-card {
+  background: var(--set-card);
+  border: 1px solid var(--set-line);
+  border-radius: 20px;
+  box-shadow: 0 8px 24px -6px rgba(90, 23, 37, 0.08);
+  color: var(--set-ink);
+  padding: 20px;
+}
+#settings .set-card-head { padding-bottom: 14px; border-bottom: 1px solid var(--set-line-soft); }
+#settings .set-card-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--set-cream);
+  border: 1px solid #e4cfc2cc;
+  color: var(--set-wine);
+  font-size: 17px;
+}
+#settings .set-card-title { color: var(--set-ink); font-size: 18px; font-weight: 700; }
+#settings .set-card-sub { color: var(--set-muted); }
+
+/* فیلدها و دکمه‌ها */
+#settings label { color: var(--set-muted); font-size: 12px; font-weight: 600; }
+#settings input:not([type="checkbox"]):not([type="file"]) {
+  background: var(--set-field);
+  border: 1px solid #e4cfc2b3;
+  border-radius: 12px;
+  padding: 10px 14px;
+  color: var(--set-ink);
+  font-size: 14px;
+  outline: none;
+}
+#settings input:not([type="checkbox"]):not([type="file"]):focus {
+  border-color: var(--set-wine);
+  box-shadow: 0 0 0 1px var(--set-wine);
+}
+#settings .primary-btn {
+  border-radius: 999px;
+  padding: 11px 22px;
+  background: var(--set-wine);
+  color: var(--set-cream);
+  box-shadow: 0 6px 14px #5e192433;
+}
+#settings .primary-btn:hover { background: var(--set-wine-2); filter: none; }
+#settings .secondary-btn {
+  width: auto;
+  margin-top: 0;
+  border-radius: 999px;
+  padding: 9px 16px;
+  background: var(--set-field);
+  color: var(--set-wine);
+  border: 1px solid var(--set-line);
+  font-size: 13px;
+  font-weight: 600;
+}
+#settings .secondary-btn:hover:not(:disabled) { background: #f5e6da; filter: none; }
+#settings .secondary-btn:disabled { opacity: .55; }
+#settings .secondary-btn.danger { color: var(--set-error); }
+
+/* کارت پشتیبان: پنل شراب (همان پنل امضای Stitch) */
+#settings .set-data {
+  background: linear-gradient(160deg, var(--set-wine) 0%, var(--set-wine-2) 100%);
+  border-color: var(--set-wine);
+  color: var(--set-cream);
+  box-shadow: 0 14px 30px #5e192433;
+}
+#settings .set-data .set-card-head { border-bottom-color: #ffffff26; }
+#settings .set-data .set-card-icon { background: #ffffff1f; border-color: #ffffff33; color: var(--set-cream); }
+#settings .set-data .set-card-title { color: #fff; }
+#settings .set-data .set-card-sub,
+#settings .set-data .set-lead,
+#settings .set-data .muted,
+#settings .set-data p { color: #f8dccf; }
+#settings .set-data label { color: #f8dccf; }
+#settings .set-data .set-subtitle,
+#settings .set-data h3,
+#settings .set-data h4 { color: #fff; border-top-color: #ffffff26; }
+#settings .set-data .set-disclose { border-top-color: #ffffff26; }
+#settings .set-data .set-sum-title,
+#settings .set-data .set-sum-hint { color: #fff; }
+#settings .set-data .set-file-pick { background: #ffffff1a; border-color: #ffffff4d; }
+#settings .set-data .set-file-name { color: #f8dccf; }
+#settings .set-data .recovery-panel,
+#settings .set-data .release-box {
+  background: #ffffff12;
+  border: 1px solid #ffffff26;
+  border-radius: 16px;
+  padding: 14px;
+}
+#settings .set-data .backup-warning { background: #ffdad533; color: #ffdad5; border-radius: 12px; padding: 10px; }
+#settings .set-data .secondary-btn:not(:disabled):hover { background: #fff; }
+
+@media (max-width: 760px) {
+  #settings .set-hero { padding: 18px; border-radius: 20px; }
+  #settings .set-hero h1 { font-size: 22px; }
+  #settings .set-card { padding: 16px; border-radius: 18px; }
+}
