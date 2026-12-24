@@ -8,7 +8,7 @@
  * هنگام انتشار نسخه‌ی جدید، مقدار VERSION را افزایش دهید تا کش قدیمی حذف شود.
  * مسیرها نسبی هستند تا روی GitHub Pages زیرمسیر (/repo/) هم کار کنند.
  */
-const VERSION = "v3.2.62";
+const VERSION = "v3.2.63";
 const CACHE = `dokhtyar-${VERSION}`;
 // کش «نسل قبلی» نگه داشته می‌شود تا تب‌های باز با کد قدیمی بعد از فعال‌شدن نسخه‌ی جدید، منابعشان را از دست ندهند.
 // نام نسل فعال قبلی در کش جداگانه‌ی meta ذخیره می‌شود؛ فقط کش‌های قدیمی‌تر از آن حذف می‌شوند.
@@ -23,6 +23,7 @@ const APP_SHELL = [
   "./css/orders-stitch.css",
   "./css/calendar-stitch.css",
   "./css/customers-stitch.css",
+  "./css/staff-stitch.css",
   "./assets/home/hero.jpg",
   "./assets/home/banner.jpg",
   "./js/config.js",

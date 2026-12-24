@@ -1,0 +1,120 @@
+/* صفحه‌ی همکاران — طراحی Stitch (پالت شراب و کرم). فقط داخل #coworkers اعمال می‌شود. */
+#coworkers {
+  --stf-wine: #5e1924;
+  --stf-wine-2: #7d2c38;
+  --stf-cream: #fff5ee;
+  --stf-card: #fffaf6;
+  --stf-line: #e4cfc2;
+  --stf-ink: #2b1d14;
+  --stf-muted: #5c473b;
+}
+#coworkers .staff-hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px 20px;
+  padding: 22px 26px;
+  margin: 4px 0 16px;
+  border-radius: 24px;
+  background: linear-gradient(135deg, var(--stf-wine) 0%, var(--stf-wine-2) 100%);
+  box-shadow: 0 14px 30px #5e192433;
+  color: var(--stf-cream);
+  overflow: hidden;
+}
+#coworkers .staff-hero::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: -40px;
+  top: -40px;
+  width: 170px;
+  height: 170px;
+  border-radius: 50%;
+  background: #ffffff14;
+  pointer-events: none;
+}
+#coworkers .staff-hero-text { min-width: 0; display: flex; flex-direction: column; gap: 8px; position: relative; z-index: 1; }
+#coworkers .staff-hero-tag {
+  align-self: flex-start;
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: #ffffff22;
+  border: 1px solid #ffffff33;
+  font-size: 11px;
+  font-weight: 600;
+}
+#coworkers .staff-hero h1 { margin: 0; font-size: 26px; font-weight: 800; color: #fff; }
+#coworkers .staff-hero-actions { position: relative; z-index: 1; }
+#coworkers .staff-hero-btn {
+  border: 0;
+  border-radius: 999px;
+  padding: 11px 20px;
+  background: var(--stf-cream);
+  color: var(--stf-wine);
+  font: 700 13px Vazirmatn, sans-serif;
+  cursor: pointer;
+  box-shadow: 0 6px 14px #2b0d1433;
+}
+#coworkers .staff-hero-btn:hover { background: #fff; }
+
+#coworkers .staff-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+#coworkers .staff-kpi {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 10px;
+  border-radius: 18px;
+  background: var(--stf-card);
+  border: 1px solid var(--stf-line);
+  box-shadow: 0 6px 16px #5e19240d;
+  text-align: center;
+}
+#coworkers .staff-kpi strong { font-size: 24px; font-weight: 800; color: var(--stf-ink); font-variant-numeric: tabular-nums; }
+#coworkers .staff-kpi span { font-size: 12px; color: var(--stf-muted); }
+#coworkers .staff-kpi-alert { background: var(--stf-wine); border-color: var(--stf-wine); }
+#coworkers .staff-kpi-alert strong, #coworkers .staff-kpi-alert span { color: var(--stf-cream); }
+@media (min-width: 760px) {
+  #coworkers .staff-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  #coworkers .staff-kpi strong { font-size: 28px; }
+}
+@media (max-width: 760px) {
+  #coworkers .staff-hero { padding: 18px; border-radius: 20px; }
+  #coworkers .staff-hero h1 { font-size: 22px; }
+  #coworkers .staff-hero-actions, #coworkers .staff-hero-btn { width: 100%; }
+}
+
+#coworkers .staff-search {
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border-radius: 18px;
+  background: var(--stf-card);
+  border: 1px solid var(--stf-line);
+}
+#coworkers .staff-search label { position: relative; display: flex; align-items: center; }
+#coworkers .staff-search > label > span {
+  position: absolute;
+  inset-inline-start: 14px;
+  color: var(--stf-muted);
+  font-size: 18px;
+  pointer-events: none;
+}
+#coworkers .staff-search input {
+  width: 100%;
+  padding: 10px 14px;
+  padding-inline-start: 40px;
+  border-radius: 999px;
+  border: 1px solid var(--stf-line);
+  background: #fdf5ee;
+  color: var(--stf-ink);
+  font: 14px Vazirmatn, sans-serif;
+  outline: 0;
+}
+#coworkers .staff-search input:focus { border-color: var(--stf-wine); }

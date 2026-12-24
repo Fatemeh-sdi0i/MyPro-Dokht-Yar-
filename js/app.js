@@ -1312,6 +1312,10 @@ function renderStaff() {
   const active = live.filter((s) => s.active).length;
   $("#staffCount").textContent = toFaDigits(live.length);
   $("#staffActive").textContent = toFaDigits(active);
+  if ($("#staffInactive")) {
+    $("#staffInactive").textContent = toFaDigits(live.length - active);
+    $("#staffDeletedKpi").textContent = toFaDigits(REMOTE ? (state.deletedStaff || []).length : localDeletedRecords().staff.length);
+  }
   $("#staffBody").innerHTML =
     live
       .map(
