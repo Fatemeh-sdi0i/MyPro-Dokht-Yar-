@@ -84,3 +84,19 @@
   #staffDetail .page-heading h1{font-size:24px}
   #staffDetail #staffDetailBack{width:100%;text-align:center}
 }
+
+/* ===== رنگ زرشکی برنامه برای دکمه‌ها و کارت اصلی بخش‌های داخلی (به‌جای سرمه‌ای قدیمی) ===== */
+.modal-backdrop .primary-btn,
+#orderDetail .primary-btn,
+#staffDetail .primary-btn{background:linear-gradient(120deg,#5E1924,#7d2c38);color:#fff;box-shadow:0 6px 14px rgba(94,25,36,.22);border:0}
+.modal-backdrop .primary-btn:hover,
+#orderDetail .primary-btn:hover,
+#staffDetail .primary-btn:hover{background:linear-gradient(120deg,#4a1219,#5E1924);filter:none}
+.modal-backdrop .secondary-btn,
+#orderDetail .secondary-btn,
+#staffDetail .secondary-btn{background:#FFFAF6;color:#5E1924;border:1px solid #E4CFC2;box-shadow:none}
+
+#orderDetail .od-hero{background:linear-gradient(135deg,#5E1924,#7d2c38);box-shadow:0 10px 26px rgba(94,25,36,.25)}
+#orderDetail .od-hero::after{background:radial-gradient(circle,rgba(255,255,255,.12),transparent 70%)}
+#orderDetail .od-amount i,#orderDetail .od-kicker{color:#E8C9B5}
+#orderDetail .od-hero-foot{border-top-color:rgba(232,201,181,.35)}
