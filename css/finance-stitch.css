@@ -1,0 +1,179 @@
+/* صفحه‌ی امور مالی — طراحی Stitch (پالت شراب و کرم). فقط داخل #finance اعمال می‌شود. */
+#finance {
+  --fin-wine: #5e1924;
+  --fin-wine-2: #7d2c38;
+  --fin-cream: #fff5ee;
+  --fin-card: #fffaf6;
+  --fin-line: #e4cfc2;
+  --fin-line-soft: #f0e3d9;
+  --fin-ink: #2b1d14;
+  --fin-muted: #5c473b;
+  --fin-error: #ba1a1a;
+}
+
+/* سربرگ */
+#finance .fin-hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 26px;
+  margin: 4px 0 16px;
+  border-radius: 24px;
+  background: linear-gradient(135deg, var(--fin-wine) 0%, var(--fin-wine-2) 100%);
+  box-shadow: 0 14px 30px #5e192433;
+  color: var(--fin-cream);
+  overflow: hidden;
+}
+#finance .fin-hero::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: -40px;
+  top: -40px;
+  width: 170px;
+  height: 170px;
+  border-radius: 50%;
+  background: #ffffff14;
+  pointer-events: none;
+}
+#finance .fin-hero-text { display: flex; flex-direction: column; gap: 8px; position: relative; z-index: 1; min-width: 0; }
+#finance .fin-hero-tag {
+  align-self: flex-start;
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: #ffffff22;
+  border: 1px solid #ffffff33;
+  font-size: 11px;
+  font-weight: 600;
+}
+#finance .fin-hero h1 { margin: 0; font-size: 26px; font-weight: 800; color: #fff; }
+#finance .fin-hero #addTxBtn {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+  border-radius: 999px;
+  padding: 11px 20px;
+  background: #fff;
+  color: var(--fin-wine);
+  box-shadow: none;
+  font-weight: 700;
+}
+#finance .fin-hero #addTxBtn:hover { background: var(--fin-cream); filter: none; }
+
+/* کارت‌های KPI */
+#finance .customer-stats { gap: 12px; }
+#finance .stat-card {
+  min-height: 110px;
+  border-radius: 20px;
+  background: var(--fin-card);
+  border: 1px solid var(--fin-line);
+  color: var(--fin-ink);
+  box-shadow: 0 8px 24px -6px rgba(90, 23, 37, 0.08);
+}
+#finance .stat-card:after { display: none; }
+#finance .stat-card label { color: var(--fin-muted); font-weight: 600; }
+#finance .stat-card strong { color: var(--fin-ink); font-variant-numeric: tabular-nums; }
+#finance .stat-card.navy {
+  background: linear-gradient(135deg, var(--fin-wine) 0%, var(--fin-wine-2) 100%);
+  border-color: var(--fin-wine);
+  color: var(--fin-cream);
+}
+#finance .stat-card.navy label,
+#finance .stat-card.navy strong,
+#finance .stat-card.navy small { color: var(--fin-cream); }
+
+/* پنل جدول */
+#finance .table-panel {
+  background: var(--fin-card);
+  border: 1px solid var(--fin-line);
+  border-radius: 20px;
+  box-shadow: 0 8px 24px -6px rgba(90, 23, 37, 0.08);
+  padding: 16px;
+}
+#finance .fbar { border: 0; background: transparent; box-shadow: none; padding: 0 0 12px; margin: 0 0 6px; border-bottom: 1px solid var(--fin-line-soft); }
+#finance .fbar-label { color: var(--fin-muted); font-size: 12px; font-weight: 600; }
+#finance .fbar-tabs {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--fin-cream);
+  border: 1px solid var(--fin-line);
+  margin-top: 6px;
+}
+#finance .fbar-tabs .chip {
+  border: 0;
+  border-radius: 999px;
+  padding: 7px 14px;
+  margin: 0;
+  background: transparent;
+  color: var(--fin-muted);
+  box-shadow: none;
+  font-weight: 600;
+}
+#finance .fbar-tabs .chip:hover { color: var(--fin-wine); }
+#finance .fbar-tabs .chip.selected {
+  background: var(--fin-wine);
+  color: var(--fin-cream);
+  border-bottom-color: transparent;
+  font-weight: 700;
+}
+
+#finance table { border-spacing: 0; font-size: 12px; }
+#finance th {
+  background: transparent;
+  color: var(--fin-muted);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--fin-line);
+  border-radius: 0 !important;
+}
+#finance td {
+  background: transparent;
+  color: var(--fin-ink);
+  padding: 12px 10px;
+  border-top: 0;
+  border-bottom: 1px solid var(--fin-line-soft);
+  border-radius: 0 !important;
+  font-variant-numeric: tabular-nums;
+}
+#finance tbody tr:hover td { background: #fdf5ee; }
+#finance .status.delivered { background: #d9edcf; color: #1e4f3a; }
+#finance .status.ready { background: #ffdad5; color: #930009; }
+#finance td .chip {
+  border: 1px solid var(--fin-line);
+  background: var(--fin-cream);
+  color: var(--fin-error);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 11px;
+  font-weight: 600;
+}
+#finance td .chip:hover { background: #ffdad5; }
+
+/* تراکنش‌های حذف‌شده */
+#finance .tx-deleted {
+  background: var(--fin-card);
+  border: 1px solid var(--fin-line);
+  border-radius: 20px;
+  padding: 14px 18px;
+  box-shadow: 0 8px 24px -6px rgba(90, 23, 37, 0.08);
+}
+#finance .tx-deleted summary { color: var(--fin-muted); font-weight: 600; cursor: pointer; }
+#finance .tx-deleted summary:hover { color: var(--fin-wine); }
+#finance .tx-deleted .muted { color: var(--fin-muted); font-size: 12px; }
+
+@media (max-width: 760px) {
+  #finance .fin-hero { padding: 18px; border-radius: 20px; flex-direction: column; align-items: flex-start; }
+  #finance .fin-hero h1 { font-size: 22px; }
+  #finance .fin-hero #addTxBtn { width: 100%; justify-content: center; }
+  #finance .stat-card { min-height: 96px; border-radius: 18px; }
+  #finance .table-panel { padding: 12px; }
+  #finance .fbar-tabs { display: flex; width: 100%; }
+  #finance .fbar-tabs .chip { flex: 1; padding: 7px 6px; }
+  /* ستون شرح در موبایل پنهان می‌شود تا جدول جا شود (مثل Stitch)؛ عملیات حذف می‌ماند */
+  #finance th:nth-child(4), #finance td:nth-child(4) { display: none; }
+}
