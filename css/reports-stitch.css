@@ -47,3 +47,20 @@
 /* کارت‌های KPI: تیره = شراب، روشن = کرم، همان پالت صفحات دیگر */
 #reports .rpt-kpi.navy { background: var(--rep-wine); border-color: var(--rep-wine); }
 #reports .rpt-kpi.navy strong, #reports .rpt-kpi.navy span, #reports .rpt-kpi.navy small { color: var(--rep-cream); }
+
+/* ===== نمودارهای گزارش‌ها: پالت شراب و کرم (به‌جای سرمه‌ای قدیمی) ===== */
+#reports .rpt-stack .seg.delivered,
+#reports .rpt-status .seg.delivered { background: var(--rep-wine); }
+#reports .rpt-stack .seg.ready,
+#reports .rpt-status .seg.ready { background: #a8606b; }
+#reports .rpt-stack .seg.progress,
+#reports .rpt-status .seg.progress { background: #c7a47d; }
+#reports .rpt-stack .seg.waiting,
+#reports .rpt-status .seg.waiting { background: #e6d6c9; }
+#reports .rpt-stack .seg.cancelled,
+#reports .rpt-status .seg.cancelled { background: #b8aca3; }
+#reports .rpt-bar-row .bar i { background: linear-gradient(90deg, var(--rep-wine), var(--rep-wine-2) 55%, #c7a47d); }
+#reports .rpt-bars i.in { background: linear-gradient(90deg, var(--rep-wine), var(--rep-wine-2)); }
+#reports .rpt-bars i.out { background: linear-gradient(90deg, #c7a47d, #e7cfae); }
+#reports .rpt-legend span:first-child i { background: var(--rep-wine) !important; }
+#reports .rpt-legend span:nth-child(2) i { background: #c7a47d !important; }
