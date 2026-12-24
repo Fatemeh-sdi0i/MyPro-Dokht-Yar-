@@ -8,7 +8,7 @@
  * هنگام انتشار نسخه‌ی جدید، مقدار VERSION را افزایش دهید تا کش قدیمی حذف شود.
  * مسیرها نسبی هستند تا روی GitHub Pages زیرمسیر (/repo/) هم کار کنند.
  */
-const VERSION = "v3.2.69";
+const VERSION = "v3.2.70";
 const CACHE = `dokhtyar-${VERSION}`;
 // کش «نسل قبلی» نگه داشته می‌شود تا تب‌های باز با کد قدیمی بعد از فعال‌شدن نسخه‌ی جدید، منابعشان را از دست ندهند.
 // نام نسل فعال قبلی در کش جداگانه‌ی meta ذخیره می‌شود؛ فقط کش‌های قدیمی‌تر از آن حذف می‌شوند.
@@ -107,7 +107,19 @@ self.addEventListener("fetch", (event) => {
   // درخواست‌های API هرگز کش نمی‌شوند: داده‌ی هر مزون و کاربر باید همیشه از سرور و با نشست فعلی بیاید
   if (url.pathname.includes("/api/")) return;
 
-  // دارایی‌های خود سایت: کش اول با به‌روزرسانی در پس‌زمینه
+  // CSS و JS خود سایت: شبکه اول، و فقط در آفلاین بودن از کش.
+  // تا تغییرات ظاهری و کدی بلافاصله به گوشی برسند و فایل قدیمی نمایش داده نشود.
+  if (url.origin === self.location.origin && /\.(css|js)$/.test(url.pathname)) {
+    event.respondWith(
+      fetch(req).then((res) => {
+        if (res.ok) caches.open(CACHE).then((c) => c.put(req, res.clone()));
+        return res;
+      }).catch(() => caches.match(req))
+    );
+    return;
+  }
+
+  // سایر دارایی‌های خود سایت (تصاویر، آیکون‌ها): کش اول با به‌روزرسانی در پس‌زمینه
   if (url.origin === self.location.origin) {
     event.respondWith(
       caches.match(req).then((cached) => {
