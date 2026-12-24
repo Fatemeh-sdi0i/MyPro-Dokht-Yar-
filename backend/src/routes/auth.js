@@ -38,7 +38,7 @@ async function publicAuthRoutes(app, { db, loginMax }) {
     return { user: userView(user) };
   });
   // ثبت‌نام مزون جدید: یک مزون خالی و اولین کاربر مدیر را در یک تراکنش می‌سازد
-  const registerLimit = loginLimiter({ max: 5 });
+  const registerLimit = loginLimiter({ max: loginMax || 5 });
   app.post('/auth/register', {
     schema: {
       body: {

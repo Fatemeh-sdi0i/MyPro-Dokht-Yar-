@@ -136,6 +136,8 @@ test(`[${ENGINE}] اگر کلید در IndexedDB ذخیره نشود، حالت 
   });
   const { page, errors } = await open(ctx);
   await waitFor(() => page.evaluate(() => LocalStore.getStatus().sessionOnly === true), "حالت فقط‌نشست");
+  // بنر «نسخه‌ی جدید» به این آزمون ربطی ندارد و ممکن است دکمه‌ها را بپوشاند
+  await page.evaluate(() => { const b = document.querySelector("#updateBanner"); if (b) b.hidden = true; });
   await goPage(page, "customers");
   await page.click("#addCustomerBtn");
   await page.fill("#customerForm input[name=name]", CUSTOMER);
