@@ -451,6 +451,75 @@ async function run(action, okMsg, queuedMsg) {
   }
 }
 
+// ثبت‌نام مزون جدید: سرور مزون خالی و کاربر مدیر را می‌سازد و نشست را شروع می‌کند
+async function submitRegister(e) {
+  e.preventDefault();
+  const d = new FormData(e.target);
+  $("#registerError").textContent = "";
+  try {
+    await Sync.finishPendingLogouts().catch(() => {});
+    const session = await Api.register({
+      full_name: String(d.get("full_name")).trim(),
+      shop_name: String(d.get("shop_name")).trim(),
+      phone: String(d.get("phone") || "").trim() || null,
+      email: String(d.get("email")).trim(),
+      password: String(d.get("password")),
+    });
+    currentRole = session.user?.role || null;
+    await Sync.beginSession(session.user?.id);
+    e.target.reset();
+    await loadRemote();
+    await finishAuthGate();
+    syncNow();
+  } catch (err) {
+    $("#registerError").textContent = err.message || "ثبت‌نام انجام نشد";
+  }
+}
+
+function showAuthMode(mode) {
+  $("#loginForm").hidden = mode === "register";
+  $("#registerForm").hidden = mode !== "register";
+  $("#loginError").textContent = "";
+  $("#registerError").textContent = "";
+}
+
+// بعد از ورود یا ثبت‌نام: اگر راه‌اندازی اولیه کامل نشده، فرم آن نشان داده می‌شود
+async function finishAuthGate() {
+  const settings = await Api.settings().catch(() => null);
+  hideGate();
+  if (settings && !settings.onboarded) {
+    const f = $("#onboardForm");
+    f.elements.shop_name.value = settings.shop_name || "";
+    f.elements.owner_name.value = settings.owner_name || "";
+    f.elements.phone.value = settings.phone || "";
+    f.elements.address.value = settings.address || "";
+    f.elements.currency.value = settings.currency || "تومان";
+    $("#onboardGate").hidden = false;
+  }
+  renderAll();
+}
+
+async function submitOnboarding(e) {
+  e.preventDefault();
+  const d = new FormData(e.target);
+  $("#onboardError").textContent = "";
+  try {
+    await Api.saveSettings({
+      shop_name: String(d.get("shop_name")).trim(),
+      owner_name: String(d.get("owner_name") || "").trim(),
+      phone: String(d.get("phone") || "").trim() || null,
+      address: String(d.get("address") || "").trim(),
+      currency: String(d.get("currency") || "").trim() || "تومان",
+      onboarded: true,
+    });
+    $("#onboardGate").hidden = true;
+    await loadRemote();
+    renderAll();
+  } catch (err) {
+    $("#onboardError").textContent = err.message || "ذخیره نشد؛ دوباره تلاش کنید";
+  }
+}
+
 async function submitLogin(e) {
   e.preventDefault();
   const d = new FormData(e.target);
@@ -462,9 +531,8 @@ async function submitLogin(e) {
     currentRole = session.user?.role || null;
     await Sync.beginSession(session.user?.id);
     await loadRemote();
-    hideGate();
-    renderAll();
     e.target.reset();
+    await finishAuthGate();
     syncNow();
   } catch (err) {
     $("#loginError").textContent = err.message || "ورود ناموفق بود";
@@ -4464,6 +4532,11 @@ async function importLegacy() {
 
 function bindEvents() {
   $("#loginForm").addEventListener("submit", submitLogin);
+  $("#registerForm").addEventListener("submit", submitRegister);
+  $("#onboardForm").addEventListener("submit", submitOnboarding);
+  document.querySelectorAll("[data-auth-switch]").forEach((btn) => {
+    btn.addEventListener("click", () => showAuthMode(btn.dataset.authSwitch));
+  });
   $("#logoutBtn").addEventListener("click", logout);
   $("#importBtn").addEventListener("click", importLegacy);
 
@@ -5209,7 +5282,7 @@ async function boot() {
   }
   try {
     await loadRemote();
-    hideGate();
+    await finishAuthGate();
   } catch (err) {
     showGate();
     if (Sync.isNetworkError(err)) toast("اتصال به اینترنت نیست و نسخه‌ی ذخیره‌شده‌ای روی این دستگاه نیست.");

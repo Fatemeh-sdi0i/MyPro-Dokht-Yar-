@@ -1,5 +1,5 @@
 /*
- * ساخت مزون و مدیر اولیه.
+ * ساخت مزون و مدیر اولیه (توسط اپراتور؛ راه‌اندازی اولیه‌ی مزون کامل در نظر گرفته می‌شود).
  * استفاده (گذرواژه از متغیر محیطی خوانده می‌شود تا در تاریخچه‌ی shell نماند):
  *   DATABASE_URL=... ADMIN_PASSWORD='...' node scripts/create-admin.js \
  *     --email admin@example.com --name "فاطمه سعیدی" --shop "مزون دوخت‌یار"
@@ -13,7 +13,7 @@ async function createShopAdmin(db, { shopName, email, password, fullName }) {
   if (!password || password.length < 10) throw new Error('گذرواژه باید حداقل ۱۰ نویسه باشد');
   const hash = await hashPassword(password);
   const shop = await db.query(
-    'INSERT INTO shops (name, owner_name) VALUES ($1, $2) RETURNING id', [shopName, fullName]
+    'INSERT INTO shops (name, owner_name, onboarded_at) VALUES ($1, $2, now()) RETURNING id', [shopName, fullName]
   );
   const user = await db.query(
     `INSERT INTO users (shop_id, email, password_hash, full_name, role)

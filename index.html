@@ -934,11 +934,37 @@
 </div>
 <div class="login-gate" id="loginGate" hidden>
   <form class="login-card" id="loginForm">
-    <p class="eyebrow">دوخت‌یار</p><h2>ورود مدیر</h2>
+    <p class="eyebrow">دوخت‌یار</p><h2>ورود به مزون</h2>
     <label>ایمیل<input name="email" type="email" required autocomplete="username"></label>
     <label>گذرواژه<input name="password" type="password" required autocomplete="current-password"></label>
     <p class="login-error" id="loginError" role="alert"></p>
     <button class="primary-btn full" type="submit">ورود</button>
+    <button class="secondary-btn" type="button" data-auth-switch="register">مزون جدید دارید؟ ثبت‌نام</button>
+  </form>
+  <form class="login-card" id="registerForm" hidden>
+    <p class="eyebrow">دوخت‌یار</p><h2>خوش آمدید؛ مزون خود را بسازید</h2>
+    <p class="field-note">با چند اطلاعات ساده، یک محیط کاری خالی و مخصوص مزون خودتان ساخته می‌شود.</p>
+    <label>نام و نام خانوادگی<input name="full_name" required autocomplete="name"></label>
+    <label>نام مزون<input name="shop_name" required autocomplete="organization"></label>
+    <label>شماره تماس (اختیاری)<input name="phone" inputmode="tel" placeholder="09xxxxxxxxx" autocomplete="tel"></label>
+    <label>ایمیل<input name="email" type="email" required autocomplete="email"></label>
+    <label>گذرواژه (حداقل ۱۰ نویسه)<input name="password" type="password" required minlength="10" autocomplete="new-password"></label>
+    <p class="login-error" id="registerError" role="alert"></p>
+    <button class="primary-btn full" type="submit">ساخت مزون</button>
+    <button class="secondary-btn" type="button" data-auth-switch="login">قبلاً ثبت‌نام کرده‌اید؟ ورود</button>
+  </form>
+</div>
+<div class="login-gate" id="onboardGate" hidden>
+  <form class="login-card" id="onboardForm">
+    <p class="eyebrow">راه‌اندازی اولیه</p><h2>چند اطلاعات از مزون</h2>
+    <p class="field-note">این اطلاعات روی فاکتور و گزارش‌ها دیده می‌شود. هر وقت خواستید در تنظیمات تغییرش دهید.</p>
+    <label>نام مزون<input name="shop_name" required></label>
+    <label>نام صاحب مزون<input name="owner_name"></label>
+    <label>شماره تماس مزون<input name="phone" inputmode="tel" placeholder="09xxxxxxxxx"></label>
+    <label>نشانی<input name="address"></label>
+    <label>واحد پول<input name="currency" value="تومان"></label>
+    <p class="login-error" id="onboardError" role="alert"></p>
+    <button class="primary-btn full" type="submit">شروع کار با دوخت‌یار</button>
   </form>
 </div>
 <div class="modal-backdrop" id="modalBackdrop">

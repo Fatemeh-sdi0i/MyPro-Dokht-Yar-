@@ -36,7 +36,9 @@
 
 
 /* ---------- ورود به سرور ---------- */
-.login-gate{position:fixed;inset:0;background:#101b38d9;display:grid;place-items:center;z-index:60;padding:16px}
+.login-gate{position:fixed;inset:0;background:#5E1924e6;display:grid;place-items:center;z-index:60;padding:16px;overflow-y:auto}
+.login-gate>.login-card{margin:auto}
+.login-gate .primary-btn{background:linear-gradient(120deg,#5E1924,#7d2c38);box-shadow:0 6px 14px rgba(94,25,36,.25)}
 .login-gate[hidden]{display:none}
 #syncPanel[hidden],#rejectedBox[hidden]{display:none}
 .rejected-list{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:8px}
@@ -45,6 +47,7 @@
 .login-card h2{margin:0 0 4px;font-size:20px}
 .login-card label{display:grid;gap:6px;font-size:11px;color:#61565a}
 .login-card input{border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px;font:13px Vazirmatn;direction:ltr;text-align:left}
+.login-card input[name="full_name"],.login-card input[name="shop_name"],.login-card input[name="owner_name"],.login-card input[name="address"]{direction:rtl;text-align:right}
 .login-error{color:#9a3b3b;font-size:12px;min-height:16px;margin:0}
 
 .rejected-list li.rejected-item{display:grid;gap:4px;justify-content:stretch;align-items:start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff}
