@@ -1,0 +1,32 @@
+/* ===== کارت‌های آمار بالای صفحه‌ی اصلی: سایه‌ی عمیق، لایه‌ی رنگی و برجستگی ===== */
+#dashboard section[aria-label="آمار کلی مزون"] > article {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(160deg, #FFFFFF 0%, #FFF7F2 60%, #F8EAE2 100%);
+  border-color: #E4CFC2;
+  box-shadow: 0 1px 0 rgba(255,255,255,.8) inset, 0 2px 4px rgba(94,25,36,.06), 0 12px 28px -10px rgba(94,25,36,.25);
+  transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease;
+}
+#dashboard section[aria-label="آمار کلی مزون"] > article::before {
+  content: "";
+  position: absolute;
+  inset-inline-end: -30px;
+  top: -30px;
+  width: 110px;
+  height: 110px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(94,25,36,.12), transparent 70%);
+  pointer-events: none;
+}
+#dashboard section[aria-label="آمار کلی مزون"] > article:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 2px 4px rgba(94,25,36,.08), 0 22px 40px -12px rgba(94,25,36,.38);
+}
+#dashboard section[aria-label="آمار کلی مزون"] > article > div:last-child {
+  background: linear-gradient(145deg, #FFFFFF, #F3E1D7);
+  box-shadow: 0 6px 14px -4px rgba(94,25,36,.35), inset 0 1px 0 #fff;
+  border-color: rgba(94,25,36,.18);
+}
+#dashboard section[aria-label="آمار کلی مزون"] > article strong {
+  text-shadow: 0 1px 0 rgba(255,255,255,.7);
+}
