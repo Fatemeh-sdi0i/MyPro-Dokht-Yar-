@@ -50,7 +50,7 @@ function go(page) {
   $$(".more-item").forEach((n) => n.classList.toggle("active", n.dataset.page === navPage));
   $("#navMore").classList.toggle("active", MORE_PAGES.includes(navPage));
   // منوی موبایل (Stitch): گزینه‌ی صفحه‌ی فعال رنگ شراب می‌گیرد
-  $$("#mNavDrawer [data-goto]").forEach((n) => {
+  $$(".m-header nav [data-goto], #mNavDrawer [data-goto]").forEach((n) => {
     const on = n.dataset.goto === navPage;
     n.classList.toggle("bg-light-primary-container", on);
     n.classList.toggle("text-light-on-primary-container", on);
