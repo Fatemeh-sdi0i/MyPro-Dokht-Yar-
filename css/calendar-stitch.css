@@ -1,0 +1,102 @@
+/* صفحه‌ی تقویم کاری — طراحی Stitch (پالت شراب و کرم). فقط داخل #calendar اعمال می‌شود. */
+#calendar {
+  --cal-wine: #5e1924;
+  --cal-wine-2: #7d2c38;
+  --cal-cream: #fff5ee;
+  --cal-card: #fffaf6;
+  --cal-line: #e4cfc2;
+  --cal-ink: #2b1d14;
+  --cal-muted: #5c473b;
+}
+#calendar .cal-hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px 20px;
+  padding: 22px 26px;
+  margin: 4px 0 16px;
+  border-radius: 24px;
+  background: linear-gradient(135deg, var(--cal-wine) 0%, var(--cal-wine-2) 100%);
+  box-shadow: 0 14px 30px #5e192433;
+  color: var(--cal-cream);
+  overflow: hidden;
+}
+#calendar .cal-hero::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: -40px;
+  top: -40px;
+  width: 170px;
+  height: 170px;
+  border-radius: 50%;
+  background: #ffffff14;
+  pointer-events: none;
+}
+#calendar .cal-hero-text { min-width: 0; display: flex; flex-direction: column; gap: 6px; position: relative; z-index: 1; }
+#calendar .cal-hero-tag {
+  align-self: flex-start;
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: #ffffff22;
+  border: 1px solid #ffffff33;
+  font-size: 11px;
+  font-weight: 600;
+}
+#calendar .cal-hero h1 { margin: 0; font-size: 26px; font-weight: 800; color: #fff; }
+#calendar .cal-hero .cal-range { margin: 0; font-size: 13px; color: #ffffffd9; }
+#calendar .cal-nav { display: flex; gap: 8px; position: relative; z-index: 1; background: none; border: 0; box-shadow: none; padding: 0; }
+#calendar .cal-nav-btn {
+  min-width: 40px;
+  box-shadow: none;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid #ffffff40;
+  border-radius: 999px;
+  background: #ffffff1f;
+  color: #fff;
+  font: 700 13px Vazirmatn, sans-serif;
+  cursor: pointer;
+}
+#calendar .cal-nav-btn:hover { background: #ffffff33; }
+#calendar .cal-nav-today { background: var(--cal-cream); color: var(--cal-wine); border-color: var(--cal-cream); }
+
+#calendar .cal-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+#calendar .cal-kpi {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 10px;
+  border-radius: 18px;
+  background: var(--cal-card);
+  border: 1px solid var(--cal-line);
+  box-shadow: 0 6px 16px #5e19240d;
+  text-align: center;
+}
+#calendar .cal-kpi strong { font-size: 24px; font-weight: 800; color: var(--cal-ink); font-variant-numeric: tabular-nums; }
+#calendar .cal-kpi span { font-size: 12px; color: var(--cal-muted); }
+#calendar .cal-kpi-alert { background: var(--cal-wine); border-color: var(--cal-wine); }
+#calendar .cal-kpi-alert strong, #calendar .cal-kpi-alert span { color: var(--cal-cream); }
+@media (min-width: 760px) {
+  #calendar .cal-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  #calendar .cal-kpi strong { font-size: 28px; }
+}
+@media (max-width: 760px) {
+  #calendar .cal-hero { padding: 18px; border-radius: 20px; }
+  #calendar .cal-hero h1 { font-size: 22px; }
+  #calendar .cal-nav { width: 100%; }
+  #calendar .cal-nav-btn { flex: 1; }
+}
+
+/* دکمه‌های نما و فیلتر با رنگ شراب */
+#calendar .seg-btn.selected { background: var(--cal-wine); color: #fff3ec; }
+#calendar .cal-cell.selected, #calendar .cal-wday.selected { border-color: var(--cal-wine); box-shadow: 0 0 0 2px #5e192433; }
+#calendar .cal-cell.today .cal-num, #calendar .cal-wday.today .cal-wday-num { background: var(--cal-wine); color: #fff3ec; }

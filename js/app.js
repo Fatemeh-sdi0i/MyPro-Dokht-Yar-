@@ -837,9 +837,33 @@ function renderCalendar() {
   setCalChipGroup("data-cal-kind", calState.kind);
   setCalChipGroup("data-cal-state", calState.status);
   $("#calRange").textContent = calRangeLabel(today);
+  renderCalKpis(today);
   renderCalLate(today);
   renderCalBoard(map, today);
   renderCalDay(map, today);
+}
+
+// خلاصه‌ی بالای تقویم: موعدهای ماه نمایش‌داده‌شده، دیرکرد، پیش‌رو و امروز، و تحویل‌شده‌های ماه (بدون فیلتر نوع/وضعیت)
+function renderCalKpis(todayIsoStr) {
+  if (!$("#calKpiTotal")) return;
+  const all = Calendar.entriesByDate(liveOrders(), todayIsoStr, {});
+  const inMonth = (iso) => {
+    const p = Calendar.jalaliParts(iso);
+    return p.jy === calState.jy && p.jm === calState.jm;
+  };
+  let total = 0, delivered = 0, upcoming = 0;
+  for (const [iso, list] of all) {
+    if (!inMonth(iso)) continue;
+    total += list.length;
+    delivered += list.filter((x) => x.due.kind === "done").length;
+  }
+  for (const list of all.values()) upcoming += list.filter((x) => x.due.kind === "today" || x.due.kind === "near").length;
+  const late = Calendar.lateItems(liveOrders(), todayIsoStr).length;
+  const set = (id, n) => { $(id).textContent = toFaDigits(String(n)); };
+  set("#calKpiTotal", total);
+  set("#calKpiLate", late);
+  set("#calKpiUpcoming", upcoming);
+  set("#calKpiDelivered", delivered);
 }
 
 // ناوبری تقویم: قبل/بعد (ماه یا هفته)، امروز، نمای ماه/هفته، فیلترها و انتخاب روز
