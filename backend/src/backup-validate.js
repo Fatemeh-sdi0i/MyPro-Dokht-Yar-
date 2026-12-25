@@ -2,6 +2,7 @@
 // ماژول خالص است (بدون وابستگی و بدون پایگاه داده) تا در CI واحد و محلی آزمون شود.
 // هر خطا جمع می‌شود؛ اگر چیزی نامعتبر باشد هیچ‌چیز اعمال نمی‌شود.
 const { normalizePhone, isoDate, HttpError } = require('./util');
+const M = require('./measures');
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_ROWS = 20000;
@@ -62,6 +63,11 @@ function measure(c, where, value, field) {
     return null;
   }
   return n;
+}
+
+// اندازه‌های سفارشی همان قواعد سرور را دارند؛ خطای آن‌ها در گزارش اعتبارسنجی جمع می‌شود
+function measureBlock(c, where, parse) {
+  try { return parse(); } catch (err) { c.add(where, err.message); return null; }
 }
 
 function date(c, where, value, { required, field }) {
@@ -203,12 +209,8 @@ function validateBackup(body) {
       due_on: date(c, where, r.due_on, { required: false, field: 'تاریخ تحویل' }),
       deleted_at: timestamp(c, where, r.deleted_at, 'حذف شده در'),
       // پشتیبان‌های قدیمی بدون ستون اندازه، همه‌ی اندازه‌ها را خالی دارند
-      measures: {
-        bust: measure(c, where, r.measure_bust, 'دورسینه'),
-        waist: measure(c, where, r.measure_waist, 'دور کمر'),
-        hip: measure(c, where, r.measure_hip, 'دور باسن'),
-        length: measure(c, where, r.measure_length, 'قد لباس'),
-      },
+      measures: Object.fromEntries(M.STANDARD.map((st) => [st.key, measure(c, where, r[st.col], st.label)])),
+      custom_measures: measureBlock(c, where, () => M.parseCustom(r.custom_measures ?? [])),
     };
   }).filter(Boolean);
   orders.forEach((o) => { if (o.id) orderIds.add(o.id); });

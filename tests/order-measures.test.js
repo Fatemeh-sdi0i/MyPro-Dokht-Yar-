@@ -48,7 +48,7 @@ test("hasAny و present: سفارش بدون اندازه و بدون مقدار
 });
 
 test("اندازه‌های پیش‌فرض کامل‌اند و فقط چهار کلید سرور در حالت سرور ارسال می‌شوند", () => {
-  assert.deepEqual(M.SERVER_KEYS, ["bust", "waist", "hip", "length"]);
+  assert.equal(M.FIELDS.length, 9, "همه‌ی ۹ اندازه‌ی پیش‌فرض، در حالت محلی و سرور یکسان‌اند");
   assert.deepEqual(M.FIELDS.map((f) => f.key), ["bust", "waist", "hip", "length", "sleeve", "arm", "wrist", "shoulder", "torso"]);
   assert.equal(M.parseMeasure("90").value, 90);
 });

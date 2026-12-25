@@ -6,7 +6,9 @@ async function buildExport(q, shopId) {
     q.query('SELECT id,name,phone,note,tier,deleted_at FROM customers WHERE shop_id=$1 ORDER BY name, id', [shopId]),
     q.query(`SELECT o.id, o.order_no, o.customer_id, c.name AS customer, o.type, o.description, o.status, o.price,
                     o.created_on, o.due_on, o.deleted_at,
-                    o.measure_bust, o.measure_waist, o.measure_hip, o.measure_length
+                    o.measure_bust, o.measure_waist, o.measure_hip, o.measure_length,
+                    o.measure_sleeve, o.measure_arm, o.measure_wrist, o.measure_shoulder, o.measure_torso,
+                    o.custom_measures
                FROM orders o JOIN customers c ON c.id = o.customer_id
               WHERE o.shop_id = $1 ORDER BY o.order_no, o.id`, [shopId]),
     q.query('SELECT id,name,role_title,phone,active,deleted_at FROM staff WHERE shop_id=$1 ORDER BY name, id', [shopId]),

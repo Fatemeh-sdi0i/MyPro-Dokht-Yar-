@@ -7,7 +7,7 @@
  *   measureNotes:    { bust: "از برجسته‌ترین قسمت ...", ... }   توضیح هر اندازه‌ی پیش‌فرض
  *   customMeasures:  [{ id, name, value, unit, note }]     اندازه‌های سفارشی با واحد cm | mm | inch
  *
- * ماژول به DOM وابسته نیست و چیزی نمی‌نویسد. کلیدهای SERVER_KEYS همان چهار اندازه‌ای‌اند که سرور ذخیره می‌کند.
+ * ماژول به DOM وابسته نیست و چیزی نمی‌نویسد. سرور هم همین ۹ اندازه‌ی پیش‌فرض و فهرست اندازه‌های سفارشی را ذخیره می‌کند (روی سفارش).
  */
 (function (root) {
   "use strict";
@@ -25,7 +25,6 @@
     { key: "torso", label: "قد بالاتنه" },
   ];
   const FIELDS = STANDARD.map((f) => ({ ...f, input: "m_" + f.key }));
-  const SERVER_KEYS = ["bust", "waist", "hip", "length"];
   const STANDARD_LABELS = STANDARD.map((f) => f.label);
 
   const UNITS = {
@@ -152,7 +151,7 @@
 
   const api = {
     countOf,
-    STANDARD, FIELDS, SERVER_KEYS, UNITS, DEFAULT_UNIT, MIN, MAX, NAME_MAX, NOTE_MAX,
+    STANDARD, FIELDS, UNITS, DEFAULT_UNIT, MIN, MAX, NAME_MAX, NOTE_MAX,
     parseMeasure, parseValue, parseNote, fromInputs, validateCustom,
     hasAny, hasData, present, presentAll, normalize, cleanText,
   };

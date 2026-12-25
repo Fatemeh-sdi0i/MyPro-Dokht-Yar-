@@ -1,24 +1,24 @@
 const { withTx } = require('../db');
 const { isoDate, HttpError, existingOwned, isIdRace } = require('../util');
+const M = require('../measures');
 
 const ORDER_TYPES = ['sewing', 'repair'];
 const ORDER_STATUSES = ['waiting', 'progress', 'ready', 'delivered'];
 const VERSION_QUERY = { type: 'object', properties: { version: { type: 'integer', minimum: 1 } } };
 const versionConflict = () => new HttpError(409, 'version_conflict', 'این سفارش هم‌زمان تغییر کرده است؛ صفحه را تازه کنید');
 
-// اندازه‌ها (سانتی‌متر): numeric از پایگاه داده به رشته می‌آید، پس عدد می‌شود
-const MEASURE_KEYS = ['bust', 'waist', 'hip', 'length'];
-const MEASURE_COLS = { bust: 'measure_bust', waist: 'measure_waist', hip: 'measure_hip', length: 'measure_length' };
-const num = (v) => (v === null || v === undefined ? null : Number(v));
+// اندازه‌ها: قواعد و ستون‌ها در ../measures
+const measureFields = () => ({
+  measures: { type: 'object', additionalProperties: false, properties: M.standardSchema() },
+  custom_measures: M.customSchema(),
+});
 
 const orderOut = (o) => ({
   id: o.id, order_no: o.order_no, customer_id: o.customer_id, customer_name: o.customer_name,
   customer_deleted: Boolean(o.customer_deleted),
   type: o.type, description: o.description, status: o.status, price: Number(o.price),
   created_on: o.created_on, due_on: o.due_on, version: o.version, updated_at: o.updated_at,
-  measures: {
-    bust: num(o.measure_bust), waist: num(o.measure_waist), hip: num(o.measure_hip), length: num(o.measure_length),
-  },
+  ...M.measuresOut(o),
   // پرداخت‌شده فقط از پرداخت‌های باطل‌نشده؛ مانده همیشه نامنفی است چون قیمت کمتر از پرداخت‌شده پذیرفته نمی‌شود
   paid: Number(o.paid) || 0,
   balance: Number(o.price) - (Number(o.paid) || 0),
@@ -33,15 +33,6 @@ const baseSelect = `
   SELECT o.*, c.name AS customer_name, (c.deleted_at IS NOT NULL) AS customer_deleted,
          COALESCE((SELECT SUM(p.amount) FROM order_payments p WHERE p.order_id = o.id AND p.voided_at IS NULL), 0)::bigint AS paid
     FROM orders o JOIN customers c ON c.id = o.customer_id`;
-
-// مقدار یک اندازه: null یعنی پاک‌کردن؛ عدد باید بین ۱ تا ۳۰۰ و حداکثر یک رقم اعشار باشد
-function measureValue(raw) {
-  if (raw === null) return null;
-  if (typeof raw !== 'number' || !Number.isFinite(raw)) return undefined;
-  if (raw < 1 || raw > 300) return undefined;
-  if (Math.abs(raw * 10 - Math.round(raw * 10)) > 1e-9) return undefined;
-  return raw;
-}
 
 // تاریخ واقعی YYYY-MM-DD (نه فقط شکل آن)
 function validDay(v) {
@@ -140,6 +131,7 @@ module.exports = async function ordersRoutes(app, { db }) {
           order_no: { type: 'integer', minimum: 1, maximum: 1000000000 },
           created_on: { type: 'string' },
           id: { type: 'string', format: 'uuid' },
+          ...measureFields(),
         },
       },
       // اعتبارسنجی نقش در preHandler انجام می‌شود (پیام فارسی یکسان با بقیه‌ی مسیرها)
@@ -155,6 +147,10 @@ module.exports = async function ordersRoutes(app, { db }) {
     if (due === undefined) throw new HttpError(400, 'invalid_date', 'تاریخ تحویل باید به شکل YYYY-MM-DD باشد');
     const created = req.body.created_on === undefined ? null : isoDate(req.body.created_on);
     if (created === undefined) throw new HttpError(400, 'invalid_date', 'تاریخ ایجاد باید به شکل YYYY-MM-DD باشد');
+    const changes = M.measureChanges(req.body);
+    if (changes.hasValue && req.body.type !== 'sewing') {
+      throw new HttpError(400, 'measures_sewing_only', 'اندازه‌ها فقط برای سفارش دوخت ثبت می‌شوند');
+    }
     const shopId = req.user.shop_id;
     if (req.body.id && await existingOwned(db, 'orders', req.body.id, shopId)) {
       // تکرار ارسال همان عملیات آفلاین: همان سفارش برمی‌گردد و شماره‌ی تازه مصرف نمی‌شود
@@ -187,6 +183,13 @@ module.exports = async function ordersRoutes(app, { db }) {
         'INSERT INTO order_status_log (order_id, from_status, to_status, changed_by) VALUES ($1, NULL, $2, $3)',
         [ins.rows[0].id, status, req.user.id]
       );
+      const pairs = M.measurePairs(changes);
+      if (pairs.length) {
+        await tx.query(
+          `UPDATE orders SET ${pairs.map(([col], i) => `${col} = $${i + 1}`).join(', ')} WHERE id = $${pairs.length + 1} AND shop_id = $${pairs.length + 2}`,
+          [...pairs.map(([, val]) => val), ins.rows[0].id, shopId]
+        );
+      }
       return ins.rows[0].id;
     }).catch(async (err) => {
       // هم‌زمانی روی همان شناسه: ردیف توسط درخواست دیگری ساخته شده؛ همان را برمی‌گردانیم
@@ -217,17 +220,9 @@ module.exports = async function ordersRoutes(app, { db }) {
           price: { type: 'integer', minimum: 0, maximum: 1000000000000 },
           due_on: { type: ['string', 'null'] },
           version: { type: 'integer', minimum: 1 },
-          // فقط کلیدهای فرستاده‌شده تغییر می‌کنند؛ null یعنی پاک‌کردن
-          measures: {
-            type: 'object',
-            additionalProperties: false,
-            properties: {
-              bust: { type: ['number', 'null'], minimum: 1, maximum: 300 },
-              waist: { type: ['number', 'null'], minimum: 1, maximum: 300 },
-              hip: { type: ['number', 'null'], minimum: 1, maximum: 300 },
-              length: { type: ['number', 'null'], minimum: 1, maximum: 300 },
-            },
-          },
+          // measures: فقط کلیدهای فرستاده‌شده تغییر می‌کنند؛ null یعنی پاک‌کردن.
+          // custom_measures: اگر بیاید، کل فهرست آن جایگزین می‌شود.
+          ...measureFields(),
         },
       },
     },
@@ -256,22 +251,14 @@ module.exports = async function ordersRoutes(app, { db }) {
         if (due === undefined) throw new HttpError(400, 'invalid_date', 'تاریخ تحویل معتبر نیست');
         add('due_on', due);
       }
-      if (req.body.measures !== undefined) {
-        const m = req.body.measures;
-        const values = {};
-        for (const key of MEASURE_KEYS) {
-          if (m[key] === undefined) continue;
-          const v = measureValue(m[key]);
-          if (v === undefined) throw new HttpError(400, 'invalid_measure', 'اندازه باید عدد بین ۱ تا ۳۰۰ با حداکثر یک رقم اعشار باشد');
-          values[key] = v;
-        }
+      if (req.body.measures !== undefined || req.body.custom_measures !== undefined) {
+        const changes = M.measureChanges(req.body);
         // اندازه‌ی واقعی فقط برای دوخت؛ اگر نوع همین درخواست عوض شود، نوع تازه معتبر است
         const finalType = req.body.type !== undefined ? req.body.type : current.type;
-        const hasValue = Object.values(values).some((v) => typeof v === 'number');
-        if (hasValue && finalType !== 'sewing') {
+        if (changes.hasValue && finalType !== 'sewing') {
           throw new HttpError(400, 'measures_sewing_only', 'اندازه‌ها فقط برای سفارش دوخت ثبت می‌شوند');
         }
-        for (const key of Object.keys(values)) add(MEASURE_COLS[key], values[key]);
+        for (const [col, val] of M.measurePairs(changes)) add(col, val);
       }
       if (sets.length) {
         vals.push(id, shopId);
