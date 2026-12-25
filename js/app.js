@@ -1398,12 +1398,23 @@ function refreshCustomerDetail() {
   renderCustomerDetail(c);
 }
 
+// دکمه‌های تماس و پیامک؛ فقط وقتی شماره‌ی معتبر باشد نشان داده می‌شوند (لینک‌های گوشی: tel: و sms:)
+function contactActionsHtml(phone) {
+  const digits = toEnDigits(String(phone || "")).replace(/[^\d+]/g, "");
+  if (digits.replace(/\D/g, "").length < 7) return "";
+  return `<div class="contact-actions">
+      <a class="chip" href="tel:${esc(digits)}">📞 تماس</a>
+      <a class="chip" href="sms:${esc(digits)}">✉ پیامک</a>
+    </div>`;
+}
+
 function renderCustomerDetail(c) {
   const head = `<h3>مشخصات مشتری</h3>
     <div class="customer-profile">
       <div class="avatar">${esc(c.name[0])}</div>
       <h2>${esc(c.name)}</h2>
       <p>☎ ${esc(c.phone)}</p>
+      ${contactActionsHtml(c.phone)}
     </div>`;
   const note = `<div class="detail-note">♥ ${esc(c.note) || "یادداشتی برای این مشتری ثبت نشده است."}</div>`;
   if (REMOTE) {

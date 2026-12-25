@@ -716,3 +716,4 @@ tr.urg-today td:first-child,tr.urg-near td:first-child{box-shadow:inset 3px 0 0 
 .photo-viewer img{max-width:100%;max-height:100%;object-fit:contain;border-radius:12px}
 .photo-viewer-close{position:absolute;top:max(12px,env(safe-area-inset-top,0px));left:12px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.92);font-size:18px;cursor:pointer}
 .od-photo-grid img{cursor:zoom-in}
+.contact-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}.contact-actions a{text-decoration:none}
