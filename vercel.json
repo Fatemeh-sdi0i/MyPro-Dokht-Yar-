@@ -3,5 +3,8 @@
     "api/**/*.js": {
       "includeFiles": "backend/db/migrations/**"
     }
-  }
+  },
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "/api" }
+  ]
 }

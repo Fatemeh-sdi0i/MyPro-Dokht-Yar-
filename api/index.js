@@ -1,11 +1,10 @@
-// نقطه‌ی ورود API روی Vercel: همه‌ی مسیرهای /api/v1/* به همان برنامه‌ی Fastify داده می‌شوند.
-const { createPool } = require('../../backend/src/db');
-const { buildApp } = require('../../backend/src/app');
-const { runMigrations } = require('../../backend/src/migrate');
+// نقطه‌ی ورود API روی Vercel. قاعده‌ی rewrites در vercel.json همه‌ی /api/... را به اینجا می‌فرستد.
+const { createPool } = require('../backend/src/db');
+const { buildApp } = require('../backend/src/app');
+const { runMigrations } = require('../backend/src/migrate');
 
 let ready;
 
-// هر نمونه‌ی سرد یک‌بار اتصال، مهاجرت‌های نشده و آماده‌سازی برنامه را انجام می‌دهد
 function init() {
   if (!ready) {
     ready = (async () => {
@@ -23,6 +22,8 @@ function init() {
 }
 
 module.exports = async (req, res) => {
+  // برای عیب‌یابی: مسیری که Vercel به تابع داده را در لاگ ثبت می‌کنیم
+  console.log('incoming', req.method, req.url, req.headers['x-matched-path'] || '');
   try {
     const app = await init();
     app.server.emit('request', req, res);
