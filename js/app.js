@@ -1157,6 +1157,33 @@ async function loadOrderPhotos(uid) {
   }
 }
 
+// نمایش بزرگ یک عکس سفارش؛ با لمس یا کلید Esc بسته می‌شود
+let photoViewerEl = null;
+function closePhotoViewer() {
+  if (!photoViewerEl) return;
+  photoViewerEl.remove();
+  photoViewerEl = null;
+  document.removeEventListener("keydown", onPhotoViewerKey);
+}
+function onPhotoViewerKey(e) {
+  if (e.key === "Escape") closePhotoViewer();
+}
+function openPhotoViewer(src, alt) {
+  closePhotoViewer();
+  const wrap = document.createElement("div");
+  wrap.className = "photo-viewer";
+  wrap.setAttribute("role", "dialog");
+  wrap.setAttribute("aria-modal", "true");
+  wrap.setAttribute("aria-label", alt || "نمایش عکس");
+  wrap.innerHTML = '<button type="button" class="photo-viewer-close" aria-label="بستن">✕</button><img alt="">';
+  wrap.querySelector("img").src = src;
+  wrap.addEventListener("click", closePhotoViewer);
+  document.body.appendChild(wrap);
+  photoViewerEl = wrap;
+  document.addEventListener("keydown", onPhotoViewerKey);
+  wrap.querySelector(".photo-viewer-close").focus();
+}
+
 // آدرس نمایش یک عکس سرور؛ از همان مبدأ می‌آید تا کوکی نشست خودکار فرستاده شود
 function remotePhotoUrl(orderId, photoId) {
   const base = (window.DOKHTYAR_CONFIG && window.DOKHTYAR_CONFIG.apiBase) || "";
@@ -4611,6 +4638,12 @@ function bindEvents() {
     resetOrderFilters({ clearSearch: true });
     go("orders");
     focusOrderRow(item.dataset.orderKey);
+  });
+
+  // کلیک روی عکس در جزئیات سفارش: نمایش بزرگ‌تر
+  $("#orderDetailBody").addEventListener("click", (e) => {
+    const img = e.target.closest(".od-photo-grid img");
+    if (img) openPhotoViewer(img.src, img.alt);
   });
 
   $("#ordersBody").addEventListener("click", (e) => {
