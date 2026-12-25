@@ -2958,7 +2958,7 @@ function refreshCustomerOptions() {
 }
 
 // هر وقت نام وارد‌شده با یک مشتری زنده یکی باشد، او انتخاب می‌شود (با تطبیق ی/ي، ک/ك و فاصله)
-// حالت سرور: شماره‌ی مشتری موجود از پروفایلش می‌آید و فقط خواندنی است؛ برای مشتری جدید ورودی است
+// حالت سرور: شماره‌ی مشتری موجود از پروفایلش پر می‌شود و قابل ویرایش است؛ تغییر هنگام ثبت ذخیره می‌شود
 function syncRemoteCustomerPhone() {
   const form = $("#orderForm");
   const field = $("#orderCustomerPhoneField");
@@ -2967,8 +2967,7 @@ function syncRemoteCustomerPhone() {
   if (!REMOTE) return;
   const typed = String(form.elements.customer.value || "").trim();
   const found = typed ? state.customers.find((c) => c.name === typed) : null;
-  form.elements.customerPhone.readOnly = Boolean(found);
-  form.elements.customerPhone.value = found ? (found.phone || "") : form.elements.customerPhone.value;
+  if (found) form.elements.customerPhone.value = found.phone || "";
 }
 
 function syncCustomerPick() {
@@ -3078,9 +3077,9 @@ async function saveOrderForm(e) {
   // همه‌ی خطاهای فرم یک‌جا نشان داده می‌شوند؛ اولین فیلد خطادار فوکوس می‌گیرد
   const errors = {};
   if (!customerName) errors.customer = "نام مشتری را وارد کنید.";
-  // شماره‌ی مشتری فقط برای مشتری تازه ذخیره می‌شود؛ مشتری موجود شماره‌ی پروفایلش را دارد
+  // شماره‌ی مشتری (حالت سرور): اگر با شماره‌ی پروفایل فرق داشته باشد، هنگام ثبت روی پروفایل ذخیره می‌شود
   let customerPhone = null;
-  if (REMOTE && !state.customers.some((c) => c.name === customerName)) {
+  if (REMOTE) {
     const ph = StaffWages.parsePhone(d.get("customerPhone"));
     if (ph.error) errors.customerPhone = ph.error;
     else customerPhone = ph.value || null;
@@ -3119,7 +3118,7 @@ async function saveOrderForm(e) {
   }
   if (!REMOTE && migrationBlocked()) return refuseMigration();
 
-  if (REMOTE && orderFormEditUid) return saveRemoteOrderEdit({ description, type, price, dueIso, saved: measureData.saved });
+  if (REMOTE && orderFormEditUid) return saveRemoteOrderEdit({ description, type, price, dueIso, saved: measureData.saved, customerPhone });
 
   if (REMOTE) {
     if (orderPhotoBusy > 0) { toast("پردازش عکس‌ها هنوز تمام نشده است."); return; }
@@ -3131,6 +3130,8 @@ async function saveOrderForm(e) {
       if (!customerId) {
         customerId = Sync.uuid();
         queued = (await w("POST", "/customers", { id: customerId, name: customerName, ...(customerPhone ? { phone: customerPhone } : {}) }, { title: `مشتری: ${customerName}`, detail: customerPhone || "" })) || queued;
+      } else if (customerPhone && customerPhone !== toEnDigits(found.phone || "")) {
+        queued = (await w("PATCH", `/customers/${customerId}`, { phone: customerPhone, version: found.version }, { title: `مشتری: ${customerName}`, detail: customerPhone })) || queued;
       }
       const orderId = Sync.uuid();
       queued = (await w("POST", "/orders", {
@@ -3707,13 +3708,19 @@ async function saveRemoteVoid(e) {
 }
 
 // ویرایش سفارش در حالت سرور: نام مشتری و وضعیت تغییر نمی‌کنند؛ اندازه‌ها فقط برای دوخت فرستاده می‌شوند
-async function saveRemoteOrderEdit({ description, type, price, dueIso, saved }) {
+async function saveRemoteOrderEdit({ description, type, price, dueIso, saved, customerPhone }) {
   const o = state.orders.find((x) => x.uuid === orderFormEditUid);
   if (!o) { toast("این سفارش پیدا نشد یا حذف شده است."); closeModal(); return; }
   if (isOrderLocked(o)) { toast("مشتری این سفارش حذف شده است؛ ابتدا او را بازگردانید."); return; }
   const body = { description, type, price, due_on: dueIso, version: o.version };
   if (type === "sewing") Object.assign(body, remoteMeasureBody(saved));
-  if (await runDirect(() => Api.patchOrder(o.uuid, body), "اطلاعات سفارش ذخیره شد.")) closeModal();
+  const cust = state.customers.find((c) => c.uuid === o.customer_id);
+  const phoneChanged = Boolean(cust && customerPhone && customerPhone !== toEnDigits(cust.phone || ""));
+  const ok = await runDirect(async () => {
+    if (phoneChanged) await Api.call("PATCH", `/customers/${cust.uuid}`, { phone: customerPhone, version: cust.version });
+    await Api.patchOrder(o.uuid, body);
+  }, "اطلاعات سفارش ذخیره شد.");
+  if (ok) closeModal();
 }
 
 // اندازه‌های دوخت به شکل API: همه‌ی اندازه‌ی پیش‌فرض (خالی = null) و فهرست کامل اندازه‌های سفارشی
