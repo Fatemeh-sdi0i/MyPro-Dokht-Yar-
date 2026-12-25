@@ -46,13 +46,13 @@ after(async () => {
 
 test('measures: saved on a sewing order, validated, and kept when other fields change', async () => {
   const { order } = await newSewingOrder();
-  assert.deepEqual(order.measures, { bust: null, waist: null, hip: null, length: null });
+  assert.deepEqual(order.measures, { bust: null, waist: null, hip: null, length: null, sleeve: null, arm: null, wrist: null, shoulder: null, torso: null });
 
   const saved = await call('PATCH', `/api/v1/orders/${order.id}`, {
     measures: { bust: 92.5, waist: 80, hip: null, length: 150 },
   });
   assert.equal(saved.statusCode, 200);
-  assert.deepEqual(saved.json().measures, { bust: 92.5, waist: 80, hip: null, length: 150 });
+  assert.deepEqual(saved.json().measures, { bust: 92.5, waist: 80, hip: null, length: 150, sleeve: null, arm: null, wrist: null, shoulder: null, torso: null });
   assert.equal(saved.json().version, order.version + 1);
 
   // تغییر شرح نباید اندازه‌ها یا وضعیت را پاک کند
@@ -204,6 +204,7 @@ test('export and restore keep measures and payments; old backups without them st
   const fresh = await call('GET', `/api/v1/orders/${order.id}`);
   assert.equal(fresh.json().paid, 0);
   assert.equal(fresh.json().measures.bust, null);
+  assert.equal(fresh.json().measures.torso, null);
 });
 
 test('restore refuses a backup where payments exceed the order price', async () => {

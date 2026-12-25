@@ -111,6 +111,7 @@ async function openRemote(data) {
       if (body.description !== undefined) o.description = body.description;
       if (body.price !== undefined) o.price = body.price;
       if (body.measures) Object.assign(o.measures, body.measures);
+      if (body.custom_measures) o.custom_measures = body.custom_measures;
       o.version += 1;
       return json(withBalance(o));
     }
@@ -161,13 +162,18 @@ test("سرور: اندازه‌ها فقط برای دوخت دیده می‌ش�
   assert.equal(await page.locator("#orderForm [name=customer]").evaluate((el) => el.readOnly), true, "نام مشتری در ویرایش سرور قابل تغییر نیست");
   await page.fill("#orderForm [name=m_bust]", "۹۲٫۵");
   await page.fill("#orderForm [name=m_length]", "۱۴۸");
+  await page.click("#orderForm [name=m_length]");
+  await page.click("#orderMeasureInputs [data-m-add]");
+  await page.fill("#orderMeasureInputs [name^=cn_]", "قد فاق");
+  await page.fill("#orderMeasureInputs [name^=cv_]", "۲۰");
   await page.click("#orderForm button[type=submit]");
   await page.waitForFunction(() => document.querySelector("#orderDetailBody")?.textContent.includes("۹۲٫۵") || document.querySelector("#orderDetailBody")?.textContent.includes("۹۲.۵"));
   const patch = data.posts.find((x) => x.kind === "patch");
   assert.ok(patch, "PATCH فرستاده شد");
   assert.equal(patch.id, O1);
   assert.equal(patch.version, 1, "نسخه‌ی دیده‌شده فرستاده شد");
-  assert.deepEqual(patch.measures, { bust: 92.5, waist: null, hip: null, length: 148 });
+  assert.deepEqual(patch.measures, { bust: 92.5, waist: null, hip: null, length: 148, sleeve: null, arm: null, wrist: null, shoulder: null, torso: null });
+  assert.deepEqual(patch.custom_measures, [{ name: "قد فاق", value: 20, unit: "cm", note: "" }], "اندازه‌ی سفارشی همراه سفارش فرستاده شد");
   assert.equal(patch.type, "sewing");
 });
 
