@@ -310,3 +310,8 @@ body:has(#dashboard.active) .app-shell { background: #FAF0E8; }
   #dashboard header .max-w-\[1200px\] { height: auto; min-height: 64px; padding-top: 10px; padding-bottom: 10px; }
 }
 #dashboard svg.ms-ico { width: 1em; height: 1em; flex: none; display: inline-block; vertical-align: middle; }
+
+/* موبایل: نمودار ۱۲ ماهه، برچسب‌ها یکی درمیان تا کنار هم فشرده نشوند */
+@media (max-width: 640px) {
+  #monthlyLabels.is-full-year span:nth-child(even) { display: none; }
+}
