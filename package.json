@@ -1,0 +1,11 @@
+{
+  "name": "dokhtyar",
+  "version": "0.1.0",
+  "private": true,
+  "description": "سایت و API دوخت‌یار روی Vercel",
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "fastify": "^5.0.0",
+    "pg": "^8.13.0"
+  }
+}

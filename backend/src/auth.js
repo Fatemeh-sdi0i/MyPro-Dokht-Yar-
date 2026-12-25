@@ -61,7 +61,7 @@ function requireUser(db) {
     const token = readSid(req);
     if (!token) throw new HttpError(401, 'unauthenticated', 'ورود لازم است');
     const { rows } = await db.query(
-      `SELECT u.id, u.shop_id, u.email, u.full_name, u.role, s.id AS session_id
+      `SELECT u.id, u.shop_id, u.email, u.username, u.full_name, u.role, s.id AS session_id
          FROM sessions s JOIN users u ON u.id = s.user_id
         WHERE s.token_hash = $1
           AND s.revoked_at IS NULL

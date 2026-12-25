@@ -46,6 +46,7 @@
     call: request,
     me: () => request("GET", "/auth/me"),
     login: (email, password) => request("POST", "/auth/login", { email, password }),
+    register: (body) => request("POST", "/auth/register", body),
     logout: () => request("POST", "/auth/logout"),
 
     customers: () => request("GET", "/customers"),

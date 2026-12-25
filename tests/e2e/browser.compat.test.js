@@ -54,6 +54,21 @@ async function waitFor(fn, label, timeout = 15000) {
 }
 
 async function open(ctx) {
+  // بنر «نسخه‌ی جدید آماده است» در WebKit با هر بارگذاری (controllerchange) ظاهر می‌شود و دکمه‌های صفحه را می‌پوشاند.
+  // در هر ناوبری پنهانش می‌کنیم تا آزمون‌ها روی رفتار اصلی تمرکز کنند (رفتار بنر در update.guard.browser.test.js آزموده می‌شود).
+  await ctx.addInitScript(() => {
+    const add = () => {
+      const parent = document.head || document.documentElement;
+      if (!parent || document.getElementById("test-hide-update-banner")) return;
+      const s = document.createElement("style");
+      s.id = "test-hide-update-banner";
+      s.textContent = "#updateBanner{display:none!important}";
+      parent.appendChild(s);
+    };
+    add();
+    // در WebKit هنگام اجرای init script هنوز head وجود ندارد؛ تا ساخته شدنش منتظر می‌مانیم
+    new MutationObserver(add).observe(document, { childList: true, subtree: true });
+  });
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
@@ -136,6 +151,7 @@ test(`[${ENGINE}] اگر کلید در IndexedDB ذخیره نشود، حالت 
   });
   const { page, errors } = await open(ctx);
   await waitFor(() => page.evaluate(() => LocalStore.getStatus().sessionOnly === true), "حالت فقط‌نشست");
+  // بنر «نسخه‌ی جدید» به این آزمون ربطی ندارد و ممکن است دکمه‌ها را بپوشاند
   await goPage(page, "customers");
   await page.click("#addCustomerBtn");
   await page.fill("#customerForm input[name=name]", CUSTOMER);

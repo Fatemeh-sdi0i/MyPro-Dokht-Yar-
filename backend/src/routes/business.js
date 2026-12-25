@@ -311,7 +311,8 @@ module.exports = async function businessRoutes(app, { db }) {
 
   // ---------- تنظیمات مزون ----------
   const settingsOut = (s) => ({
-    shop_name: s.name, owner_name: s.owner_name, phone: s.phone, address: s.address, currency: s.currency, version: s.version,
+    shop_name: s.name, owner_name: s.owner_name, phone: s.phone, address: s.address, currency: s.currency,
+    onboarded: Boolean(s.onboarded_at), version: s.version,
   });
 
   app.get('/settings', async (req) => {
@@ -330,6 +331,7 @@ module.exports = async function businessRoutes(app, { db }) {
           phone: { type: ['string', 'null'], maxLength: 30 },
           address: { type: 'string', maxLength: 300 },
           currency: { type: 'string', minLength: 1, maxLength: 20 },
+          onboarded: { type: 'boolean' },
         },
       },
     },
@@ -343,10 +345,11 @@ module.exports = async function businessRoutes(app, { db }) {
          owner_name = COALESCE($3, owner_name),
          phone = CASE WHEN $4::boolean THEN COALESCE($5, '') ELSE phone END,
          address = COALESCE($6, address),
-         currency = COALESCE($7, currency)
+         currency = COALESCE($7, currency),
+         onboarded_at = CASE WHEN $8::boolean THEN COALESCE(onboarded_at, now()) ELSE onboarded_at END
        WHERE id = $1 RETURNING *`,
       [req.user.shop_id, b.shop_name?.trim() ?? null, b.owner_name?.trim() ?? null,
-        b.phone !== undefined, phone ?? null, b.address ?? null, b.currency?.trim() ?? null]
+        b.phone !== undefined, phone ?? null, b.address ?? null, b.currency?.trim() ?? null, b.onboarded === true]
     );
     return settingsOut(rows[0]);
   });
