@@ -113,6 +113,7 @@ function faDate(iso) {
 function mapOrder(o) {
   return {
     uuid: o.id,
+    coverPhotoId: o.cover_photo_id || null,
     version: o.version,
     customer_id: o.customer_id,
     // مشتری حذف‌شده: سفارش دیده می‌شود ولی تا بازگردانی مشتری قابل ویرایش و تغییر وضعیت نیست
@@ -777,7 +778,9 @@ function renderOrders() {
         const urgClass = ["late", "today", "near"].includes(urg.kind) ? ` class="urg-${urg.kind}"` : "";
         const urgBadge = urgClass ? ` <span class="urg urg-${urg.kind}">${urgencyLabel(urg)}</span>` : "";
         return `<tr${urgClass} data-order-key="${esc(REMOTE ? o.uuid : o.id)}">
-          <td><span class="order-thumb">${o.type === "repair" ? "✂" : "♟"}</span></td>
+          <td><span class="order-thumb">${REMOTE && o.coverPhotoId
+            ? `<img loading="lazy" alt="" src="${esc(remotePhotoUrl(o.uuid, o.coverPhotoId))}">`
+            : (o.type === "repair" ? "✂" : "♟")}</span></td>
           <td>${esc(o.id)}</td>
           <td>${ORDER_TYPE[o.type] ?? ""}</td>
           <td>${esc(o.customer)}</td>
@@ -1154,6 +1157,12 @@ async function loadOrderPhotos(uid) {
   }
 }
 
+// آدرس نمایش یک عکس سرور؛ از همان مبدأ می‌آید تا کوکی نشست خودکار فرستاده شود
+function remotePhotoUrl(orderId, photoId) {
+  const base = (window.DOKHTYAR_CONFIG && window.DOKHTYAR_CONFIG.apiBase) || "";
+  return `${base}/api/v1/orders/${orderId}/photos/${photoId}`;
+}
+
 // عکس‌های سفارش در حالت سرور: فهرست از API و نمایش مستقیم از همان مبدأ (کوکی نشست خودکار فرستاده می‌شود)
 async function loadRemoteOrderPhotos(orderId) {
   const token = ++odPhotoToken;
@@ -1170,10 +1179,9 @@ async function loadRemoteOrderPhotos(orderId) {
       body.innerHTML = '<p class="od-note">برای این سفارش عکسی ثبت نشده است.</p>';
       return;
     }
-    const base = (window.DOKHTYAR_CONFIG && window.DOKHTYAR_CONFIG.apiBase) || "";
     count.textContent = `${toFaDigits(String(items.length))} عکس`;
     body.innerHTML = `<ul class="photo-grid od-photo-grid">${items.map((p, i) =>
-      `<li class="photo-item"><img loading="lazy" src="${esc(`${base}/api/v1/orders/${orderId}/photos/${p.id}`)}" alt="عکس ${toFaDigits(String(i + 1))} از این سفارش"></li>`).join("")}</ul>`;
+      `<li class="photo-item"><img loading="lazy" src="${esc(remotePhotoUrl(orderId, p.id))}" alt="عکس ${toFaDigits(String(i + 1))} از این سفارش"></li>`).join("")}</ul>`;
   } catch (err) {
     if (token !== odPhotoToken) return;
     count.textContent = "";

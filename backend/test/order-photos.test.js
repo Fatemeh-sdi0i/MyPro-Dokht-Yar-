@@ -42,6 +42,16 @@ before(async () => {
 
 after(async () => { await app.close(); await db.end(); });
 
+test('فهرست سفارش‌ها عکس نمایشی هر سفارش را می‌دهد (null وقتی عکسی نیست)', async () => {
+  const { cookie, orderId } = await shopWithOrder('photo-cover', 'مزون عکس نمایشی');
+  const before = await call('GET', '/api/v1/orders', undefined, cookie);
+  assert.equal(before.json().items.find((o) => o.id === orderId).cover_photo_id, null);
+
+  const up = await call('POST', `/api/v1/orders/${orderId}/photos`, { data: JPEG_B64 }, cookie);
+  const after = await call('GET', '/api/v1/orders', undefined, cookie);
+  assert.equal(after.json().items.find((o) => o.id === orderId).cover_photo_id, up.json().id);
+});
+
 test('آپلود JPEG، فهرست و نمایش همان بایت‌ها', async () => {
   const { cookie, orderId } = await shopWithOrder('photo-a', 'مزون عکس الف');
   const up = await call('POST', `/api/v1/orders/${orderId}/photos`, { data: JPEG_B64 }, cookie);

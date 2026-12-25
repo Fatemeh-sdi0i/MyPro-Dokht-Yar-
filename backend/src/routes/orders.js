@@ -19,6 +19,8 @@ const orderOut = (o) => ({
   type: o.type, description: o.description, status: o.status, price: Number(o.price),
   created_on: o.created_on, due_on: o.due_on, version: o.version, updated_at: o.updated_at,
   ...M.measuresOut(o),
+  // عکس نمایشی سفارش (اولین عکس)؛ null یعنی عکسی ندارد
+  cover_photo_id: o.cover_photo_id || null,
   // پرداخت‌شده فقط از پرداخت‌های باطل‌نشده؛ مانده همیشه نامنفی است چون قیمت کمتر از پرداخت‌شده پذیرفته نمی‌شود
   paid: Number(o.paid) || 0,
   balance: Number(o.price) - (Number(o.paid) || 0),
@@ -31,7 +33,8 @@ const paymentOut = (p) => ({
 
 const baseSelect = `
   SELECT o.*, c.name AS customer_name, (c.deleted_at IS NOT NULL) AS customer_deleted,
-         COALESCE((SELECT SUM(p.amount) FROM order_payments p WHERE p.order_id = o.id AND p.voided_at IS NULL), 0)::bigint AS paid
+         COALESCE((SELECT SUM(p.amount) FROM order_payments p WHERE p.order_id = o.id AND p.voided_at IS NULL), 0)::bigint AS paid,
+         (SELECT ph.id FROM order_photos ph WHERE ph.order_id = o.id ORDER BY ph.created_at, ph.id LIMIT 1) AS cover_photo_id
     FROM orders o JOIN customers c ON c.id = o.customer_id`;
 
 // تاریخ واقعی YYYY-MM-DD (نه فقط شکل آن)
