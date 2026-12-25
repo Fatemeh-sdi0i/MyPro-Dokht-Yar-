@@ -2930,6 +2930,7 @@ function resetOrderFormForNew() {
   pickedCustomerId = null;
   orderMeasuresOpen = false;
   renderMeasureEditor($("#orderMeasureInputs"), emptyMeasureRaw());
+  syncRemoteCustomerPhone();
 }
 
 /* ---------- انتخاب مشتری موجود در فرم سفارش (حالت محلی) ---------- */
@@ -2946,8 +2947,21 @@ function refreshCustomerOptions() {
 }
 
 // هر وقت نام وارد‌شده با یک مشتری زنده یکی باشد، او انتخاب می‌شود (با تطبیق ی/ي، ک/ك و فاصله)
+// حالت سرور: شماره‌ی مشتری موجود از پروفایلش می‌آید و فقط خواندنی است؛ برای مشتری جدید ورودی است
+function syncRemoteCustomerPhone() {
+  const form = $("#orderForm");
+  const field = $("#orderCustomerPhoneField");
+  if (!field) return;
+  field.hidden = !REMOTE;
+  if (!REMOTE) return;
+  const typed = String(form.elements.customer.value || "").trim();
+  const found = typed ? state.customers.find((c) => c.name === typed) : null;
+  form.elements.customerPhone.readOnly = Boolean(found);
+  form.elements.customerPhone.value = found ? (found.phone || "") : form.elements.customerPhone.value;
+}
+
 function syncCustomerPick() {
-  if (REMOTE) return;
+  if (REMOTE) return syncRemoteCustomerPhone();
   const form = $("#orderForm");
   const info = $("#orderCustomerInfo");
   const typed = form.elements.customer.value;
@@ -2997,6 +3011,7 @@ function setOrderFormMode(order) {
   orderFormEditUid = editing ? (REMOTE ? order.uuid : order.orderUid) : null;
   // در حالت سرور تغییر مشتری یک سفارش موجود پشتیبانی نمی‌شود؛ نام فقط نمایش داده می‌شود
   $("#orderForm").elements.customer.readOnly = editing && REMOTE;
+  syncRemoteCustomerPhone();
   $("#orderFormTitle").textContent = editing ? `ویرایش سفارش ${order.id}` : "ثبت سفارش جدید";
   $("#orderSubmitBtn").textContent = editing ? "ذخیره تغییرات" : "ثبت سفارش";
   $("#orderStatusField").hidden = editing;
@@ -3052,6 +3067,13 @@ async function saveOrderForm(e) {
   // همه‌ی خطاهای فرم یک‌جا نشان داده می‌شوند؛ اولین فیلد خطادار فوکوس می‌گیرد
   const errors = {};
   if (!customerName) errors.customer = "نام مشتری را وارد کنید.";
+  // شماره‌ی مشتری فقط برای مشتری تازه ذخیره می‌شود؛ مشتری موجود شماره‌ی پروفایلش را دارد
+  let customerPhone = null;
+  if (REMOTE && !state.customers.some((c) => c.name === customerName)) {
+    const ph = StaffWages.parsePhone(d.get("customerPhone"));
+    if (ph.error) errors.customerPhone = ph.error;
+    else customerPhone = ph.value || null;
+  }
   if (!description) errors.description = "شرح سفارش را وارد کنید.";
   const price = parseWholeAmount(d.get("price"));
   if (price === null) errors.price = "قیمت باید عدد صحیح و بدون اعشار باشد.";
@@ -3097,7 +3119,7 @@ async function saveOrderForm(e) {
       let customerId = found ? found.uuid : null;
       if (!customerId) {
         customerId = Sync.uuid();
-        queued = (await w("POST", "/customers", { id: customerId, name: customerName }, { title: `مشتری: ${customerName}`, detail: "" })) || queued;
+        queued = (await w("POST", "/customers", { id: customerId, name: customerName, ...(customerPhone ? { phone: customerPhone } : {}) }, { title: `مشتری: ${customerName}`, detail: customerPhone || "" })) || queued;
       }
       const orderId = Sync.uuid();
       queued = (await w("POST", "/orders", {
