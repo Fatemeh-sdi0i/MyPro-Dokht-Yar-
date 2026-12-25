@@ -359,8 +359,12 @@
           </header>
 
           <div class="relative w-full pt-4" dir="ltr">
-            <svg id="monthlyChart" viewBox="0 0 700 190" preserveAspectRatio="none" class="w-full h-44 overflow-visible" role="img" aria-label="نمودار درآمد تحویل‌شده در ماه‌های شمسی"></svg>
-            <div id="monthlyLabels" class="chart-labels grid pt-2 font-label text-label-sm text-light-on-surface"></div>
+            <div class="monthly-scroll">
+              <div class="monthly-inner">
+                <svg id="monthlyChart" viewBox="0 0 700 190" preserveAspectRatio="none" class="w-full h-44 overflow-visible" role="img" aria-label="نمودار درآمد تحویل‌شده در ماه‌های شمسی"></svg>
+                <div id="monthlyLabels" class="chart-labels grid pt-2 font-label text-label-sm text-light-on-surface"></div>
+              </div>
+            </div>
           </div>
           <p class="text-body-sm text-light-on-surface-variant" id="monthlyNote" hidden></p>
         </article>
