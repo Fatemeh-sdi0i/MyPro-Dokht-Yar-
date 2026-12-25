@@ -64,7 +64,7 @@ test('فایل غیر JPEG و داده‌ی نامعتبر رد می‌شوند'
   const png = Buffer.from([0x89, 0x50, 0x4E, 0x47, 0, 0, 0, 0]).toString('base64');
   const notJpeg = await call('POST', `/api/v1/orders/${orderId}/photos`, { data: png }, cookie);
   assert.equal(notJpeg.statusCode, 400);
-  assert.equal(notJpeg.json().code, 'invalid_photo');
+  assert.equal(notJpeg.json().error, 'invalid_photo');
   const broken = await call('POST', `/api/v1/orders/${orderId}/photos`, { data: 'not base64!!' }, cookie);
   assert.equal(broken.statusCode, 400);
 });
@@ -77,7 +77,7 @@ test('حداکثر ۵ عکس برای هر سفارش', async () => {
   }
   const sixth = await call('POST', `/api/v1/orders/${orderId}/photos`, { data: JPEG_B64 }, cookie);
   assert.equal(sixth.statusCode, 409);
-  assert.equal(sixth.json().code, 'too_many_photos');
+  assert.equal(sixth.json().error, 'too_many_photos');
 });
 
 test('حذف عکس و جداسازی: مزون دیگر عکس را نمی‌بیند یا حذف نمی‌کند', async () => {
