@@ -57,15 +57,17 @@ async function open(ctx) {
   // بنر «نسخه‌ی جدید آماده است» در WebKit با هر بارگذاری (controllerchange) ظاهر می‌شود و دکمه‌های صفحه را می‌پوشاند.
   // در هر ناوبری پنهانش می‌کنیم تا آزمون‌ها روی رفتار اصلی تمرکز کنند (رفتار بنر در update.guard.browser.test.js آزموده می‌شود).
   await ctx.addInitScript(() => {
-    const style = () => {
-      if (document.getElementById("test-hide-update-banner")) return;
+    const add = () => {
+      const parent = document.head || document.documentElement;
+      if (!parent || document.getElementById("test-hide-update-banner")) return;
       const s = document.createElement("style");
       s.id = "test-hide-update-banner";
       s.textContent = "#updateBanner{display:none!important}";
-      (document.head || document.documentElement).appendChild(s);
+      parent.appendChild(s);
     };
-    style();
-    document.addEventListener("DOMContentLoaded", style);
+    add();
+    // در WebKit هنگام اجرای init script هنوز head وجود ندارد؛ تا ساخته شدنش منتظر می‌مانیم
+    new MutationObserver(add).observe(document, { childList: true, subtree: true });
   });
   const page = await ctx.newPage();
   const errors = [];
