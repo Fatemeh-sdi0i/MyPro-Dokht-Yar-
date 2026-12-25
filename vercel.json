@@ -1,6 +1,6 @@
 {
   "functions": {
-    "api/v1/[...slug].js": {
+    "api/[...slug].js": {
       "includeFiles": "backend/db/migrations/**"
     }
   }
