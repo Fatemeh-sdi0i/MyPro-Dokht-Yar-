@@ -313,8 +313,8 @@ body:has(.m-header.active) .app-shell { background: #FAF0E8; }
 }
 .m-header svg.ms-ico { width: 1em; height: 1em; flex: none; display: inline-block; vertical-align: middle; }
 
-/* موبایل: نمودار ۱۲ ماهه، برچسب‌ها اریب تا همه‌ی ماه‌ها دیده شوند */
+/* موبایل: نمودار ۱۲ ماهه، برچسب‌ها در ۳ ردیف ۴تایی و خوانا زیر نمودار */
 @media (max-width: 640px) {
-  #monthlyLabels.is-full-year { padding-top: 10px; }
-  #monthlyLabels.is-full-year span { width: 1.2em; white-space: nowrap; display: block; text-align: left; transform: rotate(-65deg); transform-origin: left top; margin-top: 20px; font-size: 10.5px; }
+  #monthlyLabels.is-full-year { display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 8px; padding-top: 12px; text-align: center; }
+  #monthlyLabels.is-full-year span { display: block; white-space: nowrap; transform: none; margin-top: 0; font-size: 12px; }
 }
