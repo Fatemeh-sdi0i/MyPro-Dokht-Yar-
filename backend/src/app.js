@@ -3,6 +3,7 @@ const { requireUser } = require('./auth');
 const { publicAuthRoutes, protectedAuthRoutes } = require('./routes/auth');
 const customersRoutes = require('./routes/customers');
 const ordersRoutes = require('./routes/orders');
+const orderPhotosRoutes = require('./routes/order-photos');
 const businessRoutes = require('./routes/business');
 const wagesRoutes = require('./routes/wages');
 const { HttpError } = require('./util');
@@ -43,6 +44,7 @@ function buildApp({ db, loginMax, trustProxy = process.env.TRUST_PROXY === '1', 
     await protectedAuthRoutes(priv, { db });
     priv.register(customersRoutes, { db });
     priv.register(ordersRoutes, { db });
+    priv.register(orderPhotosRoutes, { db });
     priv.register(businessRoutes, { db });
     priv.register(wagesRoutes, { db });
   }, { prefix: '/api/v1' });
