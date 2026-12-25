@@ -60,6 +60,8 @@ async function open(ctx) {
   page.on("dialog", (d) => d.accept());
   await page.goto(base + "/index.html");
   await waitFor(() => page.evaluate(() => document.body.dataset.ready === "true"), "آماده شدن برنامه");
+  // بنر «نسخه‌ی جدید آماده است» در WebKit دکمه‌های صفحه را می‌پوشاند؛ در آزمون پنهانش می‌کنیم
+  await page.evaluate(() => { const b = document.querySelector("#updateBanner"); if (b) b.hidden = true; });
   return { page, errors };
 }
 
