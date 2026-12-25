@@ -5,4 +5,4 @@
  * apiBase: آدرس پایه‌ی API؛ خالی یعنی همان مبدأ (وقتی Nginx هم سایت و هم API را سرو می‌کند).
  * اگر پیش از این فایل مقداری تنظیم شده باشد (مثلاً در آزمون)، همان حفظ می‌شود.
  */
-window.DOKHTYAR_CONFIG = Object.assign({ remote: false, apiBase: "" }, window.DOKHTYAR_CONFIG || {});
+window.DOKHTYAR_CONFIG = Object.assign({ remote: true, apiBase: "" }, window.DOKHTYAR_CONFIG || {});
