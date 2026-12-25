@@ -8,6 +8,7 @@
 let activeOrderFilter = "all";
 let activeTxFilter = "all";
 const REMOTE = !!(window.DOKHTYAR_CONFIG && window.DOKHTYAR_CONFIG.remote);
+document.documentElement.classList.toggle("is-remote", REMOTE);
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
