@@ -711,3 +711,4 @@ tr.urg-today td:first-child,tr.urg-near td:first-child{box-shadow:inset 3px 0 0 
   .rpt-bar-row{grid-template-columns:70px minmax(0,1fr) 30px}
   .rpt-period .fin-controls label:first-child{grid-column:1/-1}
 }
+.order-thumb{overflow:hidden}.order-thumb img{width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit}
