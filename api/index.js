@@ -22,8 +22,6 @@ function init() {
 }
 
 module.exports = async (req, res) => {
-  // برای عیب‌یابی: مسیری که Vercel به تابع داده را در لاگ ثبت می‌کنیم
-  console.log('incoming', req.method, req.url, req.headers['x-matched-path'] || '');
   try {
     const app = await init();
     app.server.emit('request', req, res);
