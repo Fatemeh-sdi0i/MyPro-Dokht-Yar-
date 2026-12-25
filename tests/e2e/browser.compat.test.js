@@ -54,14 +54,25 @@ async function waitFor(fn, label, timeout = 15000) {
 }
 
 async function open(ctx) {
+  // بنر «نسخه‌ی جدید آماده است» در WebKit با هر بارگذاری (controllerchange) ظاهر می‌شود و دکمه‌های صفحه را می‌پوشاند.
+  // در هر ناوبری پنهانش می‌کنیم تا آزمون‌ها روی رفتار اصلی تمرکز کنند (رفتار بنر در update.guard.browser.test.js آزموده می‌شود).
+  await ctx.addInitScript(() => {
+    const style = () => {
+      if (document.getElementById("test-hide-update-banner")) return;
+      const s = document.createElement("style");
+      s.id = "test-hide-update-banner";
+      s.textContent = "#updateBanner{display:none!important}";
+      (document.head || document.documentElement).appendChild(s);
+    };
+    style();
+    document.addEventListener("DOMContentLoaded", style);
+  });
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("dialog", (d) => d.accept());
   await page.goto(base + "/index.html");
   await waitFor(() => page.evaluate(() => document.body.dataset.ready === "true"), "آماده شدن برنامه");
-  // بنر «نسخه‌ی جدید آماده است» در WebKit دکمه‌های صفحه را می‌پوشاند؛ در آزمون پنهانش می‌کنیم
-  await page.evaluate(() => { const b = document.querySelector("#updateBanner"); if (b) b.hidden = true; });
   return { page, errors };
 }
 
@@ -139,7 +150,6 @@ test(`[${ENGINE}] اگر کلید در IndexedDB ذخیره نشود، حالت 
   const { page, errors } = await open(ctx);
   await waitFor(() => page.evaluate(() => LocalStore.getStatus().sessionOnly === true), "حالت فقط‌نشست");
   // بنر «نسخه‌ی جدید» به این آزمون ربطی ندارد و ممکن است دکمه‌ها را بپوشاند
-  await page.evaluate(() => { const b = document.querySelector("#updateBanner"); if (b) b.hidden = true; });
   await goPage(page, "customers");
   await page.click("#addCustomerBtn");
   await page.fill("#customerForm input[name=name]", CUSTOMER);
