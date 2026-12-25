@@ -1271,7 +1271,8 @@ function renderOrderDetail() {
             : localStatusActionsHtml(o))}
       </section>
     </aside>`;
-  if (REMOTE) { if (orderPhotosEnabled()) loadRemoteOrderPhotos(o.id); }
+  // در حالت سرور o.id شماره‌ی نمایشی (۱۴۰۵-…) است؛ شناسه‌ی واقعی سفارش در o.uuid است
+  if (REMOTE) { if (orderPhotosEnabled()) loadRemoteOrderPhotos(o.uuid); }
   else if (orderPhotosEnabled() && OrderPhotos.isUid(o.orderUid)) loadOrderPhotos(o.orderUid);
   if (REMOTE) {
     loadRemotePayments();
