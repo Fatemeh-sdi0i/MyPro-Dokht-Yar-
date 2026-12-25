@@ -25,6 +25,7 @@
   <link rel="stylesheet" href="css/mobile-nav-stitch.css">
   <link rel="stylesheet" href="css/internal-stitch.css">
   <style>
+    html.is-remote .remote-hide{display:none!important}
   </style>
 </head>
 <body>
@@ -762,10 +763,10 @@
           </header>
           <p class="set-lead" id="dataCopyLocal">اطلاعات در مرورگر فعلی ذخیره می‌شوند.</p>
           <p class="set-lead" id="dataCopyServer" hidden>اطلاعات روی سرور ذخیره می‌شوند و با حساب کاربری شما همگام‌سازی می‌شوند.</p>
-          <p class="muted" id="backupReminder" aria-live="polite" hidden></p>
-          <p class="muted" id="migrationText" role="alert" hidden></p>
-          <p class="muted" id="persistText" aria-live="polite" hidden></p>
-          <div class="recovery-panel" id="recoveryPanel" hidden>
+          <p class="muted remote-hide" id="backupReminder" aria-live="polite" hidden></p>
+          <p class="muted remote-hide" id="migrationText" role="alert" hidden></p>
+          <p class="muted remote-hide" id="persistText" aria-live="polite" hidden></p>
+          <div class="recovery-panel remote-hide" id="recoveryPanel" hidden>
             <h3>بازیابی داده</h3>
             <p id="recoveryText"></p>
             <p class="muted" id="recoveryCounts" style="white-space:pre-line"></p>
@@ -825,11 +826,11 @@
             <div class="set-actions">
               <button class="secondary-btn" id="exportBtn" type="button">دانلود فایل پشتیبان (JSON)</button>
               <button class="secondary-btn" id="logoutBtn" type="button" hidden>خروج از حساب</button>
-              <button class="secondary-btn" id="importBtn" type="button" hidden>وارد کردن داده‌های این مرورگر</button>
+              <button class="secondary-btn remote-hide" id="importBtn" type="button" hidden>وارد کردن داده‌های این مرورگر</button>
             </div>
           </div>
 
-          <details class="set-disclose set-check">
+          <details class="set-disclose set-check remote-hide">
             <summary><span class="set-sum-title">بازیابی از فایل پشتیبان</span><span class="set-sum-hint">فایل ساده یا رمزدار را بررسی و بازیابی کنید</span></summary>
 
             <p class="muted">فایل پشتیبان را انتخاب و بررسی کنید. بررسی هیچ اطلاعاتی را تغییر نمی‌دهد. بازیابی، اطلاعات فعلی را با اطلاعات فایل جایگزین می‌کند؛ پیش از آن دوباره تأیید می‌گیریم و اطلاعات قبلی حذف نمی‌شود.</p>
@@ -849,7 +850,7 @@
             <p class="set-hint">اگر این مرورگر پیش‌تر یک نسخه‌ی محافظت‌شده داشته باشد، بازیابی دوم انجام نمی‌شود و برنامه دلیل آن را نشان می‌دهد.</p>
           </details>
 
-          <div class="set-subsection">
+          <div class="set-subsection remote-hide">
             <h3 class="set-subtitle">داده‌ی نمونه</h3>
             <p class="muted">همه‌ی اطلاعات با داده‌ی نمونه جایگزین می‌شوند. اطلاعات فعلی حذف نمی‌شوند و در یک نسخه‌ی محافظت‌شده در همین مرورگر نگه داشته می‌شوند.</p>
             <div class="set-actions">
@@ -872,7 +873,7 @@
           </div>
         </section>
 
-        <section class="set-card set-security backup-crypto" aria-labelledby="setSecTitle">
+        <section class="set-card set-security backup-crypto remote-hide" aria-labelledby="setSecTitle">
           <header class="set-card-head">
             <span class="set-card-icon" aria-hidden="true">✦</span>
             <div><h2 class="set-card-title" id="setSecTitle">امنیت و حفاظت اطلاعات</h2>
