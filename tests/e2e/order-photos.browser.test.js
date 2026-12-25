@@ -253,7 +253,7 @@ photoGated("آزادسازی URLهای موقت: بستن فرم همه‌ی پ�
   assert.equal(await page.evaluate(() => document.querySelectorAll("#orderPhotoGrid img").length), 0);
 });
 
-test("حالت سرور: بخش عکس نمایش داده نمی‌شود و ورودی فایل قابل‌مشاهده نیست", async () => {
+test("حالت سرور: بخش عکس در فرم سفارش دیده می‌شود و ورودی فایل قابل‌مشاهده است", async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   contexts.push(ctx);
   await ctx.addInitScript(() => { window.DOKHTYAR_CONFIG = { remote: true, apiBase: "" }; });
@@ -262,7 +262,7 @@ test("حالت سرور: بخش عکس نمایش داده نمی‌شود و و
   // بدون API بودن سرور، فقط DOM فرم و پیکربندی را بررسی می‌کنیم؛ هیچ فراخوانی Photo Store لازم نیست
   await waitFor(() => page.evaluate(() => Boolean(document.getElementById("orderPhotoField"))), "رندر فرم سفارش");
   assert.equal(await page.evaluate(() => window.DOKHTYAR_CONFIG.remote), true, "پیکربندی حالت سرور باید فعال باشد");
-  assert.equal(await page.evaluate(() => document.getElementById("orderPhotoField").hidden), true);
-  assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById("orderPhotoField")).display), "none");
-  assert.equal(await page.isVisible("#orderPhotoInput"), false);
+  // عکس سفارش در حالت سرور با آپلود به API ذخیره می‌شود؛ فرم باید ورودی عکس را نشان دهد
+  assert.equal(await page.evaluate(() => document.getElementById("orderPhotoField").hidden), false);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById("orderPhotoField")).display !== "none"), true);
 });

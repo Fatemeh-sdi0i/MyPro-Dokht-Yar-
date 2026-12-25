@@ -1108,7 +1108,7 @@ function releaseOrderPhotoUrls() {
 
 function orderPhotoCardHtml(uid) {
   if (!orderPhotosEnabled()) return "";
-  const legacy = !OrderPhotos.isUid(uid);
+  const legacy = !REMOTE && !OrderPhotos.isUid(uid);
   return `
       <section class="panel od-card od-photos" aria-labelledby="odPhotosTitle">
         <div class="od-photos-head"><h2 class="od-h" id="odPhotosTitle">تصاویر سفارش</h2><span class="photo-count" id="odPhotoCount"></span></div>
@@ -1151,6 +1151,40 @@ async function loadOrderPhotos(uid) {
   } catch (err) {
     if (token === odPhotoToken) unavailable();
   }
+}
+
+// عکس‌های سفارش در حالت سرور: فهرست از API و نمایش مستقیم از همان مبدأ (کوکی نشست خودکار فرستاده می‌شود)
+async function loadRemoteOrderPhotos(orderId) {
+  const token = ++odPhotoToken;
+  releaseOrderPhotoUrls();
+  const body = $("#odPhotoBody");
+  const count = $("#odPhotoCount");
+  if (!body || !count) return;
+  try {
+    const res = await Api.call("GET", `/orders/${orderId}/photos`);
+    if (token !== odPhotoToken) return;
+    const items = (res && res.items) || [];
+    if (items.length === 0) {
+      count.textContent = "";
+      body.innerHTML = '<p class="od-note">برای این سفارش عکسی ثبت نشده است.</p>';
+      return;
+    }
+    const base = (window.DOKHTYAR_CONFIG && window.DOKHTYAR_CONFIG.apiBase) || "";
+    count.textContent = `${toFaDigits(String(items.length))} عکس`;
+    body.innerHTML = `<ul class="photo-grid od-photo-grid">${items.map((p, i) =>
+      `<li class="photo-item"><img loading="lazy" src="${esc(`${base}/api/v1/orders/${orderId}/photos/${p.id}`)}" alt="عکس ${toFaDigits(String(i + 1))} از این سفارش"></li>`).join("")}</ul>`;
+  } catch (err) {
+    if (token !== odPhotoToken) return;
+    count.textContent = "";
+    body.innerHTML = '<p class="od-note" role="status">عکس‌های این سفارش در حال حاضر قابل نمایش نیستند. اطلاعات سفارش تغییری نکرده است.</p>';
+  }
+}
+
+// بایت‌های JPEG برای ارسال به API به base64 تبدیل می‌شوند
+function bytesToBase64(bytes) {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
 }
 
 function measuresCardHtml(o) {
@@ -1219,7 +1253,7 @@ function renderOrderDetail() {
       ${receiptCard}
       ${REMOTE ? remoteAssignmentCardHtml(o, locked) : assignmentCardHtml(o, locked)}
       ${REMOTE ? "" : historyCardHtml(o)}
-      ${orderPhotoCardHtml(o.orderUid)}
+      ${orderPhotoCardHtml(REMOTE ? o.id : o.orderUid)}
     </div>
     <aside class="od-side">
       <section class="panel od-card">
@@ -1236,7 +1270,8 @@ function renderOrderDetail() {
             : localStatusActionsHtml(o))}
       </section>
     </aside>`;
-  if (orderPhotosEnabled() && OrderPhotos.isUid(o.orderUid)) loadOrderPhotos(o.orderUid);
+  if (REMOTE) { if (orderPhotosEnabled()) loadRemoteOrderPhotos(o.id); }
+  else if (orderPhotosEnabled() && OrderPhotos.isUid(o.orderUid)) loadOrderPhotos(o.orderUid);
   if (REMOTE) {
     loadRemotePayments();
     if (isAdminUser()) loadRemoteAssignments();
@@ -3030,6 +3065,8 @@ async function saveOrderForm(e) {
   if (REMOTE && orderFormEditUid) return saveRemoteOrderEdit({ description, type, price, dueIso, measures: measureData.saved.measures || {} });
 
   if (REMOTE) {
+    if (orderPhotoBusy > 0) { toast("پردازش عکس‌ها هنوز تمام نشده است."); return; }
+    const photos = orderPhotoDrafts.map((d) => bytesToBase64(d.bytes));
     const ok = await run(async () => {
       const found = state.customers.find((c) => c.name === customerName);
       let queued = false;
@@ -3038,9 +3075,13 @@ async function saveOrderForm(e) {
         customerId = Sync.uuid();
         queued = (await w("POST", "/customers", { id: customerId, name: customerName }, { title: `مشتری: ${customerName}`, detail: "" })) || queued;
       }
+      const orderId = Sync.uuid();
       queued = (await w("POST", "/orders", {
-        id: Sync.uuid(), customer_id: customerId, type, description, price, due_on: dueIso, status,
+        id: orderId, customer_id: customerId, type, description, price, due_on: dueIso, status,
       }, { title: `سفارش: ${customerName}`, detail: description || type })) || queued;
+      for (const data of photos) {
+        queued = (await w("POST", `/orders/${orderId}/photos`, { data }, { title: `عکس: ${customerName}`, detail: "" })) || queued;
+      }
       return queued;
     }, "سفارش جدید با موفقیت ثبت شد.");
     if (ok) { closeModal(); go("orders"); }
@@ -3879,7 +3920,7 @@ let orderSubmitting = false;
 let orderFormEditUid = null; // orderUid سفارشی که در حال ویرایش است؛ null یعنی ثبت جدید
 
 function orderPhotosEnabled() {
-  return !REMOTE && typeof PhotoStore === "object" && typeof ImagePrep === "object" && typeof OrderPhotos === "object";
+  return typeof ImagePrep === "object" && typeof OrderPhotos === "object" && (REMOTE || typeof PhotoStore === "object");
 }
 
 function setOrderPhotoMsg(text, isError = false) {
