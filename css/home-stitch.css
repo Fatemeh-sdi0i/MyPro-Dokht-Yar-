@@ -311,7 +311,8 @@ body:has(#dashboard.active) .app-shell { background: #FAF0E8; }
 }
 #dashboard svg.ms-ico { width: 1em; height: 1em; flex: none; display: inline-block; vertical-align: middle; }
 
-/* موبایل: نمودار ۱۲ ماهه، برچسب‌ها یکی درمیان تا کنار هم فشرده نشوند */
+/* موبایل: نمودار ۱۲ ماهه، برچسب‌ها اریب تا همه‌ی ماه‌ها دیده شوند */
 @media (max-width: 640px) {
-  #monthlyLabels.is-full-year span:nth-child(even) { display: none; }
+  #monthlyLabels.is-full-year { padding-top: 10px; }
+  #monthlyLabels.is-full-year span { width: 1.2em; white-space: nowrap; display: block; text-align: left; transform: rotate(-65deg); transform-origin: left top; margin-top: 20px; font-size: 10.5px; }
 }
