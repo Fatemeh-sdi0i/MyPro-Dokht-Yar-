@@ -312,3 +312,11 @@ body:has(.m-header.active) .app-shell { background: #FAF0E8; }
   .m-header header .max-w-\[1200px\] { height: auto; min-height: 64px; padding-top: 10px; padding-bottom: 10px; }
 }
 .m-header svg.ms-ico { width: 1em; height: 1em; flex: none; display: inline-block; vertical-align: middle; }
+
+/* موبایل: نمودار ماهانه با اسکرول افقی تا همه‌ی ماه‌ها زیر نقاط خوانا بمانند */
+@media (max-width: 640px) {
+  .monthly-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
+  .monthly-scroll .monthly-inner { min-width: 640px; padding-inline: 10px; }
+  #monthlyLabels.chart-labels { display: flex; justify-content: space-between; }
+  #monthlyLabels.chart-labels span { white-space: nowrap; }
+}

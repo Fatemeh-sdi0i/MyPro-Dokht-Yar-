@@ -628,6 +628,8 @@ function renderMonthlyChart() {
   $("#monthlyChart").innerHTML = `<defs><linearGradient id="area" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#5E1924" stop-opacity=".28"/><stop offset="1" stop-color="#5E1924" stop-opacity="0"/></linearGradient></defs>`
     + `<path d="${area}" fill="url(#area)"/><polyline points="${line}" fill="none" stroke="#5E1924" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`
     + `<g fill="#5E1924" stroke="#fff" stroke-width="2">${pts.map((p) => `<circle cx="${p.x}" cy="${p.y}" r="4"/>`).join("")}</g>`;
+  // در موبایل نام ۱۲ ماه کنار هم جا نمی‌شود؛ برچسب‌ها با کلاس مشخص می‌شوند تا CSS یکی درمیان نشانشان دهد
+  $("#monthlyLabels").classList.toggle("is-full-year", range.length > 6);
   $("#monthlyLabels").innerHTML = range.map((m) => `<span>${esc(PERSIAN_MONTHS[m - 1])}</span>`).join("");
   const total = values.reduce((a, b) => a + b, 0);
   const undated = liveOrders().some((o) => o.status === "delivered" && !(parseInt(toEnDigits(o.due || "").split("/")[0], 10) === year));
