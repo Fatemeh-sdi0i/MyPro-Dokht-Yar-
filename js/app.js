@@ -1490,10 +1490,10 @@ function contactActionsHtml(phone) {
 
 // پیام‌های آماده‌ی مزون برای مشتری؛ متن از نام مشتری، شماره‌ی سفارش و نام مزون ساخته می‌شود
 const SMS_TEMPLATES = [
-  { key: "ready", label: "آماده‌ی سفارش", text: (p) => `${p.name} عزیز، سفارش ${p.id} شما آماده است. خوشحال می‌شویم برای تحویل به ${p.shop} تشریف بیاورید.` },
-  { key: "fitting", label: "زمان پرو", text: (p) => `${p.name} عزیز، سفارش ${p.id} شما برای پرو آماده شده است. لطفاً برای پرو به ${p.shop} تشریف بیاورید.` },
-  { key: "delivery", label: "تحویل لباس", text: (p) => `${p.name} عزیز، سفارش شما آماده‌ی تحویل است. منتظر دیدار شما در ${p.shop} هستیم.` },
-  { key: "due", label: "تغییر موعد تحویل", text: (p) => `${p.name} عزیز، موعد تحویل سفارش شما${p.due ? ` به ${p.due}` : ""} تغییر کرد. بابت این تأخیر پوزش می‌خواهیم و برای هماهنگی با ${p.shop} تماس بگیرید.` },
+  { key: "ready", label: "آماده‌ی سفارش", text: (p) => `${p.name} عزیز، سفارش ${p.id} شما آماده است. خوشحال می‌شویم برای تحویل به مزون ${p.shop} تشریف بیاورید.` },
+  { key: "fitting", label: "زمان پرو", text: (p) => `${p.name} عزیز، سفارش ${p.id} شما برای پرو آماده شده است. لطفاً برای پرو به مزون ${p.shop} تشریف بیاورید.` },
+  { key: "delivery", label: "تحویل لباس", text: (p) => `${p.name} عزیز، سفارش شما آماده‌ی تحویل است. منتظر دیدار شما در مزون ${p.shop} هستیم.` },
+  { key: "due", label: "تغییر موعد تحویل", text: (p) => `${p.name} عزیز، موعد تحویل سفارش شما${p.due ? ` به ${p.due}` : ""} تغییر کرد. بابت این تأخیر پوزش می‌خواهیم و برای هماهنگی با مزون ${p.shop} تماس بگیرید.` },
 ];
 
 // لینک‌های پیامک: هر پیام آماده یک لینک sms: با متن از پیش نوشته‌شده؛ فرستادن را گوشی انجام می‌دهد
@@ -1506,7 +1506,7 @@ function orderSmsLinksHtml(o, name, phone) {
     const body = t.text({ name, id: o.id, shop, due });
     return `<a class="chip" href="sms:${esc(digits)}?body=${encodeURIComponent(body)}">✉ ${esc(t.label)}</a>`;
   }).join("");
-  return `<div class="contact-actions sms-templates">${chips}</div>`;
+  return `<div class="sms-templates"><p class="sms-title">پیام‌های آماده به مشتری</p><div class="sms-grid">${chips}</div></div>`;
 }
 
 function renderCustomerDetail(c) {

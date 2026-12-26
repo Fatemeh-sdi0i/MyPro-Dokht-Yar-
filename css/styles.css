@@ -726,3 +726,10 @@ tr.urg-today td:first-child,tr.urg-near td:first-child{box-shadow:inset 3px 0 0 
 .photo-viewer-close{position:absolute;top:max(12px,env(safe-area-inset-top,0px));left:12px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.92);font-size:18px;cursor:pointer}
 .od-photo-grid img{cursor:zoom-in}
 .contact-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}.contact-actions a{text-decoration:none}
+
+/* پیام‌های آماده‌ی مشتری در جزئیات سفارش */
+.sms-templates{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);display:grid;gap:9px}
+.sms-title{margin:0;font-size:11px;color:var(--muted);font-weight:600}
+.sms-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.sms-grid a{display:flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:8px 10px;border-radius:14px;background:var(--cream);border:1px solid var(--line);color:var(--ink);font:600 11px Vazirmatn;text-decoration:none;text-align:center;line-height:1.5}
+.sms-grid a:active{filter:brightness(.96)}
