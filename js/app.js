@@ -1027,6 +1027,40 @@ function historyCardHtml(o) {
       </section>`;
 }
 
+// تاریخچه‌ی وضعیت در حالت سرور؛ داده بعد از رندر کارت از سرور خوانده می‌شود
+function remoteHistoryCardHtml() {
+  return `<section class="panel od-card">
+        <h2 class="od-h">تاریخچه‌ی تغییرات</h2>
+        <div id="odHistoryBody" aria-live="polite"><p class="od-muted">در حال بارگذاری…</p></div>
+      </section>`;
+}
+
+let odHistoryToken = 0;
+async function loadRemoteOrderHistory(orderId) {
+  const token = ++odHistoryToken;
+  const body = $("#odHistoryBody");
+  if (!body) return;
+  try {
+    const res = await Api.call("GET", `/orders/${orderId}/history`);
+    if (token !== odHistoryToken) return;
+    const items = ((res && res.items) || []).slice().reverse();
+    if (items.length === 0) {
+      body.innerHTML = '<p class="od-muted">هنوز تغییری برای این سفارش ثبت نشده است.</p>';
+      return;
+    }
+    body.innerHTML = `<ol class="hist-list">${items.map((e) => {
+      const t = OrderHistory.formatAt(e.at);
+      const to = ORDER_STATUS[e.to] || e.to;
+      const text = e.from ? `وضعیت از «${ORDER_STATUS[e.from] || e.from}» به «${to}»` : `سفارش با وضعیت «${to}» ثبت شد`;
+      const by = e.by ? ` · ${e.by}` : "";
+      return `<li class="hist-row"><time>${esc(t.date)}${t.time ? " · " + esc(t.time) : ""}</time><span>${esc(text)}${esc(by)}</span></li>`;
+    }).join("")}</ol>`;
+  } catch (err) {
+    if (token !== odHistoryToken) return;
+    body.innerHTML = '<p class="od-muted" role="status">تاریخچه‌ی این سفارش الان در دسترس نیست.</p>';
+  }
+}
+
 // دکمه‌های تغییر وضعیت حالت محلی فقط اقدام‌های مجاز برای وضعیت فعلی را نشان می‌دهند
 function localStatusActionsHtml(o) {
   const flow = LOCAL_STATUS_ACTIONS[o.status] || {};
@@ -1291,7 +1325,7 @@ function renderOrderDetail() {
       ${paymentCard}
       ${receiptCard}
       ${REMOTE ? remoteAssignmentCardHtml(o, locked) : assignmentCardHtml(o, locked)}
-      ${REMOTE ? "" : historyCardHtml(o)}
+      ${REMOTE ? remoteHistoryCardHtml() : historyCardHtml(o)}
       ${orderPhotoCardHtml(REMOTE ? o.id : o.orderUid)}
     </div>
     <aside class="od-side">
@@ -1310,7 +1344,7 @@ function renderOrderDetail() {
       </section>
     </aside>`;
   // در حالت سرور o.id شماره‌ی نمایشی (۱۴۰۵-…) است؛ شناسه‌ی واقعی سفارش در o.uuid است
-  if (REMOTE) { if (orderPhotosEnabled()) loadRemoteOrderPhotos(o.uuid); }
+  if (REMOTE) { if (orderPhotosEnabled()) loadRemoteOrderPhotos(o.uuid); loadRemoteOrderHistory(o.uuid); }
   else if (orderPhotosEnabled() && OrderPhotos.isUid(o.orderUid)) loadOrderPhotos(o.orderUid);
   if (REMOTE) {
     loadRemotePayments();
