@@ -57,3 +57,14 @@ test("رسید پرداخت: شماره‌ی پرداخت، مبلغ همان پ
   assert.equal(R.paymentNumber("p12"), "12");
   assert.equal(R.paymentNumber(undefined), "—");
 });
+
+test('رسید پرداخت حالت سرور: شماره‌ی پرداخت از ورودی صریح گرفته می‌شود (شناسه‌ی UUID شماره نیست)', () => {
+  const env = { money: (n) => String(n), digits: (s) => String(s), esc: (s) => String(s), typeLabel: () => "دوخت", statusLabel: () => "در حال انجام" };
+  const html = R.paymentReceiptHtml({
+    shop: { name: "مزون" }, order: { id: "۱۴۰۵-۰۰۱", desc: "کت" }, customer: { name: "علی" },
+    payment: { id: "7f3a9c2e-1b4d-4e5f-8a6b-0c1d2e3f4a5b", number: 3, date: "۱۴۰۵/۰۸/۱۲", amount: 500 },
+    price: 1000, paid: 500, balance: 500, printedAt: "۱۴۰۵/۰۸/۱۵", currency: "تومان", env,
+  });
+  assert.match(html, /شماره پرداخت:<\/span>\s*3|شماره پرداخت:[^<]*<\/span>\s*3/);
+  assert.ok(!html.includes("7f3a9c2e"), "شناسه‌ی UUID نباید در رسید چاپ شود");
+});

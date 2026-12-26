@@ -1251,7 +1251,7 @@ function renderOrderDetail() {
   const locked = isOrderLocked(o);
   const measureCard = o.type === "sewing" ? measuresCardHtml(o) : "";
   const paymentCard = REMOTE ? remotePaymentCardHtml(o, locked) : paymentCardHtml(o, locked);
-  const receiptCard = REMOTE ? "" : receiptCardHtml();
+  const receiptCard = receiptCardHtml();
   const editCard = `<section class="panel od-card">
         <h2 class="od-h">ویرایش سفارش</h2>
         ${locked
@@ -3423,43 +3423,101 @@ function printReceipt(html) {
   }
 }
 
-function printOrderReceipt(o) {
-  if (REMOTE || !o) return;
+// جمع‌های رسید: محلی از حافظه، سرور از خود سفارش (همان عددهای کارت پرداخت)
+function receiptTotals(o) {
+  if (REMOTE) return { price: Number(o.price) || 0, paid: Number(o.paid) || 0, balance: Number(o.balance) || 0 };
+  return { price: OrderPayments.price(o), paid: OrderPayments.paidTotal(o), balance: OrderPayments.balance(o) };
+}
+
+// پرداخت‌های سرور به شکل رسید؛ شماره‌ی پرداخت ترتیب ثبت روی همین سفارش است
+async function remoteReceiptItems(o) {
+  const res = await Api.orderPayments(o.uuid);
+  return res.items.map((p, i) => ({
+    id: p.id,
+    number: i + 1,
+    date: p.paid_on ? toFaDigits(Jalali.isoToJalaliString(p.paid_on)) : "",
+    amount: Number(p.amount) || 0,
+    note: p.note || "",
+    voided: Boolean(p.voided_at),
+  }));
+}
+
+function buildOrderReceipt(o, active, voidedCount) {
   const shop = receiptShop();
   const cust = customerForOrder(o);
-  printReceipt(Receipt.orderReceiptHtml({
+  const t = receiptTotals(o);
+  return Receipt.orderReceiptHtml({
     shop,
     currency: shop.currency,
     order: { id: o.id, created: o.created, due: o.due, desc: o.desc, type: o.type, status: o.status },
     customer: { name: (cust && cust.name) || o.customer || "", phone: (cust && cust.phone) || "" },
-    payments: OrderPayments.activePayments(o).map((p) => ({ date: p.date, amount: p.amount, note: p.note })),
-    voidedCount: OrderPayments.voidedPayments(o).length,
-    price: OrderPayments.price(o),
-    paid: OrderPayments.paidTotal(o),
-    balance: OrderPayments.balance(o),
+    payments: active.map((p) => ({ date: p.date, amount: p.amount, note: p.note })),
+    voidedCount,
+    price: t.price,
+    paid: t.paid,
+    balance: t.balance,
     printedAt: todayJalaliText(),
     env: receiptEnv(),
-  }));
+  });
 }
 
-function printPaymentReceipt(o, paymentId) {
-  if (REMOTE || !o) return;
-  const p = OrderPayments.activePayments(o).find((x) => x.id === paymentId);
-  if (!p) { toast("این پرداخت برای چاپ رسید در دسترس نیست."); return; }
+function buildPaymentReceipt(o, p) {
   const shop = receiptShop();
   const cust = customerForOrder(o);
-  printReceipt(Receipt.paymentReceiptHtml({
+  const t = receiptTotals(o);
+  return Receipt.paymentReceiptHtml({
     shop,
     currency: shop.currency,
     order: { id: o.id, due: o.due, desc: o.desc, type: o.type, status: o.status },
     customer: { name: (cust && cust.name) || o.customer || "", phone: (cust && cust.phone) || "" },
-    payment: { id: p.id, date: p.date, amount: p.amount, note: p.note },
-    price: OrderPayments.price(o),
-    paid: OrderPayments.paidTotal(o),
-    balance: OrderPayments.balance(o),
+    payment: { id: p.id, number: p.number, date: p.date, amount: p.amount, note: p.note },
+    price: t.price,
+    paid: t.paid,
+    balance: t.balance,
     printedAt: todayJalaliText(),
     env: receiptEnv(),
-  }));
+  });
+}
+
+// حالت سرور: پرداخت‌ها تازه از سرور خوانده می‌شوند و بعد چاپ می‌شود
+async function printRemoteReceipt(o, build) {
+  if (o.pending) { toast(PENDING_ORDER_MSG); return; }
+  let html;
+  try {
+    html = build(await remoteReceiptItems(o));
+  } catch (err) {
+    toast("سابقه‌ی پرداخت الان در دسترس نیست؛ رسید چاپ نشد.");
+    return;
+  }
+  if (html) printReceipt(html);
+}
+
+function printOrderReceipt(o) {
+  if (!o) return;
+  if (REMOTE) {
+    printRemoteReceipt(o, (items) => {
+      const active = items.filter((p) => !p.voided);
+      return buildOrderReceipt(o, active, items.length - active.length);
+    });
+    return;
+  }
+  const active = OrderPayments.activePayments(o).map((p) => ({ id: p.id, date: p.date, amount: p.amount, note: p.note }));
+  printReceipt(buildOrderReceipt(o, active, OrderPayments.voidedPayments(o).length));
+}
+
+function printPaymentReceipt(o, paymentId) {
+  if (!o) return;
+  if (REMOTE) {
+    printRemoteReceipt(o, (items) => {
+      const p = items.find((x) => x.id === paymentId && !x.voided);
+      if (!p) { toast("این پرداخت برای چاپ رسید در دسترس نیست."); return null; }
+      return buildPaymentReceipt(o, p);
+    });
+    return;
+  }
+  const p = OrderPayments.activePayments(o).find((x) => x.id === paymentId);
+  if (!p) { toast("این پرداخت برای چاپ رسید در دسترس نیست."); return; }
+  printReceipt(buildPaymentReceipt(o, { id: p.id, date: p.date, amount: p.amount, note: p.note }));
 }
 
 // باطل کردن پرداخت: فقط با دلیل و تأیید صریح؛ رکورد نمی‌ماند مگر علامت باطل‌شده، و هیچ‌چیز حذف نمی‌شود
@@ -3631,7 +3689,8 @@ function remotePaymentRowHtml(p, locked) {
     return `<li class="voided"><div><b>${formatMoney(p.amount)} <i>تومان</i></b> <span class="pay-badge voided">باطل‌شده</span><small>${esc(when)}${note} · دلیل: ${esc(p.void_reason || "")}</small></div></li>`;
   }
   const btn = locked ? "" : `<button class="chip" type="button" data-pay-void="${esc(p.id)}">باطل کردن</button>`;
-  return `<li><div><b>${formatMoney(p.amount)} <i>تومان</i></b><small>${esc(when)}${note}</small></div>${btn}</li>`;
+  const printBtn = `<button class="chip" type="button" data-print-payment="${esc(p.id)}">چاپ رسید</button>`;
+  return `<li><div><b>${formatMoney(p.amount)} <i>تومان</i></b><small>${esc(when)}${note}</small></div><div class="pay-actions">${printBtn}${btn}</div></li>`;
 }
 
 // سابقه‌ی پرداخت از سرور؛ توکن جلوی پاسخ دیرهنگام یک سفارش قبلی را می‌گیرد
