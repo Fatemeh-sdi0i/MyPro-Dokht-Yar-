@@ -3055,7 +3055,7 @@ function setOrderFormMode(order) {
   $("#orderSubmitBtn").textContent = editing ? "ذخیره تغییرات" : "ثبت سفارش";
   $("#orderStatusField").hidden = editing;
   $("#orderPhotoField").hidden = editing || !orderPhotosEnabled();
-  $("#orderDepositField").hidden = editing || REMOTE; // بیعانه فقط هنگام ثبت جدید؛ بعدش از «ثبت پرداخت» ثبت می‌شود
+  $("#orderDepositField").hidden = editing; // بیعانه فقط هنگام ثبت جدید؛ بعدش از «ثبت پرداخت» ثبت می‌شود
 }
 
 // پر کردن فرم با داده‌ی سفارش موجود؛ همان فرم ثبت استفاده می‌شود
@@ -3126,7 +3126,7 @@ async function saveOrderForm(e) {
     if (!dueIso) errors.due = "تاریخ تحویل باید معتبر و به شکل ۱۴۰۵/۰۹/۲۰ باشد.";
   }
   let deposit = 0;
-  if (!REMOTE && !orderFormEditUid) {
+  if (!orderFormEditUid) {
     const dep = OrderPayments.parseDeposit(d.get("deposit"));
     if (dep.error) errors.deposit = dep.error;
     else {
@@ -3167,6 +3167,9 @@ async function saveOrderForm(e) {
         id: orderId, customer_id: customerId, type, description, price, due_on: dueIso, status,
         ...(type === "sewing" ? remoteMeasureBody(measureData.saved) : {}),
       }, { title: `سفارش: ${customerName}`, detail: description || type })) || queued;
+      if (deposit > 0) {
+        queued = (await w("POST", `/orders/${orderId}/payments`, { amount: deposit, note: "بیعانه" }, { title: `بیعانه: ${customerName}`, detail: String(deposit) })) || queued;
+      }
       for (const data of photos) {
         queued = (await w("POST", `/orders/${orderId}/photos`, { data }, { title: `عکس: ${customerName}`, detail: "" })) || queued;
       }
