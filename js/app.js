@@ -1374,7 +1374,7 @@ function renderOrderDetail() {
       <section class="panel od-card">
         <h2 class="od-h">مشتری</h2>
         <div class="od-customer"><span class="od-avatar">${esc(String(name).charAt(0) || "؟")}</span><div><b>${esc(name)}</b>${phone ? `<small>☎ ${esc(phone)}</small>` : ""}</div></div>
-        ${(() => { const href = orderReadySmsHref(o, name, cust && cust.phone); return href ? `<div class="contact-actions"><a class="chip" href="${esc(href)}">✉ پیامک آماده‌ی سفارش</a></div>` : ""; })()}
+        ${orderSmsLinksHtml(o, name, cust && cust.phone)}
       </section>
       ${editCard}
       <section class="panel od-card">
@@ -1488,13 +1488,25 @@ function contactActionsHtml(phone) {
     </div>`;
 }
 
-// پیامک آماده‌ی سفارش: متن از نام مشتری، شماره‌ی سفارش و نام مزون ساخته می‌شود؛ فرستادن را گوشی انجام می‌دهد
-function orderReadySmsHref(o, name, phone) {
+// پیام‌های آماده‌ی مزون برای مشتری؛ متن از نام مشتری، شماره‌ی سفارش و نام مزون ساخته می‌شود
+const SMS_TEMPLATES = [
+  { key: "ready", label: "آماده‌ی سفارش", text: (p) => `سلام ${p.name} عزیز، سفارش ${p.id} شما در ${p.shop} آماده است.` },
+  { key: "fitting", label: "زمان پرو", text: (p) => `سلام ${p.name} عزیز، سفارش ${p.id} شما در ${p.shop} آماده‌ی پرو است. لطفاً برای پرو به مزون مراجعه کنید.` },
+  { key: "delivery", label: "تحویل لباس", text: (p) => `سلام ${p.name} عزیز، لباس سفارش ${p.id} شما در ${p.shop} آماده‌ی تحویل است. منتظر دیدارتان هستیم.` },
+  { key: "due", label: "تغییر موعد تحویل", text: (p) => `سلام ${p.name} عزیز، موعد تحویل سفارش ${p.id} شما در ${p.shop} تغییر کرد${p.due ? ` و به ${p.due} منتقل شد` : ""}. برای هماهنگی با ما تماس بگیرید.` },
+];
+
+// لینک‌های پیامک: هر پیام آماده یک لینک sms: با متن از پیش نوشته‌شده؛ فرستادن را گوشی انجام می‌دهد
+function orderSmsLinksHtml(o, name, phone) {
   const digits = toEnDigits(String(phone || "")).replace(/[^\d+]/g, "");
   if (digits.replace(/\D/g, "").length < 7) return "";
   const shop = (state.settings && state.settings.shopName) || "مزون";
-  const text = `سلام ${name} عزیز، سفارش ${o.id} شما در ${shop} آماده است.`;
-  return `sms:${digits}?body=${encodeURIComponent(text)}`;
+  const due = o.due && o.due !== "تعیین نشده" ? o.due : "";
+  const chips = SMS_TEMPLATES.map((t) => {
+    const body = t.text({ name, id: o.id, shop, due });
+    return `<a class="chip" href="sms:${esc(digits)}?body=${encodeURIComponent(body)}">✉ ${esc(t.label)}</a>`;
+  }).join("");
+  return `<div class="contact-actions sms-templates">${chips}</div>`;
 }
 
 function renderCustomerDetail(c) {
