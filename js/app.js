@@ -1504,7 +1504,7 @@ function orderSmsLinksHtml(o, name, phone) {
   const due = o.due && o.due !== "تعیین نشده" ? o.due : "";
   const chips = SMS_TEMPLATES.map((t) => {
     const body = t.text({ name, id: o.id, shop, due });
-    return `<a class="chip" href="sms:${esc(digits)}?body=${encodeURIComponent(body)}">✉ ${esc(t.label)}</a>`;
+    return `<a class="sms-card" href="sms:${esc(digits)}?body=${encodeURIComponent(body)}"><span class="sms-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span><span class="sms-label">${esc(t.label)}</span></a>`;
   }).join("");
   return `<div class="sms-templates"><p class="sms-title">پیام‌های آماده به مشتری</p><div class="sms-grid">${chips}</div></div>`;
 }
