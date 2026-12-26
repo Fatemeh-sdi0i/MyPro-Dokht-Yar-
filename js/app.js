@@ -2252,25 +2252,16 @@ function financeSectionHtml() {
       ${rptKpi("navy", "مانده‌ی بدهی مشتری‌ها", formatMoney(r.owedNow), `${toFaDigits(r.owingCustomers)} سفارش بدهکار · تا امروز`)}
     </div>`;
 
-  const marginNote = r.unsetWages
-    ? `تخمینی و قطعی نیست: ${toFaDigits(r.unsetWages)} تخصیص دستمزد ندارد؛ این سود از سود واقعی بیشتر نشان داده می‌شود`
-    : "مبلغ سفارش‌ها منهای دستمزد توافق‌شده؛ تخمینی است و هزینه‌های دستی را لحاظ نمی‌کند";
-
   const statement = `
     <section class="panel rpt-card">
-      <h2>صورت سود و جریان نقدی</h2>
-      <p class="rpt-sub">سود تخمینی بر اساس توافق است؛ جریان نقدی فقط شامل آنچه واقعاً ثبت شده است.</p>
-      <div class="rpt-block"><h3>سود بر اساس توافق</h3>
-        ${rptLine("مبلغ سفارش‌های ثبت‌شده در بازه", r.orderTotal, "جمع قیمت سفارش‌های زنده که در بازه ثبت شده‌اند")}
-        ${rptLine("منهای دستمزد توافق‌شده همان سفارش‌ها", -r.agreedWages, "دستمزد خالی صفر حساب می‌شود")}
-        ${rptLine("سود تخمینی", r.agreedMargin, marginNote, "total")}
-      </div>
-      <div class="rpt-block"><h3>جریان نقدی ثبت‌شده</h3>
+      <h2>جریان نقدی</h2>
+      <p class="rpt-sub">فقط پرداخت‌ها و تراکنش‌هایی که واقعاً ثبت شده‌اند.</p>
+      <div class="rpt-block">
         ${rptLine("پرداخت واقعی مشتری‌ها", r.paymentsIn, "پرداخت‌های باطل‌شده حساب نمی‌شوند")}
         ${rptLine("درآمد دستی ثبت‌شده", r.manualIncome, "تراکنش‌های نوع درآمد")}
         ${rptLine("منهای پرداخت واقعی دستمزد", -r.wagesPaid, "پرداخت‌های دستمزد همکاران")}
         ${rptLine("منهای هزینه‌ی دستی ثبت‌شده", -r.manualExpense, "تراکنش‌های نوع هزینه")}
-        ${rptLine("خالص جریان نقدی", r.netCash, "فقط آنچه ثبت شده؛ هزینه‌ی ثبت‌نشده لحاظ نمی‌شود", "total")}
+        ${rptLine("خالص جریان نقدی", r.netCash, "هزینه‌ی ثبت‌نشده لحاظ نمی‌شود", "total")}
       </div>
       ${buildNotes(r)}
     </section>`;
@@ -2333,7 +2324,6 @@ function buildNotes(r) {
   if (r.undatedPayments) notes.push(`${toFaDigits(r.undatedPayments)} پرداخت تاریخ معتبر ندارد و در هیچ بازه‌ای نیست.`);
   if (r.undatedWagePayments) notes.push(`${toFaDigits(r.undatedWagePayments)} پرداخت دستمزد تاریخ معتبر ندارد و در هیچ بازه‌ای نیست.`);
   if (r.undatedTransactions) notes.push(`${toFaDigits(r.undatedTransactions)} تراکنش دستی تاریخ معتبر ندارد و در هیچ بازه‌ای نیست.`);
-  if (r.unsetWages) notes.push(`${toFaDigits(r.unsetWages)} تخصیص در بازه دستمزد توافق‌شده ندارد. سود تخمینی قطعی نیست و ممکن است بیشتر از سود واقعی نشان داده شود.`);
   const items = notes.map((n) => `<li>${esc(n)}</li>`).join("");
   return `${notes.length ? `<ul class="rpt-notes">${items}</ul>` : ""}<p class="rpt-sub">سوابق حذف‌شده در محاسبه نمی‌آیند.</p>`;
 }

@@ -124,11 +124,9 @@ test("ثبت سفارش، پرداخت و تخصیص دستمزد، گزارش �
   assert.equal(r.agreedWages - before.agreedWages, 300000);
   let text = await reportText(page);
   assert.ok(hasMoney(text, r.paymentsIn), "پرداخت مشتری در گزارش دیده می‌شود");
-  assert.ok(hasMoney(text, r.agreedMargin), "سود تخمینی دیده می‌شود");
-  assert.match(text, /سود تخمینی بر اساس توافق/);
-  // این تخصیص دستمزد دارد، پس هشدار «قطعی نیست» نباید باشد
-  assert.equal(r.unsetWages, 0);
-  assert.doesNotMatch(text, /تخمینی و قطعی نیست/);
+  // بخش سود تخمینی حذف شده؛ فقط جریان نقدی نمایش داده می‌شود
+  assert.doesNotMatch(text, /سود تخمینی/);
+  assert.match(text, /جریان نقدی/);
 
   // ابطال پرداخت: پرداخت باطل‌شده از پرداخت واقعی کم می‌شود
   await openOrder(page, "گزارش-مشتری");
