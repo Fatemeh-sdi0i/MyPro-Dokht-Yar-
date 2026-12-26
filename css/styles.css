@@ -41,6 +41,8 @@
 .login-gate .primary-btn{background:linear-gradient(120deg,#5E1924,#7d2c38);box-shadow:0 6px 14px rgba(94,25,36,.25)}
 .login-gate[hidden]{display:none}
 .login-card[hidden]{display:none}
+.od-photo-add{display:inline-flex;align-items:center;margin-inline-start:auto;cursor:pointer;padding:6px 14px;border-radius:999px;background:#5e1924;color:#fff;font-size:13px;position:relative}
+.od-photo-add input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 /* دسکتاپ: نوار جستجو و دکمه‌های بالای صفحه فقط در خانه دیده می‌شوند */
 @media (min-width:761px){
   .main:has(> .page.active:not(#dashboard)) .topbar > .global-search,

@@ -1118,7 +1118,7 @@ function orderPhotoCardHtml(uid) {
   const legacy = !REMOTE && !OrderPhotos.isUid(uid);
   return `
       <section class="panel od-card od-photos" aria-labelledby="odPhotosTitle">
-        <div class="od-photos-head"><h2 class="od-h" id="odPhotosTitle">تصاویر سفارش</h2><span class="photo-count" id="odPhotoCount"></span></div>
+        <div class="od-photos-head"><h2 class="od-h" id="odPhotosTitle">تصاویر سفارش</h2><span class="photo-count" id="odPhotoCount"></span>${REMOTE ? '<label class="od-photo-add"><input type="file" accept="image/*" multiple id="odPhotoAdd"><span>+ افزودن عکس</span></label>' : ""}</div>
         <div class="od-photo-body" id="odPhotoBody" aria-live="polite">${legacy
           ? '<p class="od-note">این سفارش قدیمی است و عکسی به آن وصل نشده است.</p>'
           : '<p class="od-note">در حال بارگذاری عکس‌ها…</p>'}</div>
@@ -1209,14 +1209,54 @@ async function loadRemoteOrderPhotos(orderId) {
       body.innerHTML = '<p class="od-note">برای این سفارش عکسی ثبت نشده است.</p>';
       return;
     }
+    odRemotePhotoCount = items.length;
     count.textContent = `${toFaDigits(String(items.length))} عکس`;
     body.innerHTML = `<ul class="photo-grid od-photo-grid">${items.map((p, i) =>
-      `<li class="photo-item"><img loading="lazy" src="${esc(remotePhotoUrl(orderId, p.id))}" alt="عکس ${toFaDigits(String(i + 1))} از این سفارش"></li>`).join("")}</ul>`;
+      `<li class="photo-item"><img loading="lazy" src="${esc(remotePhotoUrl(orderId, p.id))}" alt="عکس ${toFaDigits(String(i + 1))} از این سفارش"><button type="button" class="photo-remove" data-od-photo-del="${esc(p.id)}" aria-label="حذف عکس ${toFaDigits(String(i + 1))}">✕</button></li>`).join("")}</ul>`;
   } catch (err) {
     if (token !== odPhotoToken) return;
     count.textContent = "";
     body.innerHTML = '<p class="od-note" role="status">عکس‌های این سفارش در حال حاضر قابل نمایش نیستند. اطلاعات سفارش تغییری نکرده است.</p>';
   }
+}
+
+let odRemotePhotoCount = 0;
+
+// افزودن عکس به سفارشی که از قبل ثبت شده؛ هر عکس جداگانه فرستاده می‌شود و سقف ۵ عکس رعایت می‌شود
+async function addRemoteOrderPhotos(files) {
+  const o = findOrderByKey(state.detailKey);
+  if (!o || !o.uuid || files.length === 0) return;
+  const room = Math.max(0, ORDER_PHOTO_MAX - odRemotePhotoCount);
+  if (room === 0) { toast("برای این سفارش دیگر جای عکس نیست."); return; }
+  const accepted = files.slice(0, room);
+  if (files.length > room) toast(`فقط ${toFaDigits(String(room))} عکس دیگر جا دارد.`);
+  let added = 0;
+  for (const file of accepted) {
+    try {
+      const out = await ImagePrep.prepareImage(file);
+      await Api.call("POST", `/orders/${o.uuid}/photos`, { data: bytesToBase64(out.bytes) });
+      added += 1;
+    } catch (err) {
+      toast("افزودن یکی از عکس‌ها انجام نشد. دوباره تلاش کنید.");
+      break;
+    }
+  }
+  if (added > 0) toast(`${toFaDigits(String(added))} عکس اضافه شد.`);
+  loadRemoteOrderPhotos(o.uuid);
+}
+
+async function deleteRemoteOrderPhoto(photoId) {
+  const o = findOrderByKey(state.detailKey);
+  if (!o || !o.uuid) return;
+  if (!window.confirm("این عکس از سفارش حذف شود؟")) return;
+  try {
+    await Api.call("DELETE", `/orders/${o.uuid}/photos/${photoId}`);
+    toast("عکس حذف شد.");
+  } catch (err) {
+    toast("حذف عکس انجام نشد. دوباره تلاش کنید.");
+    return;
+  }
+  loadRemoteOrderPhotos(o.uuid);
 }
 
 // بایت‌های JPEG برای ارسال به API به base64 تبدیل می‌شوند
@@ -4772,6 +4812,15 @@ function bindEvents() {
   $("#orderDetailBody").addEventListener("click", (e) => {
     const img = e.target.closest(".od-photo-grid img");
     if (img) openPhotoViewer(img.src, img.alt);
+    const del = e.target.closest("[data-od-photo-del]");
+    if (del) deleteRemoteOrderPhoto(del.dataset.odPhotoDel);
+  });
+  $("#orderDetailBody").addEventListener("change", (e) => {
+    if (e.target.id === "odPhotoAdd") {
+      const files = [...e.target.files];
+      e.target.value = "";
+      addRemoteOrderPhotos(files);
+    }
   });
 
   $("#ordersBody").addEventListener("click", (e) => {
