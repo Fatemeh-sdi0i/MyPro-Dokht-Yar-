@@ -1374,6 +1374,7 @@ function renderOrderDetail() {
       <section class="panel od-card">
         <h2 class="od-h">مشتری</h2>
         <div class="od-customer"><span class="od-avatar">${esc(String(name).charAt(0) || "؟")}</span><div><b>${esc(name)}</b>${phone ? `<small>☎ ${esc(phone)}</small>` : ""}</div></div>
+        ${(() => { const href = orderReadySmsHref(o, name, cust && cust.phone); return href ? `<div class="contact-actions"><a class="chip" href="${esc(href)}">✉ پیامک آماده‌ی سفارش</a></div>` : ""; })()}
       </section>
       ${editCard}
       <section class="panel od-card">
@@ -1485,6 +1486,15 @@ function contactActionsHtml(phone) {
       <a class="chip" href="tel:${esc(digits)}">📞 تماس</a>
       <a class="chip" href="sms:${esc(digits)}">✉ پیامک</a>
     </div>`;
+}
+
+// پیامک آماده‌ی سفارش: متن از نام مشتری، شماره‌ی سفارش و نام مزون ساخته می‌شود؛ فرستادن را گوشی انجام می‌دهد
+function orderReadySmsHref(o, name, phone) {
+  const digits = toEnDigits(String(phone || "")).replace(/[^\d+]/g, "");
+  if (digits.replace(/\D/g, "").length < 7) return "";
+  const shop = (state.settings && state.settings.shopName) || "مزون";
+  const text = `سلام ${name} عزیز، سفارش ${o.id} شما در ${shop} آماده است.`;
+  return `sms:${digits}?body=${encodeURIComponent(text)}`;
 }
 
 function renderCustomerDetail(c) {
