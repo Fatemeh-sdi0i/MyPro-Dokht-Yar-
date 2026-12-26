@@ -2888,8 +2888,7 @@ function toggleOrderMeasurePanel() {
 function syncOrderMeasureSection(type) {
   const stored = orderByUid(orderFormEditUid);
   const keepsStored = type !== "sewing" && OrderMeasures.hasData(stored);
-  // در حالت سرور اندازه فقط در ویرایش سفارش ثبت می‌شود (فرم ثبت جدید آن را نمی‌فرستد)
-  $("#orderMeasureField").hidden = (REMOTE && !orderFormEditUid) || !(type === "sewing" || keepsStored);
+  $("#orderMeasureField").hidden = !(type === "sewing" || keepsStored);
   $("#orderMeasureInputs").hidden = type !== "sewing";
   $("#orderMeasureOpen").hidden = REMOTE || type !== "sewing";
   renderOrderMeasurePanel();
