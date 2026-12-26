@@ -734,5 +734,5 @@ tr.urg-today td:first-child,tr.urg-near td:first-child{box-shadow:inset 3px 0 0 
 .sms-card{display:flex;align-items:center;gap:9px;min-height:52px;padding:9px 10px;border-radius:16px;background:var(--cream2);border:1px solid var(--line);color:var(--ink);text-decoration:none;box-shadow:0 2px 6px #1b294414;transition:transform .12s ease,box-shadow .12s ease}
 .sms-card:hover{box-shadow:0 5px 12px #1b294422}
 .sms-card:active{transform:scale(.98)}
-.sms-ico{flex:0 0 auto;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--navy);color:var(--gold)}
+.sms-ico{flex:0 0 auto;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#9a3f2a;color:#fff}
 .sms-label{font:600 11px/1.5 Vazirmatn;min-width:0}
