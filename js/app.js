@@ -1325,7 +1325,7 @@ function renderOrderDetail() {
   $("#odTitle").textContent = `سفارش ${o.id}`;
   const typeLabel = esc(ORDER_TYPE[o.type] ?? "—");
   const locked = isOrderLocked(o);
-  const measureCard = o.type === "sewing" ? measuresCardHtml(o) : "";
+  const measureCard = REMOTE || o.type === "sewing" ? measuresCardHtml(o) : "";
   const paymentCard = REMOTE ? remotePaymentCardHtml(o, locked) : paymentCardHtml(o, locked);
   const receiptCard = receiptCardHtml();
   const editCard = `<section class="panel od-card">
@@ -3077,7 +3077,18 @@ function syncRemoteCustomerPhone() {
 }
 
 function syncCustomerPick() {
-  if (REMOTE) return syncRemoteCustomerPhone();
+  if (REMOTE) {
+    syncRemoteCustomerPhone();
+    // در حالت سرور: اگر نام یک مشتری موجود باشد، اندازه‌های پروفایلش در فرم سفارش جدید پر می‌شود
+    const typedName = $("#orderForm").elements.customer.value;
+    const found = orderFormEditUid ? null : state.customers.find((c) => !c.deletedAt && c.name === typedName);
+    if (found && pickedCustomerId !== found.uuid) {
+      pickedCustomerId = found.uuid;
+      applyProfileToOrderForm(found);
+    }
+    if (!found) pickedCustomerId = null;
+    return;
+  }
   const form = $("#orderForm");
   const info = $("#orderCustomerInfo");
   const typed = form.elements.customer.value;
@@ -3113,7 +3124,7 @@ function syncCustomerPick() {
 function applyProfileToOrderForm(c) {
   if (orderFormEditUid || !OrderMeasures.hasData(c)) return false;
   const f = $("#orderForm");
-  if (f.elements.type.value !== "sewing") return false;
+  if (!REMOTE && f.elements.type.value !== "sewing") return false;
   const container = $("#orderMeasureInputs");
   if (!isEmptyMeasureRaw(readMeasureEditorRaw(container))) return false;
   renderMeasureEditor(container, measureRawFrom(c, { copyIds: true }));
