@@ -40,6 +40,7 @@
 .login-gate>.login-card{margin:auto}
 .login-gate .primary-btn{background:linear-gradient(120deg,#5E1924,#7d2c38);box-shadow:0 6px 14px rgba(94,25,36,.25)}
 .login-gate[hidden]{display:none}
+.login-card[hidden]{display:none}
 #syncPanel[hidden],#rejectedBox[hidden]{display:none}
 .rejected-list{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:8px}
 .rejected-list li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
