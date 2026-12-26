@@ -309,6 +309,43 @@ module.exports = async function businessRoutes(app, { db }) {
     };
   });
 
+  // داده‌ی خام گزارش مالی (فقط مدیر): همان شکل ورودی js/finance-report.js. حذف‌شده‌ها و پرداخت‌های باطل‌شده هم می‌آیند
+  // تا منطق گزارش دمو دقیقاً همان باشد؛ فیلترهای بازه‌ی زمانی در خود گزارش اعمال می‌شوند.
+  app.get('/reports/finance-data', { preHandler: requireAdmin }, async (req) => {
+    const shopId = req.user.shop_id;
+    const [orders, payments, assignments, staff, wagePays, txs] = await Promise.all([
+      db.query(`SELECT o.id, o.customer_id, c.name AS customer, o.status, o.price, o.created_on, o.deleted_at
+                  FROM orders o JOIN customers c ON c.id = o.customer_id WHERE o.shop_id = $1 ORDER BY o.order_no`, [shopId]),
+      db.query(`SELECT p.order_id, p.amount, p.paid_on, p.voided_at FROM order_payments p
+                 WHERE p.shop_id = $1 ORDER BY p.created_at, p.id`, [shopId]),
+      db.query(`SELECT a.order_id, a.staff_id, a.agreed_wage FROM order_assignments a
+                 WHERE a.shop_id = $1 AND a.removed_at IS NULL ORDER BY a.created_at, a.id`, [shopId]),
+      db.query('SELECT id, name, deleted_at FROM staff WHERE shop_id = $1 ORDER BY name, id', [shopId]),
+      db.query(`SELECT w.staff_id, w.amount, w.paid_on FROM staff_wage_payments w
+                 WHERE w.shop_id = $1 ORDER BY w.created_at, w.id`, [shopId]),
+      db.query('SELECT id, kind, amount, occurred_on, deleted_at FROM transactions WHERE shop_id = $1 ORDER BY occurred_on, id', [shopId]),
+    ]);
+    const group = (rows, key) => rows.reduce((m, r) => { (m[r[key]] ||= []).push(r); return m; }, {});
+    const payBy = group(payments.rows, 'order_id');
+    const asgBy = group(assignments.rows, 'order_id');
+    const wageBy = group(wagePays.rows, 'staff_id');
+    return {
+      orders: orders.rows.map((o) => ({
+        id: o.id, orderUid: o.id, customerId: o.customer_id, customer: o.customer, status: o.status,
+        price: Number(o.price), created: o.created_on, deletedAt: o.deleted_at || null,
+        payments: (payBy[o.id] || []).map((p) => ({ amount: Number(p.amount), date: p.paid_on, voidedAt: p.voided_at || null })),
+        assignments: (asgBy[o.id] || []).map((a) => ({ staffId: a.staff_id, wage: a.agreed_wage === null ? null : Number(a.agreed_wage) })),
+      })),
+      staff: staff.rows.map((s) => ({
+        id: s.id, name: s.name, deletedAt: s.deleted_at || null,
+        wagePayments: (wageBy[s.id] || []).map((p) => ({ amount: Number(p.amount), date: p.paid_on })),
+      })),
+      transactions: txs.rows.map((t) => ({
+        id: t.id, kind: t.kind, amount: Number(t.amount), occurred_on: t.occurred_on, deletedAt: t.deleted_at || null,
+      })),
+    };
+  });
+
   // ---------- تنظیمات مزون ----------
   const settingsOut = (s) => ({
     shop_name: s.name, owner_name: s.owner_name, phone: s.phone, address: s.address, currency: s.currency,
