@@ -192,6 +192,8 @@ function applyRaw(d) {
     last: lastByCustomer[c.id] || "—",
     state: TIER_LABEL[c.tier] || "معمولی",
     note: c.note || "",
+    measures: c.measures || {},
+    customMeasures: Array.isArray(c.custom_measures) ? c.custom_measures : [],
   }));
   state.staff = d.staff.map((s) => ({
     id: s.id, version: s.version, name: s.name, role: s.role_title, phone: toFaDigits(s.phone || ""), active: s.active,
@@ -1421,7 +1423,7 @@ function renderCustomerDetail(c) {
     </div>`;
   const note = `<div class="detail-note">♥ ${esc(c.note) || "یادداشتی برای این مشتری ثبت نشده است."}</div>`;
   if (REMOTE) {
-    $("#customerDetail").innerHTML = `${head}
+    $("#customerDetail").innerHTML = `${head}${customerProfileHtml(c)}
     <div class="detail-metrics">
       <div>تعداد سفارش‌ها<b>${toFaDigits(c.count)}</b></div>
       <div>آخرین سفارش<b>${esc(c.last)}</b></div>
@@ -1443,7 +1445,8 @@ function customerProfileHtml(c) {
     + `<span class="measure-card-sub">${count ? `${toFaDigits(String(count))} اندازه ثبت شده` : "اندازه‌ای ثبت نشده"}</span>`
     + (rows.length ? `<span class="measure-card-names">${esc(names)}</span>` : "");
   if (c.deletedAt) return `<div class="measure-card static">${inner}</div>`;
-  return `<button class="measure-card" type="button" data-edit-measures="${esc(c.id)}" aria-haspopup="dialog">${inner}<span class="measure-card-chev" aria-hidden="true">‹</span></button>`;
+  const key = REMOTE ? c.uuid : c.id;
+  return `<button class="measure-card" type="button" data-edit-measures="${esc(key)}" aria-haspopup="dialog">${inner}<span class="measure-card-chev" aria-hidden="true">‹</span></button>`;
 }
 
 // وضعیت مالی مشتری از روی سفارش‌های زنده‌اش محاسبه می‌شود
@@ -4377,9 +4380,8 @@ function clearMeasuresFormErrors() {
 }
 
 function openCustomerMeasures(id) {
-  if (REMOTE) return;
-  if (migrationBlocked()) return refuseMigration();
-  const c = state.customers.find((x) => x.id === id);
+  if (!REMOTE && migrationBlocked()) return refuseMigration();
+  const c = state.customers.find((x) => (REMOTE ? x.uuid : x.id) === id);
   if (!c || c.deletedAt) { toast("این مشتری قابل ویرایش نیست."); return; }
   measuresCustomerId = id;
   $("#customerMeasuresForm").reset();
@@ -4391,9 +4393,8 @@ function openCustomerMeasures(id) {
 
 async function submitCustomerMeasures(e) {
   e.preventDefault();
-  if (REMOTE) return;
-  if (migrationBlocked()) return refuseMigration();
-  const c = state.customers.find((x) => x.id === measuresCustomerId);
+  if (!REMOTE && migrationBlocked()) return refuseMigration();
+  const c = state.customers.find((x) => (REMOTE ? x.uuid : x.id) === measuresCustomerId);
   if (!c || c.deletedAt) { toast("این مشتری قابل ویرایش نیست."); closeModal(); return; }
   clearMeasuresFormErrors();
   const v = validateMeasureRaw(readMeasureEditorRaw($("#customerMeasureEditor")));
@@ -4401,6 +4402,19 @@ async function submitCustomerMeasures(e) {
   if (errorNames.length) {
     errorNames.forEach((name) => setMeasuresFormError(name, v.errors[name]));
     e.target.elements[errorNames[0]].focus();
+    return;
+  }
+  if (REMOTE) {
+    // فرم فقط در صورت موفقیت بسته می‌شود تا ورودی کاربر از دست نرود
+    let saved = false;
+    await runDirect(async () => {
+      await Api.call("PATCH", `/customers/${c.uuid}`, { ...remoteMeasureBody(v.saved), version: c.version });
+      saved = true;
+    }, "اندازه‌های مشتری ذخیره شد. اندازه‌های سفارش‌های قبلی تغییر نمی‌کنند.");
+    if (!saved) return;
+    closeModal();
+    const fresh = state.customers.find((x) => x.uuid === c.uuid);
+    if (fresh) renderCustomerDetail(fresh);
     return;
   }
   const r = CustomerLink.setCustomerMeasures(state, c.id, v.saved);

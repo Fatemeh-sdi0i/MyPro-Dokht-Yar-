@@ -150,6 +150,9 @@ function validateBackup(body) {
     const row = {
       id, name, phone, note: text(c, where, r.note ?? '', { max: 2000, field: 'یادداشت' }),
       tier: oneOf(c, where, r.tier, TIERS, 'سطح', 'regular'), deleted_at: deletedAt,
+      // پشتیبان‌های قدیمی بدون اندازه: همه‌ی اندازه‌ها خالی و فهرست سفارشی خالی
+      measures: Object.fromEntries(M.STANDARD.map((st) => [st.key, measure(c, where, r[st.col], st.label)])),
+      custom_measures: measureBlock(c, where, () => M.parseCustom(r.custom_measures ?? [])),
     };
     if (id) customerIds.add(id);
     return row;
