@@ -285,6 +285,25 @@ module.exports = async function ordersRoutes(app, { db }) {
     return { items: rows.map(paymentOut) };
   });
 
+  // تاریخچه‌ی تغییر وضعیت سفارش (فقط خواندنی)؛ سفارش باید متعلق به همین مزون باشد
+  app.get('/orders/:id/history', { schema: { params: idParam } }, async (req) => {
+    const shopId = req.user.shop_id;
+    await loadOrder(db, shopId, req.params.id);
+    const { rows } = await db.query(
+      `SELECT l.from_status, l.to_status, l.changed_at, u.full_name AS changed_by_name
+         FROM order_status_log l
+         LEFT JOIN users u ON u.id = l.changed_by
+        WHERE l.order_id = $1
+        ORDER BY l.changed_at`,
+      [req.params.id]
+    );
+    return {
+      items: rows.map((r) => ({
+        from: r.from_status, to: r.to_status, at: r.changed_at, by: r.changed_by_name || null,
+      })),
+    };
+  });
+
   // ثبت پرداخت: مبلغ نباید از مانده بیشتر باشد؛ بررسی و درج زیر قفل سفارش انجام می‌شود تا دو پرداخت هم‌زمان از مانده رد نشوند
   app.post('/orders/:id/payments', {
     schema: {
