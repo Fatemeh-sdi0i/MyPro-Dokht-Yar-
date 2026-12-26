@@ -2224,14 +2224,10 @@ function financeSectionHtml() {
     </form>
     <p class="field-err" id="frError">${range.error ? esc(range.error) : ""}</p>`;
 
-  const head = `
-    <div class="rpt-head">
-      <div><p class="eyebrow">گزارش مالی و عملکرد خیاطی</p><h2>${esc(range.error ? "بازه‌ی نامعتبر" : range.label)}</h2></div>
-      <p class="rpt-hint">همه‌ی بخش‌های مالی این صفحه با همین بازه هماهنگ‌اند. مانده‌ی بدهی و دستمزد همیشه تا امروز حساب می‌شوند.</p>
-    </div>`;
+
 
   if (range.error) {
-    return `<div class="rpt fin-report">${head}<section class="panel rpt-period">${controls}</section></div>`;
+    return `<div class="rpt fin-report"><section class="panel rpt-period">${controls}</section></div>`;
   }
 
   const r = FinanceReport.build(fd, range);
@@ -2319,7 +2315,6 @@ function financeSectionHtml() {
 
   return `
     <div class="rpt fin-report">
-      ${head}
       <section class="panel rpt-period">${controls}</section>
       ${kpis}
       <div class="rpt-grid">${statement}${balances}</div>
