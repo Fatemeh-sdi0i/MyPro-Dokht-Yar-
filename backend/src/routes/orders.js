@@ -151,9 +151,6 @@ module.exports = async function ordersRoutes(app, { db }) {
     const created = req.body.created_on === undefined ? null : isoDate(req.body.created_on);
     if (created === undefined) throw new HttpError(400, 'invalid_date', 'تاریخ ایجاد باید به شکل YYYY-MM-DD باشد');
     const changes = M.measureChanges(req.body);
-    if (changes.hasValue && req.body.type !== 'sewing') {
-      throw new HttpError(400, 'measures_sewing_only', 'اندازه‌ها فقط برای سفارش دوخت ثبت می‌شوند');
-    }
     const shopId = req.user.shop_id;
     if (req.body.id && await existingOwned(db, 'orders', req.body.id, shopId)) {
       // تکرار ارسال همان عملیات آفلاین: همان سفارش برمی‌گردد و شماره‌ی تازه مصرف نمی‌شود
@@ -257,10 +254,6 @@ module.exports = async function ordersRoutes(app, { db }) {
       if (req.body.measures !== undefined || req.body.custom_measures !== undefined) {
         const changes = M.measureChanges(req.body);
         // اندازه‌ی واقعی فقط برای دوخت؛ اگر نوع همین درخواست عوض شود، نوع تازه معتبر است
-        const finalType = req.body.type !== undefined ? req.body.type : current.type;
-        if (changes.hasValue && finalType !== 'sewing') {
-          throw new HttpError(400, 'measures_sewing_only', 'اندازه‌ها فقط برای سفارش دوخت ثبت می‌شوند');
-        }
         for (const [col, val] of M.measurePairs(changes)) add(col, val);
       }
       if (sets.length) {

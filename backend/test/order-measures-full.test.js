@@ -93,22 +93,20 @@ test('custom measures: a standard name, a duplicate name, or a bad unit is refus
   assert.equal(unit.statusCode, 400);
 });
 
-test('repair orders cannot receive custom measures, but clearing them is allowed', async () => {
+test('repair orders can carry custom measures on the server', async () => {
   const id = (await call('POST', '/api/v1/orders', { customer_id: await customerId(), type: 'repair', description: 'تعمیر', price: 0 })).json().id;
-  const refused = await call('PATCH', `/api/v1/orders/${id}`, { custom_measures: [{ name: 'الف', value: 4, unit: 'cm' }] });
-  assert.equal(refused.json().error, 'measures_sewing_only');
-  const cleared = await call('PATCH', `/api/v1/orders/${id}`, { measures: { bust: null }, custom_measures: [] });
-  assert.equal(cleared.statusCode, 200);
+  const set = await call('PATCH', `/api/v1/orders/${id}`, { custom_measures: [{ name: 'الف', value: 4, unit: 'cm' }] });
+  assert.equal(set.statusCode, 200);
+  assert.equal(set.json().custom_measures[0].name, 'الف');
 });
 
-test('create: a repair order with custom measures is refused before the order is written', async () => {
+test('create: a repair order with custom measures is saved with them', async () => {
   const cid = await customerId();
   const res = await call('POST', '/api/v1/orders', {
     customer_id: cid, type: 'repair', description: 'تعمیر', price: 0, custom_measures: [{ name: 'الف', value: 4, unit: 'cm' }],
   });
-  assert.equal(res.json().error, 'measures_sewing_only');
-  const { rows } = await db.query('SELECT COUNT(*)::int AS n FROM orders o JOIN customers c ON c.id = o.customer_id WHERE c.id = $1', [cid]);
-  assert.equal(rows[0].n, 0);
+  assert.equal(res.statusCode, 201);
+  assert.equal(res.json().custom_measures.length, 1);
 });
 
 test('export and restore keep the new measures; an old backup without them still restores', async () => {

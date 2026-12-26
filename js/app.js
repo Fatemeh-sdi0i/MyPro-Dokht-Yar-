@@ -2888,12 +2888,13 @@ function toggleOrderMeasurePanel() {
 function syncOrderMeasureSection(type) {
   const stored = orderByUid(orderFormEditUid);
   const keepsStored = type !== "sewing" && OrderMeasures.hasData(stored);
-  $("#orderMeasureField").hidden = !(type === "sewing" || keepsStored);
-  $("#orderMeasureInputs").hidden = type !== "sewing";
+  // در حالت سرور اندازه برای هر نوع سفارش (دوخت و تعمیر) ثبت می‌شود
+  $("#orderMeasureField").hidden = !(REMOTE || type === "sewing" || keepsStored);
+  $("#orderMeasureInputs").hidden = !(REMOTE || type === "sewing");
   $("#orderMeasureOpen").hidden = REMOTE || type !== "sewing";
   renderOrderMeasurePanel();
   const note = $("#orderMeasureNote");
-  note.hidden = !keepsStored;
+  note.hidden = REMOTE || !keepsStored;
   note.textContent = keepsStored
     ? "این سفارش تعمیری است؛ اندازه‌های ثبت‌شده‌ی آن حفظ می‌شوند و در تعمیر نمایش داده نمی‌شوند. اگر دوباره دوخت شود، همان اندازه‌ها برمی‌گردند."
     : "";
@@ -3211,7 +3212,7 @@ async function saveOrderForm(e) {
     }
   }
   let measureData = { errors: {}, saved: {} };
-  if (type === "sewing") {
+  if (type === "sewing" || REMOTE) {
     measureData = validateMeasureRaw(readMeasureEditorRaw($("#orderMeasureInputs")));
     Object.assign(errors, measureData.errors);
   }
@@ -3241,7 +3242,7 @@ async function saveOrderForm(e) {
       const orderId = Sync.uuid();
       queued = (await w("POST", "/orders", {
         id: orderId, customer_id: customerId, type, description, price, due_on: dueIso, status,
-        ...(type === "sewing" ? remoteMeasureBody(measureData.saved) : {}),
+        ...remoteMeasureBody(measureData.saved),
       }, { title: `سفارش: ${customerName}`, detail: description || type })) || queued;
       if (deposit > 0) {
         queued = (await w("POST", `/orders/${orderId}/payments`, { amount: deposit, note: "بیعانه" }, { title: `بیعانه: ${customerName}`, detail: String(deposit) })) || queued;
@@ -3880,7 +3881,7 @@ async function saveRemoteOrderEdit({ description, type, price, dueIso, saved, cu
   if (!o) { toast("این سفارش پیدا نشد یا حذف شده است."); closeModal(); return; }
   if (isOrderLocked(o)) { toast("مشتری این سفارش حذف شده است؛ ابتدا او را بازگردانید."); return; }
   const body = { description, type, price, due_on: dueIso, version: o.version };
-  if (type === "sewing") Object.assign(body, remoteMeasureBody(saved));
+  Object.assign(body, remoteMeasureBody(saved));
   const cust = state.customers.find((c) => c.uuid === o.customer_id);
   const phoneChanged = Boolean(cust && customerPhone && customerPhone !== toEnDigits(cust.phone || ""));
   const ok = await runDirect(async () => {

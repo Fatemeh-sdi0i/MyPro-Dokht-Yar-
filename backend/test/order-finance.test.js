@@ -70,20 +70,19 @@ test('measures: out-of-range, too many decimals, and non-numbers are refused', a
   }
 });
 
-test('measures: a repair order cannot receive measurements, but clearing them is allowed', async () => {
+test('measures: a repair order can receive measurements on the server', async () => {
   const cust = await call('POST', '/api/v1/customers', { name: `مشتری تعمیر ${Math.random()}` });
   const rep = await call('POST', '/api/v1/orders', { customer_id: cust.json().id, type: 'repair', description: 'زیپ' });
-  const refused = await call('PATCH', `/api/v1/orders/${rep.json().id}`, { measures: { bust: 90 } });
-  assert.equal(refused.statusCode, 400);
-  assert.equal(refused.json().error, 'measures_sewing_only');
-  const cleared = await call('PATCH', `/api/v1/orders/${rep.json().id}`, { measures: { bust: null } });
-  assert.equal(cleared.statusCode, 200);
+  const set = await call('PATCH', `/api/v1/orders/${rep.json().id}`, { measures: { bust: 90 } });
+  assert.equal(set.statusCode, 200);
+  assert.equal(set.json().measures.bust, 90);
 });
 
-test('measures: switching a sewing order to repair in the same request with values is refused', async () => {
+test('measures: switching a sewing order to repair in the same request keeps the values', async () => {
   const { order } = await newSewingOrder();
   const res = await call('PATCH', `/api/v1/orders/${order.id}`, { type: 'repair', measures: { waist: 70 } });
-  assert.equal(res.statusCode, 400);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.json().measures.waist, 70);
 });
 
 test('payments: paid and balance follow the active payments; over-payment is refused on the server', async () => {
