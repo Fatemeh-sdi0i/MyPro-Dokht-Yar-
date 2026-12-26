@@ -97,7 +97,7 @@
     return `<article class="receipt">
       ${shopHead(input.shop, env, "رسید پرداخت", [
         ["شماره سفارش:", env.digits(o.id)],
-        ["شماره پرداخت:", env.digits(paymentNumber(p.id))],
+        ["شماره پرداخت:", env.digits(p.number !== undefined ? String(p.number) : paymentNumber(p.id))],
         ["تاریخ چاپ:", env.digits(input.printedAt)],
       ])}
       ${customerBlock(input.customer, env)}
