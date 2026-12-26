@@ -41,6 +41,12 @@
 .login-gate .primary-btn{background:linear-gradient(120deg,#5E1924,#7d2c38);box-shadow:0 6px 14px rgba(94,25,36,.25)}
 .login-gate[hidden]{display:none}
 .login-card[hidden]{display:none}
+/* دسکتاپ: نوار جستجو و دکمه‌های بالای صفحه فقط در خانه دیده می‌شوند */
+@media (min-width:761px){
+  .main:has(> .page.active:not(#dashboard)) .topbar > .global-search,
+  .main:has(> .page.active:not(#dashboard)) .topbar > .top-actions{display:none}
+  .main:has(> .page.active:not(#dashboard)) .topbar{min-height:0;margin-bottom:0}
+}
 #syncPanel[hidden],#rejectedBox[hidden]{display:none}
 .rejected-list{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:8px}
 .rejected-list li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
