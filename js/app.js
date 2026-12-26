@@ -2781,6 +2781,7 @@ function openModal(which) {
   $("#modalBackdrop").classList.add("open");
   Object.entries(MODALS).forEach(([k, id]) => $("#" + id).classList.toggle("show", k === which));
   if (which === "order") { refreshCustomerOptions(); syncOrderTypeHint(); }
+  if (which === "tx") syncTxCategories();
   $("#" + MODALS[which] + " input, #" + MODALS[which] + " select")?.focus();
 }
 
@@ -4621,6 +4622,17 @@ async function submitStaff(e) {
   toast("همکار جدید اضافه شد.");
 }
 
+// دسته‌های درآمد و هزینه جدا هستند؛ با تغییر نوع، فهرست دسته‌ها عوض می‌شود
+const INCOME_CATEGORIES = ["فروش", "خدمات", "سایر"];
+function syncTxCategories() {
+  const form = $("#txForm");
+  const list = form.elements.kind.value === "income" ? INCOME_CATEGORIES : TRANSACTION_CATEGORIES;
+  const sel = form.elements.category;
+  const prev = sel.value;
+  sel.innerHTML = list.map((c) => `<option>${esc(c)}</option>`).join("");
+  sel.value = list.includes(prev) ? prev : list[0];
+}
+
 async function submitTransaction(e) {
   e.preventDefault();
   const d = new FormData(e.target);
@@ -5057,6 +5069,7 @@ function bindEvents() {
   $("#customerForm").addEventListener("submit", submitCustomer);
   $("#staffForm").addEventListener("submit", submitStaff);
   $("#txForm").addEventListener("submit", submitTransaction);
+  $("#txForm [name=kind]").addEventListener("change", syncTxCategories);
   $("#settingsForm").addEventListener("submit", submitSettings);
   $("#exportBtn").addEventListener("click", exportData);
   $("#exportEncryptedBtn").addEventListener("click", exportEncryptedData);
