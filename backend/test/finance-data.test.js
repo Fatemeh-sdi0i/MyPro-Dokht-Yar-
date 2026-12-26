@@ -32,7 +32,11 @@ test('داده‌ی گزارش: سفارش با پرداخت (و پرداخت ب
   const oid = order.json().id;
   const pay = await call('POST', `/api/v1/orders/${oid}/payments`, { amount: 300000, note: 'نقدی' });
   const pay2 = await call('POST', `/api/v1/orders/${oid}/payments`, { amount: 100000, note: 'اشتباه' });
-  await call('POST', `/api/v1/orders/${oid}/payments/${pay2.json().id}/void`, { reason: 'ثبت اشتباه' });
+  // ثبت پرداخت، کل سفارش را برمی‌گرداند؛ شناسه‌ی پرداخت از سابقه‌ی پرداخت خوانده می‌شود
+  const list = await call('GET', `/api/v1/orders/${oid}/payments`);
+  const pid2 = list.json().items.find((p) => p.amount === 100000).id;
+  const voidRes = await call('POST', `/api/v1/orders/${oid}/payments/${pid2}/void`, { reason: 'ثبت اشتباه' });
+  assert.equal(voidRes.statusCode, 200, 'باطل کردن پرداخت باید موفق باشد');
   const tx = await call('POST', '/api/v1/transactions', { kind: 'expense', category: 'پارچه', amount: 50000 });
   await call('DELETE', `/api/v1/transactions/${tx.json().id}`);
 
@@ -47,7 +51,8 @@ test('داده‌ی گزارش: سفارش با پرداخت (و پرداخت ب
   assert.equal(o.payments.find((p) => p.amount === 300000).voidedAt, null);
   assert.match(o.created, /^\d{4}-\d{2}-\d{2}$/);
   assert.match(o.payments[0].date, /^\d{4}-\d{2}-\d{2}$/);
-  assert.ok(pay.statusCode === 201);
+  assert.equal(pay.statusCode, 201);
+  assert.equal(pay2.statusCode, 201);
 
   const t = data.transactions.find((x) => x.id === tx.json().id);
   assert.equal(t.amount, 50000);
