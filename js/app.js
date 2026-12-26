@@ -157,6 +157,9 @@ let offlineMode = false;
 
 // فقط برای نمایش؛ منبع حقیقت سرور است. در نبود اتصال از کش آخرین پاسخ موفق استفاده می‌شود.
 async function loadRemote() {
+  // داده‌ی گزارش مالی با هر بازخوانی تازه کنار می‌رود تا دوباره از سرور گرفته شود
+  remoteFin.data = null;
+  remoteFin.error = false;
   let raw;
   try {
     raw = await fetchRaw();
@@ -2167,8 +2170,39 @@ function rptLine(label, value, note, tone = "") {
   return `<div class="rpt-line ${tone}"><div><b>${esc(label)}</b>${note ? `<small>${esc(note)}</small>` : ""}</div><span class="rpt-val">${neg ? "−" : ""}${formatMoney(Math.abs(value))}</span></div>`;
 }
 
+// گزارش مالی در حالت سرور: داده‌ی خام از /reports/finance-data (فقط مدیر) و همان منطق دمو روی آن
+let remoteFin = { data: null, loading: false, error: false };
+
+function finData() { return REMOTE ? remoteFin.data : state; }
+
+async function loadRemoteFinance() {
+  if (remoteFin.loading) return;
+  remoteFin.loading = true;
+  try {
+    remoteFin.data = await Api.call("GET", "/reports/finance-data");
+    remoteFin.error = false;
+  } catch (err) {
+    remoteFin.error = true;
+  } finally {
+    remoteFin.loading = false;
+  }
+  if ($("#reports") && $("#reports").classList.contains("active")) renderReports();
+}
+
+function remoteFinanceHtml() {
+  if (!isAdminUser()) return "";
+  // بارگذاری فقط وقتی صفحه‌ی گزارش‌ها باز است انجام می‌شود، نه در هر بازرسازی برنامه
+  if (!remoteFin.data && !remoteFin.error) {
+    if ($("#reports") && $("#reports").classList.contains("active")) loadRemoteFinance();
+    return '<section class="panel rpt-card"><p class="od-note" role="status">در حال بارگذاری گزارش مالی…</p></section>';
+  }
+  if (remoteFin.error && !remoteFin.data) return '<section class="panel rpt-card"><p class="od-note" role="status">گزارش مالی بارگذاری نشد. صفحه را تازه کنید.</p></section>';
+  return financeSectionHtml();
+}
+
 function financeSectionHtml() {
   finInitDefaults();
+  const fd = finData();
   const range = finCurrentRange();
   const cur = esc(state.settings.currency);
   const monthOpts = FinanceReport.MONTHS
@@ -2200,14 +2234,14 @@ function financeSectionHtml() {
     return `<div class="rpt fin-report">${head}<section class="panel rpt-period">${controls}</section></div>`;
   }
 
-  const r = FinanceReport.build(state, range);
+  const r = FinanceReport.build(fd, range);
   const chartYear = finChartYear(range);
-  const series = FinanceReport.monthlySeries(state, chartYear);
-  const debts = FinanceReport.debtors(state);
-  const staff = FinanceReport.staffBalances(state);
+  const series = FinanceReport.monthlySeries(fd, chartYear);
+  const debts = FinanceReport.debtors(fd);
+  const staff = FinanceReport.staffBalances(fd);
   const seriesMax = Math.max(1, ...series.flatMap((m) => [m.cashIn, m.cashOut]));
   const seriesTotal = series.reduce((sum, m) => sum + m.cashIn + m.cashOut, 0);
-  const yearOrders = FinanceReport.build(state, { start: FinanceReport.monthRange(chartYear, 1).start, end: FinanceReport.monthRange(chartYear, 12).end }).orderCount;
+  const yearOrders = FinanceReport.build(fd, { start: FinanceReport.monthRange(chartYear, 1).start, end: FinanceReport.monthRange(chartYear, 12).end }).orderCount;
   const pct = (v) => Math.round((v / seriesMax) * 100);
 
   const kpis = `
@@ -2363,7 +2397,7 @@ function renderReports() {
 
   $("#reportsContent").innerHTML = `
     <div class="rpt">
-      ${REMOTE ? "" : financeSectionHtml()}
+      ${REMOTE ? remoteFinanceHtml() : financeSectionHtml()}
       <div class="rpt-head rpt-overview-head"><div><p class="eyebrow">همه‌ی زمان‌ها</p><h2>نمای کلی سفارش‌ها</h2></div></div>
       <div class="rpt-kpis rpt-kpis-sm">
         ${rptKpi("navy", "کل سفارش‌ها", toFaDigits(total), "سفارش‌های زنده")}

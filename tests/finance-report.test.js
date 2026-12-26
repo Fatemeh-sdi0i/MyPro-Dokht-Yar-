@@ -308,3 +308,27 @@ test("تراکنش بدون تاریخ معتبر در هیچ جمعی نیست 
   assert.equal(r.manualExpense, 0);
   assert.equal(r.manualIncome, 100);
 });
+
+test("داده‌ی حالت سرور (تاریخ ISO) همان عدد داده‌ی محلی (تاریخ شمسی) را می‌دهد", () => {
+  const localShape = {
+    orders: [{ id: "a", orderUid: "a", customerId: "c1", customer: "الف", status: "delivered", price: 500000, created: "1405/09/05",
+      payments: [{ amount: 200000, date: "1405/09/06" }, { amount: 50000, date: "1405/09/07", voidedAt: "x" }],
+      assignments: [{ staffId: "s1", wage: 100000 }] }],
+    staff: [{ id: "s1", name: "علی", wagePayments: [{ amount: 40000, date: "1405/09/10" }] }],
+    transactions: [{ id: "t1", kind: "expense", amount: 30000, date: "1405/09/12" }],
+  };
+  const serverShape = {
+    orders: [{ id: "a", orderUid: "a", customerId: "c1", customer: "الف", status: "delivered", price: 500000, created: "2026-11-25",
+      payments: [{ amount: 200000, date: "2026-11-26", voidedAt: null }, { amount: 50000, date: "2026-11-27", voidedAt: "x" }],
+      assignments: [{ staffId: "s1", wage: 100000 }] }],
+    staff: [{ id: "s1", name: "علی", deletedAt: null, wagePayments: [{ amount: 40000, date: "2026-12-01" }] }],
+    transactions: [{ id: "t1", kind: "expense", amount: 30000, occurred_on: "2026-12-03" }],
+  };
+  const a = F.build(localShape, SEP);
+  const b = F.build(serverShape, SEP);
+  assert.equal(b.paymentsIn, a.paymentsIn);
+  assert.equal(b.wagesPaid, a.wagesPaid);
+  assert.equal(b.manualExpense, a.manualExpense);
+  assert.equal(b.owedNow, a.owedNow);
+  assert.equal(b.agreedWages, a.agreedWages);
+});

@@ -27,6 +27,8 @@
   // تاریخ شمسی متنی → ISO؛ نامعتبر یعنی null
   function isoOf(text) {
     if (typeof text !== "string" || !text.trim()) return null;
+    // حالت سرور تاریخ‌ها را ISO می‌فرستد؛ حالت محلی متن شمسی دارد
+    if (/^\d{4}-\d{2}-\d{2}$/.test(text.trim())) return text.trim();
     return Jal.jalaliStringToISO(text) || null;
   }
 
