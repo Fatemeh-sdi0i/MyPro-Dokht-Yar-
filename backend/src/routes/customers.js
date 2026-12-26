@@ -1,4 +1,11 @@
 const { normalizePhone, HttpError, existingOwned, isIdRace } = require('../util');
+const M = require('../measures');
+
+// اندازه‌های پروفایل مشتری: همان قواعد اندازه‌های سفارش
+const measureFields = () => ({
+  measures: { type: 'object', additionalProperties: false, properties: M.standardSchema() },
+  custom_measures: M.customSchema(),
+});
 
 const CUSTOMER_TIERS = ['regular', 'active', 'vip'];
 const idParam = { type: 'object', properties: { id: { type: 'string', format: 'uuid' } } };
@@ -8,6 +15,7 @@ const versionConflict = () => new HttpError(409, 'version_conflict', 'این م�
 const customerOut = (c) => ({
   id: c.id, name: c.name, phone: c.phone, note: c.note, tier: c.tier,
   order_count: Number(c.order_count || 0), created_at: c.created_at, updated_at: c.updated_at, version: c.version,
+  ...M.measuresOut(c),
 });
 
 const baseSelect = `
@@ -47,6 +55,7 @@ module.exports = async function customersRoutes(app, { db }) {
           note: { type: 'string', maxLength: 2000 },
           tier: { type: 'string', enum: CUSTOMER_TIERS },
           id: { type: 'string', format: 'uuid' },
+          ...measureFields(),
         },
       },
     },
@@ -71,6 +80,14 @@ module.exports = async function customersRoutes(app, { db }) {
       const replay = await db.query(`${baseSelect} WHERE c.id = $1 AND c.shop_id = $2`, [req.body.id, req.user.shop_id]);
       return customerOut(replay.rows[0]);
     }
+    const changes = M.measureChanges(req.body);
+    const pairs = M.measurePairs(changes);
+    if (pairs.length) {
+      await db.query(
+        `UPDATE customers SET ${pairs.map(([col], i) => `${col} = $${i + 1}`).join(', ')} WHERE id = $${pairs.length + 1} AND shop_id = $${pairs.length + 2}`,
+        [...pairs.map(([, val]) => val), rows[0].id, req.user.shop_id]
+      );
+    }
     reply.code(201);
     return customerOut(await loadCustomer(db, req.user.shop_id, rows[0].id));
   });
@@ -91,6 +108,7 @@ module.exports = async function customersRoutes(app, { db }) {
           note: { type: 'string', maxLength: 2000 },
           tier: { type: 'string', enum: CUSTOMER_TIERS },
           version: { type: 'integer', minimum: 1 },
+          ...measureFields(),
         },
       },
     },
@@ -109,6 +127,9 @@ module.exports = async function customersRoutes(app, { db }) {
       const phone = normalizePhone(req.body.phone);
       if (phone === undefined) throw new HttpError(400, 'invalid_phone', 'شماره‌ی موبایل معتبر نیست');
       add('phone', phone);
+    }
+    if (req.body.measures !== undefined || req.body.custom_measures !== undefined) {
+      for (const [col, val] of M.measurePairs(M.measureChanges(req.body))) add(col, val);
     }
     if (sets.length) {
       vals.push(req.params.id, req.user.shop_id);

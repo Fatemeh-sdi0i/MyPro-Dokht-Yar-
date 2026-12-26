@@ -3,7 +3,7 @@
 async function buildExport(q, shopId) {
   const [shop, customers, orders, staff, transactions, statusLog, payments, assignments, wagePayments] = await Promise.all([
     q.query('SELECT * FROM shops WHERE id=$1', [shopId]),
-    q.query('SELECT id,name,phone,note,tier,deleted_at FROM customers WHERE shop_id=$1 ORDER BY name, id', [shopId]),
+    q.query('SELECT id,name,phone,note,tier,deleted_at,measure_bust,measure_waist,measure_hip,measure_length,measure_sleeve,measure_arm,measure_wrist,measure_shoulder,measure_torso,custom_measures FROM customers WHERE shop_id=$1 ORDER BY name, id', [shopId]),
     q.query(`SELECT o.id, o.order_no, o.customer_id, c.name AS customer, o.type, o.description, o.status, o.price,
                     o.created_on, o.due_on, o.deleted_at,
                     o.measure_bust, o.measure_waist, o.measure_hip, o.measure_length,
