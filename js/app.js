@@ -4623,7 +4623,7 @@ async function submitStaff(e) {
 }
 
 // دسته‌های درآمد و هزینه جدا هستند؛ با تغییر نوع، فهرست دسته‌ها عوض می‌شود
-const INCOME_CATEGORIES = ["فروش", "خدمات", "سایر"];
+const INCOME_CATEGORIES = ["فروش", "خدمات", "فروش الگو", "فروش محصول", "پرداخت‌های متفرقه", "سایر"];
 function syncTxCategories() {
   const form = $("#txForm");
   const list = form.elements.kind.value === "income" ? INCOME_CATEGORIES : TRANSACTION_CATEGORIES;
